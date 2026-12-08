@@ -173,7 +173,7 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
 
     @Override
     public void setShieldHealth(int shieldHealth) {
-        this.entityData.set(DATA_SHIELD_HEALTH, Mth.clamp(shieldHealth, 0, MAX_SHIELD_HEALTH));
+        this.entityData.set(DATA_SHIELD_HEALTH, Mth.clamp(shieldHealth, 0, this.getMaxShieldHealth()));
         this.shieldDamageRemainder = 0.0F;
     }
 

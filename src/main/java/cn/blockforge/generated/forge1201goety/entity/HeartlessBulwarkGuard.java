@@ -13,6 +13,12 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 
 public class HeartlessBulwarkGuard extends AbstractBulwarkGuard implements Enemy {
+
+    /** 无心盾卫的盾牌血量比普通盾卫多 2 点（用户 2026-12-08）。 */
+    @Override
+    public int getMaxShieldHealth() {
+        return super.getMaxShieldHealth() + 2;
+    }
     public HeartlessBulwarkGuard(EntityType<? extends HeartlessBulwarkGuard> type, Level level) {
         super(type, level);
         this.setPersistenceRequired();
