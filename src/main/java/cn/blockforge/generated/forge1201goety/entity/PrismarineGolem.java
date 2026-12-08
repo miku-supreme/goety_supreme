@@ -284,14 +284,17 @@ public class PrismarineGolem extends AbstractGolemServant {
         double ox = Math.cos(yaw) * side * 1.05D;
         double oz = Math.sin(yaw) * side * 1.05D;
         double height = 4.2D;
-        // 右手攻击时右肩骑手必定穿模：抬升峰值对齐动画里 Right Arm 举到 -187° 的那段
-        // （攻击动画 0.75~0.875s，progress≈0.4），不再用 sin 的 0.5 峰值。
+        // 右手攻击时右肩骑手避让。幅度严格按动画里 Right Arm 根部的 POSITION.y 峰值算：
+        //   攻击  +3px @0.4583s → 3/16 × 1.89 = 0.354 格，峰值 progress≈0.23
+        //   踩踏  +1px @0.4167s → 1/16 × 1.89 = 0.118 格，峰值 progress≈0.27
         if (index > 0 && this.isAttackAnimating()) {
+            boolean stomp = this.attackVariant == ATTACK_VARIANT_STOMP;
+            double lift = stomp ? 0.118D : 0.354D;
+            float peak = stomp ? 0.27F : 0.23F;
             float progress = 1.0F - (float) this.getAttackAnimationTick()
                     / Math.max(1, this.getAttackAnimationTicks());
-            float peak = 0.4F;
             float t = Math.min(progress / peak, (1.0F - progress) / (1.0F - peak));
-            height += 2.0D * Math.max(0.0F, t);
+            height += lift * Math.max(0.0F, t);
         }
         moveFunction.accept(passenger, this.getX() + ox, this.getY() + height, this.getZ() + oz);
     }
