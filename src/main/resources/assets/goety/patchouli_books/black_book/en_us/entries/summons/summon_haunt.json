@@ -1,0 +1,16 @@
+{
+  "name": "Summoning Haunts",
+  "icon": "goety_supreme:grave_soul_sand",
+  "category": "goety:summons",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Haunts could only ever be summoned by a Grave Golem, but you wanted a lasting supply of these cute little ones.$(br)After some experiments, you can now right-click $(item)Grave Soil$() while holding $(item)Ectoplasm$() to summon three haunts."
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety:haunt"
+    }
+  ],
+  "sortnum": 160
+}
