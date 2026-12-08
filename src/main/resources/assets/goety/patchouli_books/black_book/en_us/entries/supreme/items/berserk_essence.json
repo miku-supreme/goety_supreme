@@ -1,0 +1,20 @@
+{
+  "name": "Berserk Essence",
+  "icon": "goety_supreme:berserk_essence",
+  "category": "goety:supreme/items",
+  "sortnum": 91,
+  "read_by_default": true,
+  "flag": "mod:jerotesvillage",
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "goety_supreme:berserk_essence",
+      "text": "Berserk Essence: feed it to one of your Mutant Zombie servants or a Sediment Lord for two minutes of frenzy; feeding it again only refreshes the timer.",
+      "link_recipe": true
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_berserk_essence"
+    }
+  ]
+}

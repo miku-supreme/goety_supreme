@@ -1,0 +1,23 @@
+{
+  "name": "夺魂聚晶",
+  "icon": "goety_supreme:spin_scythe_focus",
+  "category": "goety:supreme/items",
+  "sortnum": 43,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在接触了收割者死灵法师后，你开始研究如何学习像他那样扔出镰刀的幻影造成伤害，幸运的是，这不算太久。"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_spin_scythe_focus"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "使用$(l:crafts/staff/nameless_staff)无名魔杖$()施法可以召唤更多飞镰。"
+    }
+  ],
+  "extra_recipe_mappings": {
+    "goety_supreme:spin_scythe_focus": 1
+  }
+}

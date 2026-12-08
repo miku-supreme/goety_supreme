@@ -1,0 +1,20 @@
+{
+  "name": "Ocean Breath Focus",
+  "icon": "goety_supreme:ocean_breath_focus",
+  "category": "goety:supreme/items",
+  "sortnum": 93,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "You improved this focus from the Gemstone Malignasaur's signature attack, but no matter how you put it, its essence is squirting water from a gun - or to put it more formally, a portable high-pressure water cannon."
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_ocean_breath_focus"
+    }
+  ],
+  "flag": "mod:jerotesvillage",
+  "extra_recipe_mappings": {
+    "goety_supreme:ocean_breath_focus": 1
+  }
+}

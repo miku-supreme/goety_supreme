@@ -1,0 +1,176 @@
+plugins {
+    id 'java'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+}
+
+def revisionFile = file('revision.txt')
+if (!revisionFile.exists()) {
+    revisionFile.text = '0'
+}
+def revision = revisionFile.text.trim().toInteger()
+def modVersion = '1.1.6.10'
+def witherStormVersion = '0.1.1'
+def dungeonLoadingVersion = '0.1.2'
+
+version = revision > 0 ? "${modVersion}-${revision}".toString() : modVersion.toString()
+group = 'cn.blockforge.generated.goety_supreme'
+base { archivesName = 'goety_supreme' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+}
+
+sourceSets {
+    main {
+        java {
+            exclude 'com/Polarice3/**'
+            exclude 'fuzs/**'
+            exclude 'snownee/**'
+            exclude 'com/jerotes/**'
+        }
+    }
+    witherstorm {
+        compileClasspath = sourceSets.main.compileClasspath + sourceSets.main.output
+        runtimeClasspath = sourceSets.main.runtimeClasspath + sourceSets.main.output
+    }
+    dungeonloading {
+        // 独立模块：不能用主模组的 classes/output，只借用依赖 classpath。
+        compileClasspath = sourceSets.main.compileClasspath
+        runtimeClasspath = sourceSets.main.runtimeClasspath - sourceSets.main.output
+    }
+    particletest {
+        // 测试 mod：需要主 mod 的 classpath（复用 Goety Supreme 的工具类），
+        // 但并不把主 mod 的 output 打进自己包里。
+        compileClasspath = sourceSets.main.compileClasspath
+        runtimeClasspath = sourceSets.main.runtimeClasspath
+    }
+}
+
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.20.1-47.4.0'
+    implementation files('libs/goety-2.5.60.0.jar')
+    compileOnly files('libs/MutantMonsters-v8.0.8-1.20.1-Forge.jar')
+    compileOnly files('libs/PuzzlesLib-v8.1.33-1.20.1-Forge.jar')
+    compileOnly files('libs/DungeonNowLoading-1.20.1-2.2.jar')
+    compileOnly files('libs/Jade-1.20.1-Forge-11.13.3.jar')
+    compileOnly files('libs/jerotes-1.20.1-1.3.4.jar')
+    compileOnly files('libs/jerotesvillage-1.20.1-1.1.6.jar')
+    compileOnly files('libs/curios-forge-5.14.1+1.20.1.jar')
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+processResources {
+    def props = [mod_id: 'goety_supreme', mod_name: 'Goety Supreme', mod_version: modVersion,
+                 minecraft_version: '1.20.1', forge_version: '47.4.0']
+    inputs.properties props
+    filteringCharset = 'UTF-8'
+    filesMatching('META-INF/mods.toml') { expand props }
+}
+
+tasks.named('processWitherstormResources', ProcessResources) {
+    def props = [mod_id: 'goety_storm', mod_name: 'Wither Storm', mod_version: witherStormVersion,
+                 minecraft_version: '1.20.1', forge_version: '47.4.0']
+    inputs.properties props
+    filteringCharset = 'UTF-8'
+    filesMatching('META-INF/mods.toml') { expand props }
+}
+
+tasks.named('processDungeonloadingResources', ProcessResources) {    def props = [mod_id: 'goety_dungeon_loading',
+                 mod_name: 'Goety: Dungeon Now Loading',
+                 mod_version: dungeonLoadingVersion,
+                 minecraft_version: '1.20.1', forge_version: '47.4.0']
+    inputs.properties props
+    filteringCharset = 'UTF-8'
+    filesMatching('META-INF/mods.toml') { expand props }
+}
+
+tasks.named('processParticletestResources', ProcessResources) {
+    def props = [mod_id: 'goety_supreme_test']
+    inputs.properties props
+    filteringCharset = 'UTF-8'
+    filesMatching('META-INF/mods.toml') { expand props }
+}
+
+jar {
+    manifest {
+        attributes 'MixinConfigs': 'goety_supreme.mixins.json'
+    }
+    exclude 'mezz/jei/**'
+    exclude 'top/theillusivec4/**'
+}
+
+tasks.register('witherstormJar', Jar) {
+    group = 'build'
+    archiveBaseName = 'goety_storm'
+    archiveVersion = witherStormVersion
+    from sourceSets.witherstorm.output
+}
+
+tasks.register('dungeonLoadingJar', Jar) {
+    group = 'build'
+    archiveBaseName = 'goety_dungeon_loading'
+    archiveVersion = dungeonLoadingVersion
+    from sourceSets.dungeonloading.output
+}
+
+tasks.register('particleTestJar', Jar) {
+    group = 'build'
+    archiveBaseName = 'goety_supreme_particle_test'
+    archiveVersion = '0.1.0'
+    from sourceSets.particletest.output
+}
+
+extensions.getByName('reobf').create('jar')
+extensions.getByName('reobf').create('witherstormJar')
+extensions.getByName('reobf').create('dungeonLoadingJar')
+extensions.getByName('reobf').create('particleTestJar')
+
+tasks.named('reobfJar', net.minecraftforge.gradle.userdev.tasks.RenameJarInPlace) {
+    libraries.from(sourceSets.main.compileClasspath)
+    libraries.from(sourceSets.main.output)
+}
+tasks.named('reobfWitherstormJar', net.minecraftforge.gradle.userdev.tasks.RenameJarInPlace) {
+    libraries.from(sourceSets.main.output)
+    libraries.from(sourceSets.main.compileClasspath)
+    libraries.from(sourceSets.witherstorm.compileClasspath)
+}
+tasks.named('reobfDungeonLoadingJar', net.minecraftforge.gradle.userdev.tasks.RenameJarInPlace) {
+    libraries.from(sourceSets.dungeonloading.compileClasspath)
+}
+tasks.named('reobfParticleTestJar', net.minecraftforge.gradle.userdev.tasks.RenameJarInPlace) {
+    libraries.from(sourceSets.particletest.compileClasspath)
+    libraries.from(sourceSets.main.output)
+}
+
+tasks.named('jar', Jar) { finalizedBy 'reobfJar' }
+tasks.named('witherstormJar', Jar) { finalizedBy 'reobfWitherstormJar' }
+tasks.named('dungeonLoadingJar', Jar) { finalizedBy 'reobfDungeonLoadingJar' }
+tasks.named('particleTestJar', Jar) { finalizedBy 'reobfParticleTestJar' }
+tasks.named('assemble') { dependsOn 'witherstormJar', 'dungeonLoadingJar', 'particleTestJar' }
+
+// 保留最新 10 个小版本 jar；大版本（不带 -数字 后缀，如 goety_supreme-1.1.6.8.jar）永不删。
+// 例：goety_supreme-1.1.6.8.jar、goety_supreme-1.1.6.7.jar 保留；
+//     goety_supreme-1.1.6.8-1.jar ~ -10.jar 里只留最新 10 个。
+tasks.register('pruneOldMainJars') {
+    group = 'build'
+    doLast {
+        def libsDir = layout.buildDirectory.dir('libs').get().asFile
+        def all = (libsDir.listFiles() ?: []).findAll {
+            it.name.startsWith('goety_supreme-') && it.name.endsWith('.jar')
+        }
+        // 只挑带 -<数字> 后缀的小版本，大版本一律跳过。
+        def snapshots = all.findAll {
+            it.name ==~ /goety_supreme-\d+(\.\d+)*-\d+\.jar/
+        }.sort { it.lastModified() }   // 旧 → 新
+        def excess = snapshots.size() - 10
+        if (excess > 0) {
+            snapshots.take(excess).each { it.delete() }
+        }
+    }
+}
+tasks.named('jar') { finalizedBy 'pruneOldMainJars' }
+tasks.named('build') { finalizedBy 'pruneOldMainJars' }

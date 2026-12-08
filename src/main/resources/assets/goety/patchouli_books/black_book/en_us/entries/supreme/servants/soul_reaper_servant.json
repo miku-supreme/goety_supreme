@@ -1,0 +1,30 @@
+{
+  "name": "Soul Reaper",
+  "icon": "goety_supreme:broken_reaper_scythe",
+  "category": "goety:supreme/servants",
+  "sortnum": 144,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "By taking the magic of a Reaper Necromancer's scythe, joining it with the coffin shards of a Soul Reaper and fusing the whole into a reaper's body, you created a Soul Reaper that answers to you."
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:soul_reaper_servant"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_convert_soul_reaper"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "You can strengthen the Soul Reaper by giving it $(item)Shadow Essence$(), $(item)Forbidden Fragments$() or the $(item)Reaper's Soul Jar$(), and it also gains bonus damage from your own soul energy - clearing the road ahead for you.$(br)You can give the Soul Reaper $(item)Ecto$() or $(item)Shadow Essence$() to heal it."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "goety_supreme:soul_reaper_soul_jar",
+      "text": "If a Soul Reaper dies while you carry an empty soul jar, the jar takes their soul; right-click a Reaper Servant with that jar and the Reaper Servant is used as a new body to bring the Soul Reaper back.",
+      "link_recipe": true
+    }
+  ]
+}

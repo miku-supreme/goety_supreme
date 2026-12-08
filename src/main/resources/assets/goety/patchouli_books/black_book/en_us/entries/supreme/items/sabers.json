@@ -1,0 +1,35 @@
+{
+    "name":  "Sabers",
+    "icon":  "goety_supreme:hellfire_saber",
+    "category":  "goety:supreme/items",
+    "sortnum":  91,
+    "read_by_default":  true,
+    "pages":  [
+                  {
+                      "type":  "patchouli:text",
+                      "text":  "Two standard-issue sabers developed by the Heartless Warlord, once among the weapons every soldier had to carry; time has moved on, and the sabers and the legends around them decayed and fell together with the Warlord."
+                  },
+                  {
+                      "type":  "patchouli:spotlight",
+                      "item":  "goety_supreme:withering_saber",
+                      "title":  "Withering Saber",
+                      "text":  "10 attack damage, 0.9 attack speed. Hits wither for 5 seconds; every withering creature within 12 blocks heals you 0.5 health a second (1.5 at most).",
+                      "link_recipe":  true
+                  },
+                  {
+                      "type":  "patchouli:spotlight",
+                      "item":  "goety_supreme:hellfire_saber",
+                      "title":  "Hellfire Saber",
+                      "text":  "14 attack damage, 1.35 attack speed, plus 0.5 blocks of entity reach. Hits apply Wither II for 10 seconds; every withering creature within 12 blocks heals you 0.5 health a second (1.5 at most).",
+                      "link_recipe":  true
+                  },
+                  {
+                      "type":  "patchouli:text",
+                      "text":  "Sneak and left-click to fire a half-width hellfire slash for 1.25 times your attack damage, with an eight second cooldown. Right-click guards for 0.75 seconds: failure has a one second cooldown, success five seconds. Within one second after a successful guard, release right-click to thrust for your attack damage plus 4%% of the target\u0027s maximum health. Hold right-click for that second or tap left-click to summon hellfire pillars, dealing 0.75 times your attack damage per hit."
+                  },
+                  {
+                      "type":  "patchouli:text",
+                      "text":  "Of course, you take no damage during the counter."
+                  }
+              ]
+}

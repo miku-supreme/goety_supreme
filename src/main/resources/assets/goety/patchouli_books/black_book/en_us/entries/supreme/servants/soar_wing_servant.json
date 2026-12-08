@@ -1,0 +1,24 @@
+{
+  "name": "Soar Wing Servant",
+  "icon": "goety_supreme:soar_wing_servant_spawn_egg",
+  "category": "goety:supreme/servants",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Gliding across the sky and occasionally diving into a fierce swoop, this nocturnal undead has captured your fascination. After a period of research, you created a Soar Wing of your own."
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:soar_wing_servant"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_soar_wing_convert"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Beyond its usual combat abilities, you can use the command call to make it land and become a banner, granting benefits to your servants."
+    }
+  ],
+  "sortnum": 150
+}

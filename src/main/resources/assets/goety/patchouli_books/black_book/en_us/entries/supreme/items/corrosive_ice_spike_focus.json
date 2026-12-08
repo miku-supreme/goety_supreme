@@ -1,0 +1,24 @@
+{
+  "name": "腐蚀冰锥聚晶",
+  "icon": "goety_supreme:corrosive_ice_spike_focus",
+  "category": "goety:supreme/items",
+  "sortnum": 45,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "与蚀龙兽的战斗令你感觉酣畅淋漓，不过它那使用的法术你有所兴趣，经过研究后你复刻出了这一法术。"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_corrosive_ice_spike_focus"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "使用$(l:crafts/staff/frost_staff)霜冻魔杖$()施法可以提高法术等级。"
+    }
+  ],
+  "extra_recipe_mappings": {
+    "goety_supreme:corrosive_ice_spike_focus": 1
+  },
+  "flag": "mod:jerotesvillage"
+}

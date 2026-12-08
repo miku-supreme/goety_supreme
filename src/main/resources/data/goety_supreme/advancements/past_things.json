@@ -1,0 +1,46 @@
+{
+  "advancements": [
+    {
+      "advancement": {
+        "criteria": {
+          "coal_golem_from_mold": {
+            "conditions": {
+              "entity": [
+                {
+                  "condition": "minecraft:entity_properties",
+                  "entity": "this",
+                  "predicate": {
+                    "type": "goety_supreme:coal_golem"
+                  }
+                }
+              ]
+            },
+            "trigger": "minecraft:summoned_entity"
+          }
+        },
+        "display": {
+          "announce_to_chat": true,
+          "description": {
+            "translate": "advancements.goety_supreme.past_things.description"
+          },
+          "frame": "task",
+          "hidden": false,
+          "icon": {
+            "item": "minecraft:coal_block"
+          },
+          "show_toast": true,
+          "title": {
+            "translate": "advancements.goety_supreme.past_things.title"
+          }
+        },
+        "parent": "goety_supreme:root",
+        "requirements": [
+          [
+            "coal_golem_from_mold"
+          ]
+        ]
+      },
+      "conditions": []
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "name": "寒风聚晶",
+  "icon": "goety_supreme:bitter_cold_wind_focus",
+  "category": "goety:supreme/items",
+  "sortnum": 26,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "学习了召唤苦寒风的能力之后，你经过一段时间的研究便掌握了如何快速召唤这些家伙。"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_bitter_cold_wind_focus"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "使用$(l:crafts/staff/frost_staff)霜冻魔杖$()施法可以召唤更多苦寒风仆从。"
+    }
+  ],
+  "extra_recipe_mappings": {
+    "goety_supreme:bitter_cold_wind_focus": 1
+  },
+  "flag": "mod:jerotesvillage"
+}

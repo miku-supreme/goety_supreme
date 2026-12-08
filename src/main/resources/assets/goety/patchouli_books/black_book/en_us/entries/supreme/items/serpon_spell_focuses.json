@@ -1,0 +1,30 @@
+{
+  "name": "蛇龙法术聚晶",
+  "icon": "goety_supreme:hot_wind_focus",
+  "category": "goety:supreme/items",
+  "sortnum": 46,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "蛇龙执战者所表现出的法术对你造成了极大的震撼，你对此深受兴趣并且尝试复刻出了这些强大法术。"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_hot_wind_focus"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_meteor_focus"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_pike_rain_focus"
+    }
+  ],
+  "extra_recipe_mappings": {
+    "goety_supreme:hot_wind_focus": 1,
+    "goety_supreme:meteor_focus": 2,
+    "goety_supreme:pike_rain_focus": 3
+  },
+  "flag": "mod:jerotesvillage"
+}

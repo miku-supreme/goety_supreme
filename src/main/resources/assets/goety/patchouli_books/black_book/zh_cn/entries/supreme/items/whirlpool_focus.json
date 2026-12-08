@@ -1,0 +1,20 @@
+{
+  "name": "漩涡聚晶",
+  "icon": "goety_supreme:whirlpool_focus",
+  "category": "goety:supreme/items",
+  "sortnum": 94,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在宝石恶鳞施虐海洋的岁月，这恐怖的漩涡和狂暴的水弹撕碎了无数的商船，如今，这可怕的漩涡甚至威力低到你都能够将其掌握自如——无意冒犯。"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_whirlpool_focus"
+    }
+  ],
+  "flag": "mod:jerotesvillage",
+  "extra_recipe_mappings": {
+    "goety_supreme:whirlpool_focus": 1
+  }
+}

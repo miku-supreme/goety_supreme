@@ -1,0 +1,39 @@
+{
+  "parent": "goety_supreme:root",
+  "criteria": {
+    "kill_soar_wing": {
+      "conditions": {
+        "entity": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "type": "goety_supreme:soar_wing"
+            }
+          }
+        ]
+      },
+      "trigger": "minecraft:player_killed_entity"
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "goety_supreme:soar_wing_fang"
+    },
+    "title": {
+      "translate": "advancements.goety_supreme.maka_baka.title"
+    },
+    "description": {
+      "translate": "advancements.goety_supreme.maka_baka.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "kill_soar_wing"
+    ]
+  ]
+}

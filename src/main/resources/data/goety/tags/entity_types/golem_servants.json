@@ -1,0 +1,41 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "goety_supreme:iron_golem_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:snow_golem_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:mutant_snow_golem_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:abominable_snow_golem_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:icy_golem",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:furnace_golem",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:magma_golem",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:prison_golem",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:prismarine_soldier",
+      "required": false
+    }
+  ]
+}

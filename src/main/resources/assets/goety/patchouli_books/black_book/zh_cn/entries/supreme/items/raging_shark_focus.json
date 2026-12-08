@@ -1,0 +1,23 @@
+{
+  "name": "狂鲨聚晶",
+  "icon": "goety_supreme:raging_shark_focus",
+  "category": "goety:supreme/items",
+  "sortnum": 37,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "这些长相奇特的鲨鱼们对你并没有敌意，相反，他们会用他们的脑袋去撕咬敌人。"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_raging_shark_focus"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "使用$(l:crafts/staff/abyss_staff)深渊魔杖$()施法可以有概率召唤 2 只五头鲨仆从。"
+    }
+  ],
+  "extra_recipe_mappings": {
+    "goety_supreme:raging_shark_focus": 1
+  }
+}

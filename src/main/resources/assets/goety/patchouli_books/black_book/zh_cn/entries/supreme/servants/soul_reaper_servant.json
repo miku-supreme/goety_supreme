@@ -1,0 +1,30 @@
+{
+  "name": "渡魂之镰",
+  "icon": "goety_supreme:broken_reaper_scythe",
+  "category": "goety:supreme/servants",
+  "sortnum": 144,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "通过将收割死法的收割镰刀的魔力，结合渡魂之镰的棺材碎片相结合并融入收割者的体内，你成功创造出了听命于你的渡魂之镰。"
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:soul_reaper_servant"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_convert_soul_reaper"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "你可以通过给予渡魂之镰$(item)暗影精粹$()，$(item)禁书片段$()，$(item)收割者死法的灵魂罐$()来为其强化，其本身也可以根据你的灵魂能量获得增伤，为你铲除前进路上的障碍。$(br)你可以给予渡魂之镰$(item)灵质$()或者$(item)暗影精粹$()来为其回血。"
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "goety_supreme:soul_reaper_soul_jar",
+      "text": "如果一个渡魂之镰死亡，而你拥有一个空灵魂罐，那么它会使他们的灵魂填充进去，当在一个收割者仆从身上右键点击这个灵魂罐时，将使用该收割者仆从作为新的躯体来复活渡魂之镰。",
+      "link_recipe": true
+    }
+  ]
+}

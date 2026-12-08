@@ -1,0 +1,25 @@
+{
+  "name": "苦寒寒风",
+  "icon": "minecraft:packed_ice",
+  "category": "goety:supreme/servants",
+  "sortnum": 123,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "这些苦寒之地的由风而形成的生物们原本只会漫无目的的游荡或者攻击那些不耐寒的生物，现在它们为你而战。"
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:bitter_cold_wind_servant"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_summon_bitter_cold_wind"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "你可以对其使用冰、浮冰或蓝冰来为其回血，每次回复 2 点。"
+    }
+  ],
+  "flag": "mod:jerotesvillage"
+}

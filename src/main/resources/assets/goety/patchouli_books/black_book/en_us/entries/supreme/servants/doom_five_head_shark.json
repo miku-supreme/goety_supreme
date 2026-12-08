@@ -1,0 +1,25 @@
+{
+  "name": "夺命五头鲨",
+  "icon": "minecraft:cod",
+  "category": "goety:supreme/servants",
+  "sortnum": 109,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "当你获得噬咬鲨这一水下的捕食者之后，你开始考虑如何制作更为强大的深海掠食者。$(br)不经意间，你领悟到了什么知识，经过尝试你便制作出了夺命五头鲨这一缝合生物。"
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:doom_five_head_shark",
+      "scale": 0.5
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_summon_doom_five_head_shark"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "这个奇异生物拥有更高的血量与伤害，并且攻击范围大大提高。$(br)你可以对其喂食鱼类来为其回血，也可以为其喂食肉类繁殖，只有仪式生成的五头鲨才能参与繁殖。"
+    }
+  ]
+}

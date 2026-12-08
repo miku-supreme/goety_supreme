@@ -1,0 +1,29 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "goety_supreme:player_mob_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:sakura_spirit_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:scorchback",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:wild_mage_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:war_python",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:royal_war_python",
+      "required": false
+    }
+  ]
+}

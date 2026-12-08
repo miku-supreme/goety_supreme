@@ -1,0 +1,23 @@
+{
+  "name": "Infernal Heir (Hostile)",
+  "icon": "goety_supreme:infernal_mask",
+  "category": "goety:supreme/hostiles",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "For a thousand years this self-proclaimed heir has kept watch over a forsaken arena, forever mourning the glories of old. The splendour is gone; only a lonely inferno and its floating, empty stands remain.$(br)You come to this grand arena to explore out of curiosity, but the heir does not care for uninvited visitors - least of all an evil black mage like you. It will perform its own slaughter with those claws and that nimble footwork."
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:ifrit"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Approach the centre of the arena and the heir drops from the sky to crush the intruders!"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The heir's tall, slender and weightless frame dictates its flexible style of fighting - a melee combo built on follow-ups, blocks and dodges. Lonely, it pictures a companion in its heart and gives that longing form, letting it summon clones to dance with it in pairs. Dodge its falling combo and the heir will not chase you down like a mindless beast; but if you insist on enduring that blood-red, gorgeous dance, you will be astonished at the terrifying strength hidden in those deceptively thin claws."
+    }
+  ]
+}

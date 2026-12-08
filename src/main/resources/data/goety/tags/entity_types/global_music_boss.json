@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "goety_supreme:hostile_coal_golem",
+      "required": false
+    }
+  ]
+}

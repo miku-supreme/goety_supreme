@@ -1,0 +1,39 @@
+{
+  "parent": "goety_supreme:root",
+  "criteria": {
+    "summon_soar_wing_servant": {
+      "conditions": {
+        "entity": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "type": "goety_supreme:soar_wing_servant"
+            }
+          }
+        ]
+      },
+      "trigger": "minecraft:summoned_entity"
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "goety_supreme:night_howl_flute"
+    },
+    "title": {
+      "translate": "advancements.goety_supreme.sleepless_night.title"
+    },
+    "description": {
+      "translate": "advancements.goety_supreme.sleepless_night.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "summon_soar_wing_servant"
+    ]
+  ]
+}

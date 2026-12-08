@@ -1,0 +1,7 @@
+{
+  "parent": "item/generated",
+  "gui_light": "front",
+  "textures": {
+    "layer0": "goety_supreme:item/green_smith_spawn_egg"
+  }
+}

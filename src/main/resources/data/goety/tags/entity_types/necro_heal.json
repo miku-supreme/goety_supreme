@@ -1,0 +1,69 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "goety_supreme:player_mob_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:reaper_necromancer_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:green_smith_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:wither_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:mutant_zombie_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:mutant_skeleton_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:skeleton_horse_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:wither_skeleton_horse_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:sediment_guard_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:sediment_lord_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:sediment_soul_stabilizer_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:heavy_armored_sediment_guard_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:second_rounder_zombie_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:second_rounder_skeleton_servant",
+      "required": false
+    },
+    {
+      "id": "goety_storm:command_block_wither",
+      "required": false
+    },
+    {
+      "id": "goety_storm:wither_storm",
+      "required": false
+    }
+  ]
+}

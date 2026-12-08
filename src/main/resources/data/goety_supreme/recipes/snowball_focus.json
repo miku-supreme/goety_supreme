@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " S ",
+    "SFS",
+    " S "
+  ],
+  "key": {
+    "S": {
+      "item": "minecraft:snowball"
+    },
+    "F": {
+      "item": "goety:empty_focus"
+    }
+  },
+  "result": {
+    "item": "goety_supreme:snowball_focus"
+  }
+}

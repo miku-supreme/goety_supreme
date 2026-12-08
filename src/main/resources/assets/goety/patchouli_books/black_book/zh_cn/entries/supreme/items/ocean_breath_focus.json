@@ -1,0 +1,20 @@
+{
+  "name": "洋流吐息聚晶",
+  "icon": "goety_supreme:ocean_breath_focus",
+  "category": "goety:supreme/items",
+  "sortnum": 93,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "这枚聚晶是你根据宝石恶鳞的招牌攻击方式改进而来，但是无论如何它的本质就是在滋水枪，或者说得正式一点，是一种便携的高压水炮。"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_ocean_breath_focus"
+    }
+  ],
+  "flag": "mod:jerotesvillage",
+  "extra_recipe_mappings": {
+    "goety_supreme:ocean_breath_focus": 1
+  }
+}

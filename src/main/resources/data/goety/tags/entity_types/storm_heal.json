@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "goety_supreme:player_mob_servant",
+      "required": false
+    }
+  ]
+}

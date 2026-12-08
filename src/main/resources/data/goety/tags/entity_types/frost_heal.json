@@ -1,0 +1,41 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "goety_supreme:player_mob_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:snow_golem_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:mutant_snow_golem_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:abominable_snow_golem_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:icy_golem",
+      "required": false
+    },
+    "goety:frozen_zombie_servant",
+    "goety:stray_servant",
+    "goety:icy_spider_servant",
+    "goety:winter_wolf",
+    "goety:polar_bear_servant",
+    "goety:cairn_necromancer_servant",
+    "goety:wraith_servant",
+    "goety:border_wraith_servant",
+    {
+      "id": "goety_supreme:corrosiver_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:bitter_cold_wind_servant",
+      "required": false
+    }
+  ]
+}

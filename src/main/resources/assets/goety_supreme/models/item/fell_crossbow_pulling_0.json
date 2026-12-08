@@ -1,0 +1,6 @@
+{
+  "parent": "goety_supreme:item/fell_crossbow",
+  "textures": {
+    "layer0": "goety_supreme:item/fell_crossbow_pulling_0"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "craftType": "necroturgy",
+  "activation_item": {
+    "item": "goety:soul_emerald"
+  },
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    { "item": "goety:occult_fabric" },
+    { "item": "goety:occult_fabric" },
+    { "item": "goety:spirit_fabric" },
+    { "item": "goety:ectoplasm" },
+    { "item": "goety:ectoplasm" },
+    { "item": "minecraft:bone" },
+    { "item": "minecraft:bone" },
+    { "item": "goety_supreme:green_apple" },
+    { "item": "goety:magic_emerald" }
+  ],
+  "result": {
+    "item": "goety:necro_crown",
+    "count": 2
+  }
+}

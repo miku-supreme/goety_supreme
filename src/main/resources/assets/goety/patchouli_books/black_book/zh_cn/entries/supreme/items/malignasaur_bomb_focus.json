@@ -1,0 +1,20 @@
+{
+  "name": "恶鳞炸弹聚晶",
+  "icon": "goety_supreme:malignasaur_bomb_focus",
+  "category": "goety:supreme/items",
+  "sortnum": 96,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "这招对于你来说再熟悉不过了，召唤一些水雷，封锁一些路线，等待一些倒霉鬼上钩——你熟悉它并不只是因为你在宝石恶鳞身上见过这招。"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_malignasaur_bomb_focus"
+    }
+  ],
+  "flag": "mod:jerotesvillage",
+  "extra_recipe_mappings": {
+    "goety_supreme:malignasaur_bomb_focus": 1
+  }
+}

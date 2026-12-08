@@ -1,0 +1,42 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety_supreme:soar_wing_convert",
+  "activation_item": {
+    "item": "goety_supreme:soar_wing_fang"
+  },
+  "craftType": "necroturgy",
+  "entity_to_convert": {
+    "tag": "goety_supreme:phantom_servants",
+    "display_name": "entity.goety.phantom_servant"
+  },
+  "entity_to_convert_into": "goety_supreme:soar_wing_servant",
+  "soulCost": 20,
+  "duration": 15,
+  "ingredients": [
+    {
+      "item": "goety:shadow_essence"
+    },
+    {
+      "item": "goety:shadow_essence"
+    },
+    {
+      "item": "minecraft:phantom_membrane"
+    },
+    {
+      "item": "minecraft:phantom_membrane"
+    },
+    {
+      "item": "minecraft:phantom_membrane"
+    },
+    {
+      "item": "goety:necrotic_gold_candlestick"
+    },
+    {
+      "item": "goety:phantasm_focus"
+    }
+  ],
+  "result": {
+    "item": "goety:jei_dummy/none"
+  },
+  "research": "haunting"
+}

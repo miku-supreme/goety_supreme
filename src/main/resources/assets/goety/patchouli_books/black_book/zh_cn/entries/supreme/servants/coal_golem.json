@@ -1,0 +1,88 @@
+{
+  "name": "煤炭傀儡",
+  "icon": "minecraft:coal_block",
+  "category": "goety:supreme/servants",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "你在损毁矿坑遭遇那一老旧的傀儡之后对齐产生了兴趣，便开始寻找如何制作这台采矿机器的办法。$(br)在战争卷轴的加持之下，你轻而易举的就找到了复刻它的办法。"
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:coal_golem"
+    },
+    {
+      "type": "patchouli:multiblock",
+      "multiblock": {
+        "pattern": [
+          [
+            "_________",
+            "___BIB___",
+            "__DCCCD__",
+            "_BCCFCCB_",
+            "_ICF0FCI_",
+            "_BCCFCCB_",
+            "__DCCCD__",
+            "___BIB___",
+            "_________"
+          ],
+          [
+            "_________",
+            "_________",
+            "___BIB___",
+            "__BBBBB__",
+            "__IBBBI__",
+            "__BBBBB__",
+            "___BIB___",
+            "_________",
+            "_________"
+          ]
+        ],
+        "mapping": {
+          "B": "minecraft:stone_bricks",
+          "I": "minecraft:iron_block",
+          "D": "minecraft:deepslate_tiles",
+          "C": "minecraft:coal_block",
+          "F": "minecraft:blast_furnace",
+          "0": "goety_supreme:reinforced_blast_furnace"
+        }
+      },
+      "enable_visualize": true
+    },
+    {
+      "type": "patchouli:text",
+      "text": "作为一台老旧的机体，它并不会使用红石地雷，相对应的，它会用它强壮的双臂为你作战。$(br)你可以像强化熔炉傀儡那样给予煤炭傀儡燃料来为其强化。$(br)你可以对其使用$(item)铁锭$()来为其回血。"
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "goety_supreme:coal_golem_skull",
+      "title": "煤炭傀儡头骨",
+      "text": "你的煤炭傀儡死后必定掉落一个，敌对煤炭傀儡也概率掉落一个，可以通过搭建结构来复活你的煤炭傀儡。"
+    },
+    {
+      "type": "patchouli:multiblock",
+      "multiblock": {
+        "pattern": [
+          [
+            "__^__"
+          ],
+          [
+            "BBBBB"
+          ],
+          [
+            "_BBB_"
+          ],
+          [
+            "__0__"
+          ]
+        ],
+        "mapping": {
+          "B": "minecraft:coal_block",
+          "^": "goety_supreme:coal_golem_skull",
+          "0": "minecraft:blast_furnace"
+        }
+      },
+      "enable_visualize": true
+    }
+  ]
+}

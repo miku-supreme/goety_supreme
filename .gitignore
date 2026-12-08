@@ -1,0 +1,107 @@
+# ============================================================
+# Goety Supreme —— 公开仓库（MIT）
+#
+# 黑名单模式。放行结果必须与 goety_supreme_源码包_github.zip 一致：
+#   src/（三个 sourceSet） + 16 个根文件
+# ============================================================
+
+# ---- 构建产物与运行目录 ----
+build/
+.gradle/
+run/
+logs/
+out/
+*.class
+*.log
+*.err
+gradle.pid
+
+# ---- 第三方模组本体（他人版权作品，绝不公开）----
+libs/
+
+# ---- 反编译得到的参考源码（他人的模组代码，绝不公开）----
+ref/
+
+# ---- 内部脚本与建模资料 ----
+tools/
+
+# ---- 开发中间产物、导出包与预览图 ----
+exports/
+export/
+.automods/
+.tmp/
+.tmp_panel/
+.tmp_crypt/
+.tmp2/
+tmp_dec/
+tmp_chk/
+preview/
+dist/
+.tmp_preview/
+.tmp_monst/
+.tmp_lagolem/
+.tmp_scorchback/
+sldr_check/
+assets_incoming/
+*.zip
+
+# ---- 根目录临时截图 / 预览图 ----
+/*.png
+/*.jpg
+/*.jpeg
+/*.gif
+
+# ---- 根目录临时源码（应放在 src 下）----
+/*.java
+
+# ---- 内部笔记与文档（不随源码发布；与远程仓库最终状态一致）----
+仆从强化道具与数值总表.md
+代码质量自查.md
+性能与架构审计.md
+性能与架构审计-r2.md
+架构说明.md
+GITHUB_上传指南.md
+*.docx
+/*.txt
+!/revision.txt
+JVILLAGE_*.md
+JEROTES_*.md
+黑书文本总表.md
+PARTICLE_AUDIT.md
+UNIT_AUDIT.md
+agent.md
+agent-full.md
+DO_FIRST.md
+交接文档.md
+新窗口交接说明.md
+
+# ---- 交付包目录 ----
+*交付*/
+
+# ---- 内部工作目录 ----
+design/
+docs/
+tests/
+
+# ---- 测试用的附属 sourceSet（不随主模组发布）----
+src/particletest/
+src/test/
+
+# ---- 子模组（各自独立仓库）----
+# goety_storm：https://github.com/miku-supreme/goety_storm
+src/witherstorm/
+# dungeonloading：用户 2026-12-08 决定不再开发，仅保留本地
+src/dungeonloading/
+
+# ---- 平台脚手架与内部说明文件（不对外）----
+.blockforge-*
+TARGET.md
+MINECRAFT_DEVKIT.md
+devkit-examples/
+NOTES.md
+
+# ---- 操作系统杂项 ----
+.DS_Store
+Thumbs.db
+opt/
+usr/

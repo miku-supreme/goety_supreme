@@ -1,0 +1,15 @@
+{
+  "name": "Coal Golem (Hostile)",
+  "icon": "minecraft:coal_block",
+  "category": "goety:supreme/hostiles",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "A lonely golem that has guarded the ruined mine for ages. Its master is either long dead or has simply abandoned this old mining machine, yet it still stands watch over the place - worn out as it is."
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:hostile_coal_golem"
+    }
+  ]
+}

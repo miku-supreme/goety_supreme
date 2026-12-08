@@ -1,0 +1,28 @@
+{
+  "name": "Soar Wing (Hostile)",
+  "icon": "goety_supreme:soar_wing_spawn_egg",
+  "category": "goety:supreme/hostiles",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "A watcher of the night, the Soar Wing glides across the sky and watches those who refuse to sleep."
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:soar_wing"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "goety_supreme:night_howl_flute",
+      "title": "Night Howl Flute",
+      "text": "If sleep continues to elude you, try calling this watcher at night and spend the night together."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "goety_supreme:soar_wing_fang",
+      "title": "Soar Wing Fang",
+      "text": "With this fang, you have found the means to create a Soar Wing of your own."
+    }
+  ],
+  "sortnum": 150
+}

@@ -1,0 +1,20 @@
+{
+  "name": "窒息聚晶",
+  "icon": "goety_supreme:asphyxia_focus",
+  "category": "goety:supreme/items",
+  "sortnum": 95,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "宝石恶鳞的窒息不是掐住喉咙，而是让人肺里的空气先变成水（你有肺吗？）。你掌握了这种看上去好像不太人道的力量，快去在身边非水生生物的身上实验一番吧！"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_asphyxia_focus"
+    }
+  ],
+  "flag": "mod:jerotesvillage",
+  "extra_recipe_mappings": {
+    "goety_supreme:asphyxia_focus": 1
+  }
+}

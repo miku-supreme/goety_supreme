@@ -1,0 +1,88 @@
+{
+  "name": "Coal Golem",
+  "icon": "minecraft:coal_block",
+  "category": "goety:supreme/servants",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "After running into that worn-out golem in the ruined mine, you grew curious about it and set out to learn how such a mining machine could be built.$(br)With the knowledge granted by the War Scroll, recreating it turned out to be easy."
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:coal_golem"
+    },
+    {
+      "type": "patchouli:multiblock",
+      "multiblock": {
+        "pattern": [
+          [
+            "_________",
+            "___BIB___",
+            "__DCCCD__",
+            "_BCCFCCB_",
+            "_ICF0FCI_",
+            "_BCCFCCB_",
+            "__DCCCD__",
+            "___BIB___",
+            "_________"
+          ],
+          [
+            "_________",
+            "_________",
+            "___BIB___",
+            "__BBBBB__",
+            "__IBBBI__",
+            "__BBBBB__",
+            "___BIB___",
+            "_________",
+            "_________"
+          ]
+        ],
+        "mapping": {
+          "B": "minecraft:stone_bricks",
+          "I": "minecraft:iron_block",
+          "D": "minecraft:deepslate_tiles",
+          "C": "minecraft:coal_block",
+          "F": "minecraft:blast_furnace",
+          "0": "goety_supreme:reinforced_blast_furnace"
+        }
+      },
+      "enable_visualize": true
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Being an old machine, it does not use redstone mines. Instead it fights for you with its powerful arms.$(br)You can use an $(item)Iron Ingot$() on it to heal it."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "goety_supreme:coal_golem_skull",
+      "title": "Coal Golem Skull",
+      "text": "Your Coal Golem always drops one when it dies, and hostile Coal Golems drop one by chance. You can build a structure to revive your Coal Golem."
+    },
+    {
+      "type": "patchouli:multiblock",
+      "multiblock": {
+        "pattern": [
+          [
+            "__^__"
+          ],
+          [
+            "BBBBB"
+          ],
+          [
+            "_BBB_"
+          ],
+          [
+            "__0__"
+          ]
+        ],
+        "mapping": {
+          "B": "minecraft:coal_block",
+          "^": "goety_supreme:coal_golem_skull",
+          "0": "minecraft:blast_furnace"
+        }
+      },
+      "enable_visualize": true
+    }
+  ]
+}

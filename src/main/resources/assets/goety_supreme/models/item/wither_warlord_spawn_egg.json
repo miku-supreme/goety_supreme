@@ -1,0 +1,7 @@
+{
+  "parent": "item/generated",
+  "gui_light": "front",
+  "textures": {
+    "layer0": "goety_supreme:item/wither_warlord_spawn_egg"
+  }
+}

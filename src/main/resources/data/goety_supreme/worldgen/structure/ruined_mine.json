@@ -1,0 +1,7 @@
+{
+  "type": "goety_supreme:ruined_mine",
+  "biomes": "#goety_supreme:has_structure/ruined_mine",
+  "step": "surface_structures",
+  "spawn_overrides": {},
+  "terrain_adaptation": "none"
+}

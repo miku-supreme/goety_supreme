@@ -1,0 +1,29 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:summon",
+  "craftType": "sabbath",
+  "activation_item": {
+    "item": "goety_supreme:broken_reaper_scythe"
+  },
+  "entity_to_summon": "goety_supreme:soul_reaper",
+  "research": "forbidden",
+  "soulCost": 1,
+  "duration": 15,
+  "ingredients": [
+    {
+      "item": "goety:ectoplasm"
+    },
+    {
+      "item": "goety:ectoplasm"
+    },
+    {
+      "item": "goety_supreme:universal_soul_jar"
+    },
+    {
+      "item": "goety:shadow_essence"
+    }
+  ],
+  "result": {
+    "item": "goety:jei_dummy/none"
+  }
+}

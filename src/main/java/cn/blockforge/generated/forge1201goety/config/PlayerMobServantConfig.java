@@ -1,0 +1,507 @@
+package cn.blockforge.generated.goetysupreme.config;
+
+import cn.blockforge.generated.goetysupreme.GeneratedMod;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.Difficulty;
+import net.minecraftforge.common.ForgeConfigSpec;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.config.ModConfigEvent;
+import cn.blockforge.generated.goetysupreme.ai.PlayerMobWandSpellGoal;
+import cn.blockforge.generated.goetysupreme.renderer.PlayerMobServantRenderer;
+import cn.blockforge.generated.goetysupreme.util.PlayerMobServantSkinLayers;
+
+@Mod.EventBusSubscriber(modid = GeneratedMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD)
+public final class PlayerMobServantConfig {
+    public static final String DEFAULT_SKIN = "goety_supreme:textures/entity/player_mob_servant.png";
+    public static final String PLAYER_MOBS_SKIN_NAMESPACE = "player_mobs";
+
+    public static final List<String> DEFAULT_SPAWN_ITEMS = List.of(
+            "minecraft:bow-90",
+            "minecraft:crossbow-10",
+            "minecraft:stone_sword-64",
+            "minecraft:iron_sword-20",
+            "minecraft:golden_sword-10",
+            "minecraft:diamond_sword-5",
+            "minecraft:netherite_sword-1");
+
+    public static final List<String> DEFAULT_SPAWN_ITEMS_OFFHAND = List.of(
+            "minecraft:shield-1",
+            "minecraft:air-4");
+
+    public static final List<String> DEFAULT_MOB_NAMES = List.of(
+            "Slivewolf", "Mikumiku39super", "Player__7", "Sain_lin", "Melechlyon", "__kun__kun__",
+            "Xueyuefeng", "Wu1wu2", "Uufggtydthd", "Zara_i", "TaoSu233", "Xian_ren2",
+            "Rozaliya1", "Simulink__1", "Xin_tiris", "Qoocies", "Crystalskeleton9", "jakioverlord233",
+            "Kingjade1", "laowang237", "toi_et_moi", "CLPOM", "1122xiaold", "Crystal", "Lynette",
+            "Elysifall");
+
+    private static final List<String> PREVIOUS_DEFAULT_MOB_NAMES = List.of(
+            "Slivewolf", "Mikumiku39super", "Player__7", "Sain_lin", "Melechlyon", "__kun__kun__",
+            "Xueyuefeng", "Wu1wu2", "Uufggtydthd", "Zara_i", "TaoSu233", "Xian_ren2",
+            "Rozaliya1", "Simulink__1", "Xin_tiris", "Qoocies", "Crystalskeleton9", "jakioverlord233",
+            "Kingjade1", "laowang237", "toi_et_moi", "CLPOM", "1122xiaold", "Crystal", "Lynette");
+
+    private static final List<String> OLDER_DEFAULT_MOB_NAMES = List.of(
+            "Slivewolf", "Mikumiku39super", "Player__7", "Sain_lin", "Melechlyon", "__kun__kun__",
+            "Xueyuefeng", "Wu1wu2", "Uufggtydthd", "Zara_i", "TaoSu233", "Xian_ren2",
+            "Rozaliya1", "Simulink__1", "Xin_tiris", "Qoocies", "Crystalskeleton9", "jakioverlord233",
+            "Kingjade1", "laowang237", "toi_et_moi", "CLPOM", "1122xiaold", "Crystal");
+
+    private static final List<String> LEGACY_DEFAULT_MOB_NAMES = List.of(
+            "mireyni", "mikumiku39super", "rozaliya1", "0_uvu_0", "doilly", "xi_55",
+            "baicha_yoyo", "rotten_oranges", "nekogina", "canchen0", "asdgsdfdgf", "miiik3s", "mwvvw",
+            "kumuras", "miku39super", "simulink_1", "simulink__1", "lyaei", "duaa0", "asilari", "teauuud",
+            "bunnyinfinity", "lunity99", "lopeeed", "cookiewi", "fentjia", "teapoot_", "lcandyl", "mxntsunndae",
+            "ynsc", "pdppd91", "bakadz", "mikanunu", "miel_bun", "qoocies", "cookitos", "xin_tiris");
+
+    public static ForgeConfigSpec.DoubleValue MAX_HEALTH;
+    public static ForgeConfigSpec.DoubleValue MELEE_DAMAGE;
+    public static ForgeConfigSpec.DoubleValue MELEE_ATTACK_RANGE;
+
+    public static ForgeConfigSpec.DoubleValue MELEE_KEEP_DISTANCE_MIN;
+    public static ForgeConfigSpec.DoubleValue MELEE_KEEP_DISTANCE_MAX;
+    public static ForgeConfigSpec.DoubleValue BOW_DAMAGE;
+    public static ForgeConfigSpec.DoubleValue ARMOR;
+    public static ForgeConfigSpec.DoubleValue KNOCKBACK_RESISTANCE;
+    public static ForgeConfigSpec.DoubleValue ARMOR_TOUGHNESS;
+    public static ForgeConfigSpec.DoubleValue MOVEMENT_SPEED;
+    public static ForgeConfigSpec.DoubleValue FOLLOW_RANGE;
+
+    public static ForgeConfigSpec.ConfigValue<List<? extends String>> MOB_NAMES;
+    public static ForgeConfigSpec.ConfigValue<String> SKIN;
+    public static ForgeConfigSpec.EnumValue<ModelType> MODEL;
+    public static ForgeConfigSpec.BooleanValue SLIM_ARMS;
+    public static ForgeConfigSpec.BooleanValue COPY_OWNER_SKIN;
+
+    public static ForgeConfigSpec.EnumValue<SkinLayerMode> THREE_D_SKIN_LAYERS;
+
+    public static ForgeConfigSpec.BooleanValue FORCE_ITEMS_SPAWN;
+    public static ForgeConfigSpec.ConfigValue<List<? extends String>> SPAWN_ITEMS;
+    public static ForgeConfigSpec.ConfigValue<List<? extends String>> SPAWN_ITEMS_OFFHAND;
+    public static ForgeConfigSpec.EnumValue<Difficulty> OFFHAND_SPAWN_DIFFICULTY;
+    public static ForgeConfigSpec.DoubleValue OFFHAND_SPAWN_CHANCE;
+
+    public static ForgeConfigSpec.BooleanValue SHIELD_ENABLED;
+    public static ForgeConfigSpec.DoubleValue SHIELD_APPROACH_RANGE;
+    public static ForgeConfigSpec.DoubleValue SHIELD_APPROACH_SPEED;
+
+    public static ForgeConfigSpec.DoubleValue SNEAK_SPEED_MULTIPLIER;
+    public static ForgeConfigSpec.IntValue SHIELD_BREAK_DISABLE_TICKS;
+    public static ForgeConfigSpec.IntValue SHIELD_BLOCK_LIMIT;
+    public static ForgeConfigSpec.IntValue SHIELD_CROUCH_BLOCK_LIMIT;
+    public static ForgeConfigSpec.IntValue SHIELD_BLOCK_DISABLE_TICKS;
+    public static ForgeConfigSpec.IntValue SHIELD_TOGGLE_WINDOW_TICKS;
+    public static ForgeConfigSpec.IntValue SHIELD_TOGGLE_LIMIT;
+    public static ForgeConfigSpec.IntValue SHIELD_CROUCH_FORCE_STAND_BLOCKS;
+    public static ForgeConfigSpec.IntValue FORCED_STAND_TICKS;
+
+    public static ForgeConfigSpec.DoubleValue TRIDENT_MELEE_RANGE;
+    public static ForgeConfigSpec.IntValue TRIDENT_THROW_INTERVAL;
+    public static ForgeConfigSpec.DoubleValue TRIDENT_THROW_DAMAGE;
+
+    public static ForgeConfigSpec.DoubleValue ENDER_PEARL_MIN_DISTANCE;
+    public static ForgeConfigSpec.DoubleValue ENDER_PEARL_DAMAGE;
+    public static ForgeConfigSpec.IntValue ENDER_PEARL_THROW_INTERVAL;
+
+    public static ForgeConfigSpec.DoubleValue EAT_RANGE;
+
+    public static ForgeConfigSpec.DoubleValue PREBUFF_EAT_RANGE;
+    public static ForgeConfigSpec.BooleanValue AUTO_PICKUP_ENABLED;
+    public static ForgeConfigSpec.IntValue STARTER_BREAD_COUNT;
+
+    public static void buildInto(ForgeConfigSpec.Builder builder) {
+        builder.comment("Player Mob servant config.")
+                .push("player_mob_servant");
+
+        MAX_HEALTH = builder
+                .defineInRange("max_health", 20.0D, 1.0D, Double.MAX_VALUE);
+        MELEE_DAMAGE = builder
+                .defineInRange("melee_damage", 3.0D, 0.0D, Double.MAX_VALUE);
+        MELEE_ATTACK_RANGE = builder
+                .defineInRange("melee_attack_range", 2.0D, 0.5D, 64.0D);
+        MELEE_KEEP_DISTANCE_MIN = builder
+                .defineInRange("melee_keep_distance_min", 1.0D, 0.0D, 64.0D);
+        MELEE_KEEP_DISTANCE_MAX = builder
+                .defineInRange("melee_keep_distance_max", 1.5D, 0.0D, 64.0D);
+        BOW_DAMAGE = builder
+                .defineInRange("bow_damage", 2.0D, 0.0D, Double.MAX_VALUE);
+        ARMOR = builder
+                .defineInRange("armor", 0.0D, 0.0D, Double.MAX_VALUE);
+        KNOCKBACK_RESISTANCE = builder
+                .defineInRange("knockback_resistance", 0.0D, 0.0D, Double.MAX_VALUE);
+        ARMOR_TOUGHNESS = builder
+                .defineInRange("armor_toughness", 0.0D, 0.0D, Double.MAX_VALUE);
+        MOVEMENT_SPEED = builder
+                .defineInRange("movement_speed", 0.25D, 0.0D, Double.MAX_VALUE);
+        FOLLOW_RANGE = builder
+                .defineInRange("follow_range", 36.0D, 1.0D, 2048.0D);
+
+        MOB_NAMES = builder
+                .defineListAllowEmpty("Mob Names", DEFAULT_MOB_NAMES, PlayerMobServantConfig::isMobName);
+        SKIN = builder
+                .define("skin", DEFAULT_SKIN, PlayerMobServantConfig::isResourceLocation);
+        MODEL = builder
+                .defineEnum("model", ModelType.DEFAULT);
+        SLIM_ARMS = builder
+                .define("slim_arms", false);
+        COPY_OWNER_SKIN = builder
+                .define("copy_owner_skin", false);
+        THREE_D_SKIN_LAYERS = builder
+                .defineEnum("three_d_skin_layers", SkinLayerMode.AUTO);
+
+        FORCE_ITEMS_SPAWN = builder
+                .define("Force Items Spawn", false);
+        SPAWN_ITEMS = builder
+                .defineListAllowEmpty("Spawn Items", DEFAULT_SPAWN_ITEMS, PlayerMobServantConfig::isWeightedItemEntry);
+        SPAWN_ITEMS_OFFHAND = builder
+                .defineListAllowEmpty("Spawn Items Offhand", DEFAULT_SPAWN_ITEMS_OFFHAND,
+                        PlayerMobServantConfig::isWeightedItemEntry);
+        OFFHAND_SPAWN_DIFFICULTY = builder
+                .defineEnum("Offhand Spawn Difficulty", Difficulty.HARD);
+        OFFHAND_SPAWN_CHANCE = builder
+                .defineInRange("Offhand Spawn Chance", 0.5D, -1.0D, Double.MAX_VALUE);
+
+        SHIELD_ENABLED = builder
+                .define("shield_enabled", true);
+        SHIELD_APPROACH_RANGE = builder
+                .defineInRange("shield_crouch_approach_range", 3.0D, 0.0D, Double.MAX_VALUE);
+        SHIELD_APPROACH_SPEED = builder
+                .defineInRange("shield_approach_speed", 0.45D, 0.05D, Double.MAX_VALUE);
+        SNEAK_SPEED_MULTIPLIER = builder
+                .defineInRange("sneak_speed_multiplier", 0.3D, 0.05D, 1.0D);
+        SHIELD_BREAK_DISABLE_TICKS = builder
+                .defineInRange("shield_break_disable_ticks", 100, 0, Integer.MAX_VALUE);
+        SHIELD_BLOCK_LIMIT = builder
+                .defineInRange("shield_block_limit", 5, 0, Integer.MAX_VALUE);
+        SHIELD_CROUCH_BLOCK_LIMIT = builder
+                .defineInRange("shield_crouch_block_limit", 8, 1, Integer.MAX_VALUE);
+        SHIELD_BLOCK_DISABLE_TICKS = builder
+                .defineInRange("shield_block_disable_ticks", 40, 0, Integer.MAX_VALUE);
+
+        SHIELD_TOGGLE_WINDOW_TICKS = builder
+                .defineInRange("shield_toggle_window_ticks", 40, 1, Integer.MAX_VALUE);
+        SHIELD_TOGGLE_LIMIT = builder
+                .defineInRange("shield_toggle_limit", 5, 1, Integer.MAX_VALUE);
+        SHIELD_CROUCH_FORCE_STAND_BLOCKS = builder
+                .defineInRange("shield_crouch_force_stand_blocks", 4, 1, Integer.MAX_VALUE);
+        FORCED_STAND_TICKS = builder
+                .defineInRange("shield_forced_stand_ticks", 60, 20, Integer.MAX_VALUE);
+
+        TRIDENT_MELEE_RANGE = builder
+                .defineInRange("trident_melee_range", 6.0D, 1.0D, Double.MAX_VALUE);
+        TRIDENT_THROW_INTERVAL = builder
+                .defineInRange("trident_throw_interval", 20, 5, Integer.MAX_VALUE);
+        TRIDENT_THROW_DAMAGE = builder
+                .defineInRange("trident_throw_damage", 8.0D, 0.0D, Double.MAX_VALUE);
+
+        ENDER_PEARL_MIN_DISTANCE = builder
+                .defineInRange("ender_pearl_min_distance", 12.0D, 1.0D, Double.MAX_VALUE);
+        ENDER_PEARL_DAMAGE = builder
+                .defineInRange("ender_pearl_damage", 5.0D, 0.0D, Double.MAX_VALUE);
+        ENDER_PEARL_THROW_INTERVAL = builder
+                .defineInRange("ender_pearl_throw_interval", 60, 5, Integer.MAX_VALUE);
+
+        EAT_RANGE = builder
+                .defineInRange("eat_range", 18.0D, 1.0D, Double.MAX_VALUE);
+        PREBUFF_EAT_RANGE = builder
+                .defineInRange("prebuff_eat_range", 16.0D, 1.0D, Double.MAX_VALUE);
+        AUTO_PICKUP_ENABLED = builder
+                .define("auto_pickup_enabled", true);
+        STARTER_BREAD_COUNT = builder
+                .defineInRange("starter_bread_count", 3, 0, Integer.MAX_VALUE);
+
+        builder.pop();
+    }
+
+    private PlayerMobServantConfig() {
+    }
+
+    public static List<String> mobNames() {
+        List<String> names = new ArrayList<>();
+        List<? extends String> configured = MOB_NAMES.get();
+        if (configured == null) {
+            return names;
+        }
+        for (String value : configured) {
+            String name = trim(value);
+            if (isMobName(name)) {
+                names.add(name);
+            }
+        }
+        return names;
+    }
+
+    public static List<ResourceLocation> mobSkinCandidates(String name) {
+        String configured = trim(name);
+        if (!isMobName(configured)) {
+            return List.of();
+        }
+        String pathName = configured.toLowerCase(Locale.ROOT);
+        LinkedHashSet<ResourceLocation> candidates = new LinkedHashSet<>();
+        for (String namespace : List.of(PLAYER_MOBS_SKIN_NAMESPACE, GeneratedMod.MOD_ID)) {
+            candidates.add(ResourceLocation.fromNamespaceAndPath(namespace, "skins/" + pathName + ".png"));
+            candidates.add(ResourceLocation.fromNamespaceAndPath(namespace, "textures/skins/" + pathName + ".png"));
+            candidates.add(ResourceLocation.fromNamespaceAndPath(namespace,
+                    "textures/entity/skins/" + pathName + ".png"));
+        }
+        return List.copyOf(candidates);
+    }
+
+    public static ResourceLocation mobSkinLocation(String name) {
+        List<ResourceLocation> candidates = mobSkinCandidates(name);
+        return candidates.isEmpty() ? null : candidates.get(0);
+    }
+
+    public static String matchMobName(String text) {
+        String value = trim(text);
+        if (value.isEmpty()) {
+            return null;
+        }
+        List<String> names = mobNames();
+        if (names.isEmpty()) {
+            return null;
+        }
+        for (String name : names) {
+            if (name.equalsIgnoreCase(value)) {
+                return name;
+            }
+        }
+        for (String token : value.split("[^0-9A-Za-z_]+")) {
+            if (token.isEmpty()) {
+                continue;
+            }
+            for (String name : names) {
+                if (name.equalsIgnoreCase(token)) {
+                    return name;
+                }
+            }
+        }
+        String best = null;
+        int bestStart = Integer.MAX_VALUE;
+        String lower = value.toLowerCase(Locale.ROOT);
+        for (String name : names) {
+            String needle = name.toLowerCase(Locale.ROOT);
+            int index = lower.indexOf(needle);
+            while (index >= 0) {
+                if (isWordBoundary(value, index, name.length()) && index < bestStart) {
+                    best = name;
+                    bestStart = index;
+                }
+                index = lower.indexOf(needle, index + 1);
+            }
+        }
+        return best;
+    }
+
+    private static boolean isWordBoundary(String text, int index, int length) {
+        if (index > 0 && isNameChar(text.charAt(index - 1))) {
+            return false;
+        }
+        int end = index + length;
+        return end >= text.length() || !isNameChar(text.charAt(end));
+    }
+
+    private static boolean isNameChar(char value) {
+        return (value >= '0' && value <= '9') || (value >= 'a' && value <= 'z')
+                || (value >= 'A' && value <= 'Z') || value == '_';
+    }
+
+    public static String skin() {
+        String configured = trim(SKIN.get());
+        return isResourceLocation(configured) ? configured : DEFAULT_SKIN;
+    }
+
+    public static ResourceLocation skinLocation() {
+        ResourceLocation location = ResourceLocation.tryParse(skin());
+        return location == null ? ResourceLocation.parse(DEFAULT_SKIN) : normalizeTextureLocation(location);
+    }
+
+    private static ResourceLocation normalizeTextureLocation(ResourceLocation location) {
+        String path = location.getPath();
+        if (!path.startsWith("textures/")) {
+            path = "textures/" + path;
+        }
+        if (!path.endsWith(".png")) {
+            path += ".png";
+        }
+        return ResourceLocation.fromNamespaceAndPath(location.getNamespace(), path);
+    }
+
+    public static boolean useSlimArms() {
+        return MODEL.get() == ModelType.SLIM || SLIM_ARMS.get();
+    }
+
+    public static boolean use3DSkinLayers() {
+        SkinLayerMode mode = THREE_D_SKIN_LAYERS.get();
+        if (mode == SkinLayerMode.ON) {
+            return true;
+        }
+        if (mode == SkinLayerMode.OFF) {
+            return false;
+        }
+        return is3DSkinLayersLoaded();
+    }
+
+    /** 模组列表运行期不变，这个检测结果算一次就够；原来放在渲染热路径上每帧每实体都遍历一遍 ModList。 */
+    private static Boolean threeDSkinLayersLoaded;
+
+    private static boolean is3DSkinLayersLoaded() {
+        if (threeDSkinLayersLoaded == null) {
+            boolean[] found = {false};
+            ModList.get().forEachModContainer((id, container) -> {
+                String lower = id.toLowerCase(Locale.ROOT);
+                if (lower.contains("skinlayer") || lower.contains("skin_layer") || lower.contains("3dskin")) {
+                    found[0] = true;
+                }
+            });
+            threeDSkinLayersLoaded = found[0];
+        }
+        return threeDSkinLayersLoaded;
+    }
+
+    public static List<? extends String> mainhandItems() {
+        return listOrEmpty(SPAWN_ITEMS.get());
+    }
+
+    public static List<? extends String> offhandItems() {
+        return listOrEmpty(SPAWN_ITEMS_OFFHAND.get());
+    }
+
+    public static boolean isResourceLocation(Object value) {
+        return value instanceof String string && isResourceLocation(trim(string));
+    }
+
+    public static boolean isMobName(Object value) {
+        if (!(value instanceof String string)) {
+            return false;
+        }
+        String name = trim(string);
+        return !name.isEmpty() && !name.equals(".") && !name.equals("..")
+                && name.length() <= 64 && name.indexOf('/') < 0 && name.indexOf('\\') < 0
+                && isMobNameText(name);
+    }
+
+    private static boolean isMobNameText(String name) {
+        for (int i = 0; i < name.length(); i++) {
+            char value = name.charAt(i);
+            if ((value >= 'a' && value <= 'z') || (value >= 'A' && value <= 'Z')
+                    || (value >= '0' && value <= '9') || value == '_' || value == '-' || value == '.') {
+                continue;
+            }
+            return false;
+        }
+        return true;
+    }
+
+    @SubscribeEvent
+    public static void migrateLegacyMobNames(ModConfigEvent.Loading event) {
+        if (event.getConfig().getSpec() != SupremeServantConfigs.SPEC) {
+            return;
+        }
+        List<? extends String> current = MOB_NAMES.get();
+        if (!matchesDefaultMobNames(current, LEGACY_DEFAULT_MOB_NAMES)
+                && !matchesDefaultMobNames(current, OLDER_DEFAULT_MOB_NAMES)
+                && !matchesDefaultMobNames(current, PREVIOUS_DEFAULT_MOB_NAMES)) {
+            return;
+        }
+        MOB_NAMES.set(DEFAULT_MOB_NAMES);
+        event.getConfig().save();
+    }
+
+    private static boolean matchesDefaultMobNames(List<? extends String> current, List<String> defaults) {
+        if (current == null || current.size() != defaults.size()) {
+            return false;
+        }
+        for (int i = 0; i < current.size(); i++) {
+            if (!defaults.get(i).equals(current.get(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static boolean isWeightedItemEntry(Object value) {
+        return value instanceof String string && parseWeightedItem(string) != null;
+    }
+
+    public static WeightedItem parseWeightedItem(String value) {
+        String entry = trim(value);
+        if (entry.isEmpty()) {
+            return null;
+        }
+
+        String itemId = entry;
+        int weight = 1;
+        int atSeparator = entry.lastIndexOf('@');
+        int dashSeparator = entry.lastIndexOf('-');
+        int separator = atSeparator > 0 ? atSeparator : -1;
+        if (separator < 0 && dashSeparator > 0 && isPositiveInteger(entry.substring(dashSeparator + 1))) {
+            separator = dashSeparator;
+        }
+        if (separator > 0 && separator < entry.length() - 1) {
+            itemId = entry.substring(0, separator).trim();
+            try {
+                weight = Integer.parseInt(entry.substring(separator + 1).trim());
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+
+        return weight > 0 && isResourceLocation(itemId) ? new WeightedItem(itemId, weight) : null;
+    }
+
+    private static boolean isPositiveInteger(String value) {
+        try {
+            return Integer.parseInt(value.trim()) > 0;
+        } catch (NumberFormatException ignored) {
+            return false;
+        }
+    }
+
+    private static List<? extends String> listOrEmpty(List<? extends String> values) {
+        return values == null ? List.of() : values;
+    }
+
+    private static String trim(String value) {
+        return value == null ? "" : value.trim();
+    }
+
+    private static boolean isResourceLocation(String value) {
+        if (value.isEmpty()) {
+            return false;
+        }
+        int separator = value.indexOf(':');
+        if (separator == 0 || separator != value.lastIndexOf(':')) {
+            return false;
+        }
+        String namespace = separator < 0 ? "minecraft" : value.substring(0, separator);
+        String path = separator < 0 ? value : value.substring(separator + 1);
+        return !path.isEmpty() && ResourceLocation.isValidNamespace(namespace)
+                && ResourceLocation.isValidPath(path);
+    }
+
+    public record WeightedItem(String itemId, int weight) {
+    }
+
+    public enum ModelType {
+        DEFAULT,
+        SLIM
+    }
+
+    public enum SkinLayerMode {
+
+        AUTO,
+
+        ON,
+
+        OFF
+    }
+}

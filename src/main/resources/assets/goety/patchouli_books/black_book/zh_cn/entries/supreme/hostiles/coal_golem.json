@@ -1,0 +1,15 @@
+{
+  "name": "煤炭傀儡（敌对）",
+  "icon": "minecraft:coal_block",
+  "category": "goety:supreme/hostiles",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "损毁矿坑中久久驻守着的孤独傀儡，其主人或已身死，或已抛弃它这台老旧的挖矿机器不顾，但是它依然驻守在这里，纵使它已经太过老旧。"
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:hostile_coal_golem"
+    }
+  ]
+}

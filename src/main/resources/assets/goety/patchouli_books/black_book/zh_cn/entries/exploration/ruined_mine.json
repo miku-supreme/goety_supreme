@@ -1,0 +1,18 @@
+{
+  "name": "损毁矿坑",
+  "icon": "minecraft:map",
+  "category": "goety:exploration",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "传闻有一位冒险家的矿坑被废弃在丛林里，或许里面会有一些你所需要的矿物？"
+    },
+    {
+      "type": "patchouli:image",
+      "images": [
+        "goety_supreme:textures/gui/book/ruined_mine.png"
+      ],
+      "border": true
+    }
+  ]
+}

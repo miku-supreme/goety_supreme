@@ -1,0 +1,15 @@
+{
+  "type": "goety_supreme:preserving_shapeless",
+  "ingredients": [
+    {
+      "item": "goety_supreme:soar_wing_fang"
+    },
+    {
+      "item": "goety:philosophers_stone"
+    }
+  ],
+  "result": {
+    "item": "minecraft:phantom_membrane",
+    "count": 32
+  }
+}

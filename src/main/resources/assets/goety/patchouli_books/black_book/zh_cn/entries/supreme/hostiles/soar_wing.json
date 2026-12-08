@@ -1,0 +1,29 @@
+{
+  "name": "凌翅（敌对）",
+  "icon": "goety_supreme:soar_wing_spawn_egg",
+  "category": "goety:supreme/hostiles",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "黑夜的守望者，凌翅翱翔于天际，并会监视着那些不愿入眠的人。"
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:soar_wing",
+      "scale": 0.2
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "goety_supreme:night_howl_flute",
+      "title": "夜嚎之笛",
+      "text": "若你久久无法入眠，你可以在夜晚试着呼唤这位监视者并与他共度今宵。"
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "goety_supreme:soar_wing_fang",
+      "title": "凌翅尖牙",
+      "text": "拥有着这颗尖牙，你寻得了能够制作属于你的凌翅的方法。"
+    }
+  ],
+  "sortnum": 150
+}

@@ -1,0 +1,25 @@
+{
+  "name": "凌翅仆从",
+  "icon": "goety_supreme:soar_wing_servant_spawn_egg",
+  "category": "goety:supreme/servants",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在天际翱翔，又偶尔俯冲猛扑，这位夜间的亡灵能力为你所着迷。经过一段时间的研究之后，你制作出了属于你的凌翅。"
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:soar_wing_servant",
+      "scale": 0.2
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_soar_wing_convert"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "除了常规作战能力外，你可以使用命令呼号让它主动降落并变为一面旗帜并为你的仆从提供增益。"
+    }
+  ],
+  "sortnum": 150
+}

@@ -1,0 +1,24 @@
+{
+  "name": "火团聚晶",
+  "icon": "goety_supreme:flying_fireball_focus",
+  "category": "goety:supreme/items",
+  "sortnum": 39,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "一个火球只能毫无目的的向前飞行，这些小家伙可不一样，现在你可以在聚晶里面快速召唤这些小家伙。"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_flying_fireball_focus"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "使用$(l:crafts/staff/nether_staff)下界魔杖$()施法可以召唤更多飞行火团仆从。"
+    }
+  ],
+  "extra_recipe_mappings": {
+    "goety_supreme:flying_fireball_focus": 1
+  },
+  "flag": "mod:jerotesvillage"
+}

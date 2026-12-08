@@ -1,0 +1,23 @@
+{
+  "name": "凋亡坐骑聚晶",
+  "icon": "goety_supreme:wither_skeleton_mount_focus",
+  "category": "goety:supreme/items",
+  "sortnum": 42,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在骷髅马的基础上你开始研究如何制作更强壮的凋灵骷髅马，幸运的是，这并不艰难。"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_wither_skeleton_mount_focus"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "使用$(l:crafts/staff/nether_staff)下界魔杖$()施法可以召唤拥有下界合金马铠的凋灵骷髅马仆从。"
+    }
+  ],
+  "extra_recipe_mappings": {
+    "goety_supreme:wither_skeleton_mount_focus": 1
+  }
+}

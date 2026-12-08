@@ -1,0 +1,25 @@
+{
+  "name": "飞行火团",
+  "icon": "minecraft:fire_charge",
+  "category": "goety:supreme/servants",
+  "sortnum": 145,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "这些旱火山地的小可爱们并没有太多的智慧，已经通晓了下界法术的你很轻易便将它们拐回了家。"
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:flying_fireball_servant"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_summon_flying_fireball"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "你可以喂食火团仆从烈焰粉来为其回血，喂烈焰棒回得更多。"
+    }
+  ],
+  "flag": "mod:jerotesvillage"
+}

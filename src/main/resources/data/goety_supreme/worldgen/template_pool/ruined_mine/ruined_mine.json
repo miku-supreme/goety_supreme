@@ -1,0 +1,15 @@
+{
+  "name": "goety_supreme:ruined_mine",
+  "fallback": "minecraft:empty",
+  "elements": [
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "goety_supreme:ruined_mine",
+        "processors": "goety_supreme:ruined_mine",
+        "projection": "rigid"
+      }
+    }
+  ]
+}

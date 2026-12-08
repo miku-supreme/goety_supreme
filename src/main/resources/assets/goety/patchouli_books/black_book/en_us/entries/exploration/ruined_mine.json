@@ -1,0 +1,18 @@
+{
+  "name": "Ruined Mine",
+  "icon": "minecraft:map",
+  "category": "goety:exploration",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "They say an adventurer's mine was abandoned somewhere in the jungle. Perhaps some of the ore you need is still down there?"
+    },
+    {
+      "type": "patchouli:image",
+      "images": [
+        "goety_supreme:textures/gui/book/ruined_mine.png"
+      ],
+      "border": true
+    }
+  ]
+}

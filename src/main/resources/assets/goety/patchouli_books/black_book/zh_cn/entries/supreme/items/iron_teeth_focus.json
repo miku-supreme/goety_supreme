@@ -1,0 +1,24 @@
+{
+  "name": "铁齿聚晶",
+  "icon": "goety_supreme:iron_teeth_focus",
+  "category": "goety:supreme/items",
+  "sortnum": 38,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "这些由钢铁筑成的小家伙们拥有着不俗的战斗力，经过一段时间的研究之后你成功创造出了这枚聚晶。"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_iron_teeth_focus"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "使用$(l:crafts/staff/geo_staff)地卜魔杖$()可以召唤更多铁齿仆从。"
+    }
+  ],
+  "extra_recipe_mappings": {
+    "goety_supreme:iron_teeth_focus": 1
+  },
+  "flag": "mod:jerotesvillage"
+}

@@ -1,0 +1,21 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "goety_supreme:enderman_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:mutant_enderman_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:ender_stowaway_servant",
+      "required": false
+    },
+    {
+      "id": "mutantmonsters:mutant_enderman",
+      "required": false
+    }
+  ]
+}

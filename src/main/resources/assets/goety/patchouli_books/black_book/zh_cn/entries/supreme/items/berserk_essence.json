@@ -1,0 +1,20 @@
+{
+  "name": "狂暴精粹",
+  "icon": "goety_supreme:berserk_essence",
+  "category": "goety:supreme/items",
+  "sortnum": 91,
+  "read_by_default": true,
+  "flag": "mod:jerotesvillage",
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "goety_supreme:berserk_essence",
+      "text": "狂暴精粹：这种燃烧的精华是僵尸的美餐。普通的僵尸对其敬而远之，而强大的僵尸——沉降领主和突变僵尸则对其情有独钟，右键它们即可给予他们强化。",
+      "link_recipe": true
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_berserk_essence"
+    }
+  ]
+}

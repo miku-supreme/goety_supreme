@@ -1,0 +1,42 @@
+{
+  "name": "Heartless Warlord (Hostile)",
+  "icon": "goety_supreme:withering_saber",
+  "category": "goety:supreme/hostiles",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "A tall, solemn frame, a powerful build, and a missing left arm..... This mighty general shares a blood feud with Green Smith, and for that he hates almost every necromancer alive.$(br)A general who lives for the fight, he would never deign to answer your call - until you brought"
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:wither_warlord",
+      "scale": 0.65
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_summon_wither_warlord"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "out that peculiar green apple.... Hatred surges up, and the Heartless Warlord comes to answer the challenge!. Even with rage clouding his eyes, the Warlord's strength is not to be taken lightly. With his raw power he only grows fiercer the more foes he faces, and he will block"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "when he must; if the block is pushed past a threshold again it turns into a derived move: a thrust, or a blazing rise on the spot. The Warlord also calls his elite troops to fight beside him - not the numbers G reen Smith musters, but every one of them a peerless fighter. It takes"
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "goety_supreme:wither_warlord_helmet",
+      "title": "Wither War Helm",
+      "text": "One of the Heartless Warlord's drops. Wearing it may grant an effect stronger than the Nether Crown.",
+      "link_recipe": true
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "goety_supreme:withering_saber",
+      "title": "Withering Saber",
+      "text": "The battered saber the Warlord carries. Its look is far from what it once was, yet part of his power still lingers in it - perhaps you could use it to repair and upgrade the blade?.",
+      "link_recipe": true
+    }
+  ]
+}

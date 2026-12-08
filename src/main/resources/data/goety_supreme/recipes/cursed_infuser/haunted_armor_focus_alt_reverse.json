@@ -1,0 +1,18 @@
+{
+  "type": "forge:conditional",
+  "recipes": [
+    {
+      "conditions": [
+        { "type": "goety_supreme:new_focus_texture" }
+      ],
+      "recipe": {
+        "type": "goety:cursed_infuser_recipes",
+        "ingredient": {
+          "item": "goety_supreme:haunted_armor_focus_alt"
+        },
+        "result": "goety_supreme:haunted_armor_focus",
+        "cookingTime": 60
+      }
+    }
+  ]
+}

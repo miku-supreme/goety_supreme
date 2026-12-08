@@ -1,0 +1,23 @@
+{
+  "name": "骸骨坐骑聚晶",
+  "icon": "goety_supreme:skeleton_mount_focus",
+  "category": "goety:supreme/items",
+  "sortnum": 41,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "一直以来你很好奇为什么没有快速召唤坐骑的办法，经过一段时间的研究，你成功掌握了快速召唤骷髅马仆从的知识。"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_skeleton_mount_focus"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "使用$(l:crafts/staff/nameless_staff)无名魔杖$()或者$(l:crafts/staff/necro_staff)死灵魔杖$()可以召唤更多骷髅马仆从。"
+    }
+  ],
+  "extra_recipe_mappings": {
+    "goety_supreme:skeleton_mount_focus": 1
+  }
+}

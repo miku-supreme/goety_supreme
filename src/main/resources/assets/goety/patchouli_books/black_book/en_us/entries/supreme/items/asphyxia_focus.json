@@ -1,0 +1,20 @@
+{
+  "name": "Asphyxia Focus",
+  "icon": "goety_supreme:asphyxia_focus",
+  "category": "goety:supreme/items",
+  "sortnum": 95,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "The Gemstone Malignasaur's suffocation does not grip your throat - it turns the air in your lungs into water first (do you even have lungs?). You have mastered this rather inhumane-looking power; go and try it on the non-aquatic creatures around you!"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_asphyxia_focus"
+    }
+  ],
+  "flag": "mod:jerotesvillage",
+  "extra_recipe_mappings": {
+    "goety_supreme:asphyxia_focus": 1
+  }
+}

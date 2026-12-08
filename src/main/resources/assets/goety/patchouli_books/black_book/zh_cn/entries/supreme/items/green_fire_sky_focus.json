@@ -1,0 +1,19 @@
+{
+  "name": "阴火天闱聚晶",
+  "icon": "goety_supreme:green_fire_sky_focus",
+  "category": "goety:supreme/items",
+  "sortnum": 44,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "与绿豆作战之后，你对于绿豆的领域很是感兴趣，经过一段时间的研究之后你复刻出了这一亡灵雷暴。"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_green_fire_sky_focus"
+    }
+  ],
+  "extra_recipe_mappings": {
+    "goety_supreme:green_fire_sky_focus": 1
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "goety_supreme:green_smith",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:green_smith_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:wither_warlord",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:wither_warlord_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:ifrit",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:wither_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:nameless_wither",
+      "required": false
+    }
+  ]
+}

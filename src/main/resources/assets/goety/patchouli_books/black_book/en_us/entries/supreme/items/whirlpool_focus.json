@@ -1,0 +1,20 @@
+{
+  "name": "Whirlpool Focus",
+  "icon": "goety_supreme:whirlpool_focus",
+  "category": "goety:supreme/items",
+  "sortnum": 94,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "In the years when the Gemstone Malignasaur ravaged the seas, this terrifying whirlpool and its raging water bolts tore countless merchant ships apart; today that dreadful whirlpool is so weak that even you can master it with ease - no offence meant."
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_whirlpool_focus"
+    }
+  ],
+  "flag": "mod:jerotesvillage",
+  "extra_recipe_mappings": {
+    "goety_supreme:whirlpool_focus": 1
+  }
+}

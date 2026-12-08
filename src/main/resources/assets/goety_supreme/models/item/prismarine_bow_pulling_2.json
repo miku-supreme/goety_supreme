@@ -1,0 +1,6 @@
+{
+  "parent": "goety_supreme:item/prismarine_bow",
+  "textures": {
+    "layer0": "goety_supreme:item/prismarine_bow_pulling_2"
+  }
+}
