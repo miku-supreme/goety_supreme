@@ -231,6 +231,38 @@ public class PrismarineGolem extends AbstractGolemServant {
                 net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
     }
 
+    /** 照 Goety 红石巨兽 RedstoneMonstrosity:210-212。 */
+    @Override
+    public boolean isControlledByLocalInstance() {
+        return this.isEffectiveAi();
+    }
+
+    /**
+     * 玩家骑乘时的移动。{@code Mob} 不像 {@code AbstractHorse} 那样自动走
+     * {@code getRiddenInput}，必须自己覆盖 {@code travel} 用骑手的 {@code xxa/zza} 驱动
+     * （照 Goety 红石巨兽 {@code RedstoneMonstrosity:227-259}）。
+     */
+    @Override
+    public void travel(Vec3 travelVector) {
+        if (!this.isAlive()) {
+            return;
+        }
+        LivingEntity rider = this.getControllingPassenger();
+        if (this.isVehicle() && rider instanceof Player player) {
+            float speed = this.getRiddenSpeed(player);
+            float strafe = rider.xxa * speed;
+            float forward = rider.zza * speed;
+            if (forward <= 0.0F) {
+                forward *= 0.25F;
+            }
+            super.travel(new Vec3(strafe, travelVector.y, forward));
+            this.lerpSteps = 0;
+            this.calculateEntityAnimation(false);
+        } else {
+            super.travel(travelVector);
+        }
+    }
+
     /** 左右手臂作为座位：第一个坐左臂、第二个坐右臂，且跟随身体转身。 */
     @Override
     protected void positionRider(net.minecraft.world.entity.Entity passenger,
