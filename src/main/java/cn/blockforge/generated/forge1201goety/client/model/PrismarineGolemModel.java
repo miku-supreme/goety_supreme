@@ -104,7 +104,9 @@ public class PrismarineGolemModel<T extends cn.blockforge.generated.goetysupreme
             case cn.blockforge.generated.goetysupreme.entity.PrismarineGolem.STANCE_ENTER ->
                     this.animate(entity.enterAnimationState, PrismarineGolemAnimation.STANDBY_START, ageInTicks);
             case cn.blockforge.generated.goetysupreme.entity.PrismarineGolem.STANCE_WALK ->
-                    this.animateWalk(PrismarineGolemAnimation.WALK, limbSwing, limbSwingAmount, 2.0F, 2.0F);
+                    // 参数照 CoalGolemModel:277 的 (2.5F, 20.0F)——巨像体型大，位移缩放要大，
+                    // 用 (2.0F, 2.0F) 会显得脚和地面不同步。
+                    this.animateWalk(PrismarineGolemAnimation.WALK, limbSwing, limbSwingAmount, 2.5F, 20.0F);
             case cn.blockforge.generated.goetysupreme.entity.PrismarineGolem.STANCE_EXIT ->
                     this.animate(entity.exitAnimationState, PrismarineGolemAnimation.STANDBY_END, ageInTicks);
             default -> this.animate(entity.idleAnimationState, PrismarineGolemAnimation.IDLE, ageInTicks);

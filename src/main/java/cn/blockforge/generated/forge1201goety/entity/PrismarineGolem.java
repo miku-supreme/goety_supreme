@@ -195,15 +195,31 @@ public class PrismarineGolem extends AbstractGolemServant {
         return this.getPassengers().size() < 2;
     }
 
-    /** 主骑手控制移动；第二位不控制。 */
+    /** 主骑手控制移动；第二位不控制（照 SkeletonHorseServant:236-245 的取法）。 */
     @Override
+    @org.jetbrains.annotations.Nullable
     public LivingEntity getControllingPassenger() {
-        for (net.minecraft.world.entity.Entity passenger : this.getPassengers()) {
-            if (passenger instanceof Player player) {
-                return player;
-            }
+        if (this.isNoAi()) {
+            return null;
         }
-        return null;
+        net.minecraft.world.entity.Entity first = this.getFirstPassenger();
+        return first instanceof Player player ? player : null;
+    }
+
+    /** 玩家骑乘时的输入（照 SkeletonHorseServant:265-271）。 */
+    @Override
+    public Vec3 getRiddenInput(Player player, Vec3 travelVector) {
+        float forward = player.zza;
+        if (forward <= 0.0F) {
+            forward *= 0.25F;
+        }
+        return new Vec3(player.xxa * 0.5F, 0.0D, forward);
+    }
+
+    @Override
+    public float getRiddenSpeed(Player player) {
+        return (float) this.getAttributeValue(
+                net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
     }
 
     /** 左右手臂作为座位：第一个坐左臂、第二个坐右臂，且跟随身体转身。 */
@@ -262,9 +278,10 @@ public class PrismarineGolem extends AbstractGolemServant {
         double hitY;
         double hitZ;
         if (stomp) {
-            hitX = this.getX();
+            // 践踏：命中点按用户口径改成身前 1 格，并溅起脚下方块（照 CoalGolem:1196-1208）。
+            hitX = this.getX() + lookX * 1.0D;
             hitY = this.getY();
-            hitZ = this.getZ();
+            hitZ = this.getZ() + lookZ * 1.0D;
             box = new net.minecraft.world.phys.AABB(
                     hitX - radius, hitY - 1.0D, hitZ - radius,
                     hitX + radius, hitY + 1.5D, hitZ + radius);
@@ -291,6 +308,25 @@ public class PrismarineGolem extends AbstractGolemServant {
             server.sendParticles(new com.Polarice3.Goety.client.particles.SphereExplodeParticleOption(
                             0.42F, 0.73F, 0.68F, (float) radius, 1),
                     hitX, hitY + 0.05D, hitZ, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+            // 践踏：溅起脚下方块（照 CoalGolem:1196-1208 的 tearGround 写法）。
+            if (stomp) {
+                net.minecraft.world.level.block.state.BlockState state =
+                        server.getBlockState(net.minecraft.core.BlockPos.containing(hitX, hitY - 0.2D, hitZ));
+                if (state.isAir()) {
+                    state = server.getBlockState(
+                            net.minecraft.core.BlockPos.containing(hitX, hitY - 1.2D, hitZ));
+                }
+                if (!state.isAir()) {
+                    for (int i = 0; i < 24; i++) {
+                        server.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
+                                        net.minecraft.core.particles.ParticleTypes.BLOCK, state),
+                                hitX + (this.random.nextDouble() - 0.5D) * radius * 2.0D,
+                                hitY + 0.1D,
+                                hitZ + (this.random.nextDouble() - 0.5D) * radius * 2.0D,
+                                1, 0.0D, 0.25D, 0.0D, 0.15D);
+                    }
+                }
+            }
         }
         this.level().playSound(null, hitX, hitY, hitZ,
                 com.Polarice3.Goety.init.ModSounds.REDSTONE_MONSTROSITY_SMASH.get(),
