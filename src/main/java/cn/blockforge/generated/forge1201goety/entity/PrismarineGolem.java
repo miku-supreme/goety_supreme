@@ -106,8 +106,8 @@ public class PrismarineGolem extends AbstractGolemServant {
                 goal -> goal instanceof net.minecraft.world.entity.ai.goal.MeleeAttackGoal);
         this.goalSelector.addGoal(1, new PrismarineGolemAttackGoal(this, 1.0D, true));
         this.goalSelector.addGoal(2, new PrismarineGolemRoarGoal(this));
-        this.goalSelector.addGoal(3, new cn.blockforge.generated.goetysupreme.entity.goal
-                .PrismarineGolemThunderGoal(this));
+        // 雷暴攻击不注册 goal：由 aiStep 里按 1/120 概率直接起手，
+        // 否则会被 priority 1 的近战 goal 长期占住 MOVE/LOOK 而永远评估不到。
     }
 
     // ---- 体型：碰撞箱 5.5 格高（监狱傀儡同款做法，渲染端再按 SCALE 放大） ----
@@ -886,6 +886,23 @@ public class PrismarineGolem extends AbstractGolemServant {
         }
         this.tickThunderAttack();
         if (!this.level().isClientSide()) {
+            // 雷暴读条的起手判定放在这里，不走 goal 调度。
+            // （试过用 Goal + MOVE/LOOK/JUMP flags：攻击 goal 常驻持有这两个 flag，
+            //   priority 3 的雷暴 goal 连 canUse 都不会被评估 → 一次都放不出来。）
+            if (!this.isThundering() && this.canStartThunder()
+                    && this.random.nextInt(THUNDER_CHANCE) == 0) {
+                this.startThunderAttack();
+            }
+            // 读条期间原地锁：每 tick 压掉导航和水平动量（用户口径：蓄力时站着）。
+            if (this.isThundering()) {
+                if (this.getNavigation().isInProgress()) {
+                    this.getNavigation().stop();
+                }
+                Vec3 lockedMotion = this.getDeltaMovement();
+                if (Math.abs(lockedMotion.x) > 1.0E-3D || Math.abs(lockedMotion.z) > 1.0E-3D) {
+                    this.setDeltaMovement(0.0D, lockedMotion.y, 0.0D);
+                }
+            }
             this.tickLightningEmpowerment();
             if (this.thunderCooldown > 0) {
                 --this.thunderCooldown;
