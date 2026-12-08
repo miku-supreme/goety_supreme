@@ -98,10 +98,17 @@ public class PrismarineGolemModel<T extends cn.blockforge.generated.goetysupreme
     public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks,
             float netHeadYaw, float headPitch) {
         this.root.getAllParts().forEach(ModelPart::resetPose);
-        this.animate(entity.idleAnimationState, PrismarineGolemAnimation.IDLE, ageInTicks);
-        // 走路必须用 animateWalk（照 BulgeServantModel:71），它按 limbSwing 推进，
-        // 用 animate(AnimationState) 会跟移动不同步、看起来一顿一顿的。
-        this.animateWalk(PrismarineGolemAnimation.WALK, limbSwing, limbSwingAmount, 2.0F, 2.0F);
+        // 姿态机：待机(外八) ↔ 起步过渡(STANDBY_START，外八→直) ↔ 行走 ↔ 停步过渡(STANDBY_END，直→外八)。
+        // 这样腿不会在 IDLE/WALK 之间瞬跳（用户 2026-12-08 方案 A）。
+        switch (entity.getStance()) {
+            case cn.blockforge.generated.goetysupreme.entity.PrismarineGolem.STANCE_ENTER ->
+                    this.animate(PrismarineGolemAnimation.STANDBY_START, ageInTicks);
+            case cn.blockforge.generated.goetysupreme.entity.PrismarineGolem.STANCE_WALK ->
+                    this.animateWalk(PrismarineGolemAnimation.WALK, limbSwing, limbSwingAmount, 2.0F, 2.0F);
+            case cn.blockforge.generated.goetysupreme.entity.PrismarineGolem.STANCE_EXIT ->
+                    this.animate(PrismarineGolemAnimation.STANDBY_END, ageInTicks);
+            default -> this.animate(PrismarineGolemAnimation.IDLE, ageInTicks);
+        }
         this.animate(entity.attackAnimationState, PrismarineGolemAnimation.ATTACK, ageInTicks);
         this.animate(entity.stompAnimationState, PrismarineGolemAnimation.STOMP, ageInTicks);
         this.animate(entity.roarAnimationState, PrismarineGolemAnimation.ROAR, ageInTicks);

@@ -217,9 +217,9 @@ public class PrismarineGolem extends AbstractGolemServant {
         double side = index <= 0 ? -1.0D : 1.0D;
         // 必须用 yBodyRot（身体朝向）而不是 getYRot（头部朝向），否则转身时座位不跟。
         double yaw = this.yBodyRot * ((float) Math.PI / 180.0F);
-        double ox = Math.cos(yaw) * side * 0.75D;
-        double oz = Math.sin(yaw) * side * 0.75D;
-        moveFunction.accept(passenger, this.getX() + ox, this.getY() + 3.9D, this.getZ() + oz);
+        double ox = Math.cos(yaw) * side * 1.05D;
+        double oz = Math.sin(yaw) * side * 1.05D;
+        moveFunction.accept(passenger, this.getX() + ox, this.getY() + 4.2D, this.getZ() + oz);
     }
 
     // ---- 攻击 ----
@@ -361,8 +361,19 @@ public class PrismarineGolem extends AbstractGolemServant {
 
     // ---- 动画事件（子类自己接管时长） ----
 
-    /** 咆哮动画的实体事件 id。 */
-    public static final byte ROAR_EVENT = 60;
+    /** 姿态：0=待机(外八) 1=起步过渡 2=行走 3=停步过渡。 */
+    public static final int STANCE_IDLE = 0;
+    public static final int STANCE_ENTER = 1;
+    public static final int STANCE_WALK = 2;
+    public static final int STANCE_EXIT = 3;
+    private static final int STANCE_TRANSITION_TICKS = 10;
+
+    private int stance = STANCE_IDLE;
+    private int stanceTimer;
+
+    public int getStance() {
+        return this.stance;
+    }
 
     @Override
     public void handleEntityEvent(byte id) {
@@ -422,9 +433,25 @@ public class PrismarineGolem extends AbstractGolemServant {
     @Override
     public void tick() {
         super.tick();
+        // 姿态机：待机(外八) ↔ 起步过渡 ↔ 行走 ↔ 停步过渡（用户 2026-12-08 选的方案 A）。
+        boolean moving = this.getDeltaMovement().horizontalDistanceSqr() > 1.0E-4D;
+        if (this.stanceTimer > 0) {
+            if (--this.stanceTimer == 0) {
+                if (this.stance == STANCE_ENTER) {
+                    this.stance = STANCE_WALK;
+                } else if (this.stance == STANCE_EXIT) {
+                    this.stance = STANCE_IDLE;
+                }
+            }
+        } else if (moving && this.stance == STANCE_IDLE) {
+            this.stance = STANCE_ENTER;
+            this.stanceTimer = STANCE_TRANSITION_TICKS;
+        } else if (!moving && this.stance == STANCE_WALK) {
+            this.stance = STANCE_EXIT;
+            this.stanceTimer = STANCE_TRANSITION_TICKS;
+        }
         if (this.level().isClientSide()) {
-            this.idleAnimationState.animateWhen(!this.isMoving(), this.tickCount);
-            this.walkAnimationState.animateWhen(this.isMoving(), this.tickCount);
+            this.idleAnimationState.animateWhen(!moving, this.tickCount);
         }
     }
 }
