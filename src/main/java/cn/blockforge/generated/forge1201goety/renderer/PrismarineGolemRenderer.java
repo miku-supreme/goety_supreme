@@ -32,6 +32,8 @@ public final class PrismarineGolemRenderer
     public PrismarineGolemRenderer(EntityRendererProvider.Context context) {
         super(context, new PrismarineGolemModel<>(context.bakeLayer(PrismarineGolemModel.LAYER_LOCATION)), 1.2F);
         this.addLayer(new EntityEmissiveMaskLayer<>(this, entity -> GLOW));
+        this.addLayer(new PrismarineEmpoweredLayer(this));
+        this.addLayer(new PrismarineGolemHandFxLayer(this));
     }
 
     @Override
@@ -43,5 +45,51 @@ public final class PrismarineGolemRenderer
     @Override
     public ResourceLocation getTextureLocation(PrismarineGolem entity) {
         return entity.isCombatTexture() ? COMBAT : NORMAL;
+    }
+
+    /**
+     * 雷电强化纹路：整段照抄海晶石士兵的 {@code PrismarineSoldierRenderer.PrismaticEmpoweredLayer}
+     * （`renderToBuffer` + {@code RenderType.energySwirl} 的 creeper_armor 贴图 + 同一条 {@code auraPulse} 呼吸曲线）。
+     */
+    private static final class PrismarineEmpoweredLayer
+            extends net.minecraft.client.renderer.entity.layers.RenderLayer<PrismarineGolem,
+            PrismarineGolemModel<PrismarineGolem>> {
+
+        private static final ResourceLocation ENERGY_SWIRL =
+                ResourceLocation.parse("textures/entity/creeper/creeper_armor.png");
+
+        private static final float SHELL_INFLATE = 1.03F;
+
+        private static final float SCROLL_SPEED = 0.01F;
+
+        private PrismarineEmpoweredLayer(
+                net.minecraft.client.renderer.entity.RenderLayerParent<PrismarineGolem,
+                        PrismarineGolemModel<PrismarineGolem>> renderer) {
+            super(renderer);
+        }
+
+        @Override
+        public void render(PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffer, int light,
+                PrismarineGolem entity, float limbSwing, float limbSwingAmount, float partialTicks,
+                float ageInTicks, float netHeadYaw, float headPitch) {
+            if (!entity.isLightningEmpowered()) {
+                return;
+            }
+            float pulse = cn.blockforge.generated.goetysupreme.entity.PrismarineSoldier.auraPulse(ageInTicks);
+            if (pulse <= 0.02F) {
+                return;
+            }
+            float scroll = ageInTicks * SCROLL_SPEED;
+            com.mojang.blaze3d.vertex.VertexConsumer consumer = buffer.getBuffer(
+                    net.minecraft.client.renderer.RenderType.energySwirl(ENERGY_SWIRL,
+                            scroll % 1.0F, scroll % 1.0F));
+            pose.pushPose();
+            pose.translate(0.0F, 0.01F, 0.0F);
+            pose.scale(SHELL_INFLATE, SHELL_INFLATE, SHELL_INFLATE);
+            this.getParentModel().renderToBuffer(pose, consumer, light,
+                    net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY,
+                    pulse, pulse, pulse, 1.0F);
+            pose.popPose();
+        }
     }
 }
