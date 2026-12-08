@@ -395,6 +395,16 @@ public class PrismarineGolem extends AbstractGolemServant {
     public void aiStep() {
         super.aiStep();
         this.tickPrismarineAttack();
+        // 攻击/践踏动画播完必须 stop()：AnimationState 播完后不会自动结束，
+        // animate() 会一直把最后一帧（腿外八）应用下去（用户 2026-12-08 实测）。
+        if (!this.isAttackAnimating()) {
+            if (this.attackAnimationState.isStarted()) {
+                this.attackAnimationState.stop();
+            }
+            if (this.stompAnimationState.isStarted()) {
+                this.stompAnimationState.stop();
+            }
+        }
         if (!this.level().isClientSide()) {
             if (this.getTarget() == null || !this.getTarget().isAlive()) {
                 if (++this.outOfCombatTicks >= ROAR_OUT_OF_COMBAT_TICKS) {
