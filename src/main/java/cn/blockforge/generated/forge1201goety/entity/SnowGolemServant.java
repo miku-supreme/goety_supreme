@@ -95,6 +95,16 @@ public class SnowGolemServant extends Summoned implements IServant, OwnableEntit
         setHostile(false);
     }
 
+    /** 鍏嶇柅鍐板喕浼ゅ锛堢敤鎴?2026-12-08锛夈€?*/
+    @Override
+    public boolean isInvulnerableTo(net.minecraft.world.damagesource.DamageSource source) {
+        if (source.is(net.minecraft.tags.DamageTypeTags.IS_FREEZING)
+                || com.Polarice3.Goety.utils.ModDamageSource.freezeAttacks(source)) {
+            return true;
+        }
+        return super.isInvulnerableTo(source);
+    }
+
     public static AttributeSupplier.Builder registerAttributes() {
         return SnowGolem.createAttributes()
             .add(Attributes.MAX_HEALTH, SnowGolemServantConfig.MAX_HEALTH.get())
@@ -229,7 +239,7 @@ public class SnowGolemServant extends Summoned implements IServant, OwnableEntit
 
     @Override
     public boolean isAlliedTo(Entity entity) {
-        // 统一走 ServantFaction.isAllyOf，六个类不再各抄一份
+        // 缁熶竴璧?ServantFaction.isAllyOf锛屽叚涓被涓嶅啀鍚勬妱涓€浠?
         return ServantFaction.isAllyOf(this, entity) || super.isAlliedTo(entity);
     }
 
@@ -464,12 +474,8 @@ public class SnowGolemServant extends Summoned implements IServant, OwnableEntit
     @Override public void setCommandTick(int ticks) { commandTick = ticks; }
     @Override public boolean isCommanded() { return commandPos != null; }
     /**
-     * 上游 IServant.commandMode() 默认「isCommanded() 为真时 commandPos 一定非空」，
-     * 而本类把 isCommanded 扩成了「commandPos 或 commandPosEntity 非空」。
-     * 「命令仆从骑上另一只实体」时，commandPos 一旦被清空、commandPosEntity 还在，
-     * 上游就会把 null 交进 isStableDestination -> getBlockState -> NPE。
-     * 这里先补一次坐标；补不出来就整体收工，保证不把 null 递给上游。
-     */
+     * 涓婃父 IServant.commandMode() 榛樿銆宨sCommanded() 涓虹湡鏃?commandPos 涓€瀹氶潪绌恒€嶏紝
+     * 鑰屾湰绫绘妸 isCommanded 鎵╂垚浜嗐€宑ommandPos 鎴?commandPosEntity 闈炵┖銆嶃€?     * 銆屽懡浠や粏浠庨獞涓婂彟涓€鍙疄浣撱€嶆椂锛宑ommandPos 涓€鏃﹁娓呯┖銆乧ommandPosEntity 杩樺湪锛?     * 涓婃父灏变細鎶?null 浜よ繘 isStableDestination -> getBlockState -> NPE銆?     * 杩欓噷鍏堣ˉ涓€娆″潗鏍囷紱琛ヤ笉鍑烘潵灏辨暣浣撴敹宸ワ紝淇濊瘉涓嶆妸 null 閫掔粰涓婃父銆?     */
     @Override
     public void commandMode() {
         if (isCommanded() && commandPos == null) {
@@ -565,9 +571,8 @@ public class SnowGolemServant extends Summoned implements IServant, OwnableEntit
     }
 
     /**
-     * 仪式与聚晶共享同一个上限：返回与聚晶召唤同一个 config 值，
-     * 这样祭坛仪式和聚晶不会再各走各的（仪式默认是硬编码 64）。
-     */
+     * 浠紡涓庤仛鏅跺叡浜悓涓€涓笂闄愶細杩斿洖涓庤仛鏅跺彫鍞ゅ悓涓€涓?config 鍊硷紝
+     * 杩欐牱绁潧浠紡鍜岃仛鏅朵笉浼氬啀鍚勮蛋鍚勭殑锛堜华寮忛粯璁ゆ槸纭紪鐮?64锛夈€?     */
     @Override
     public int getSummonLimit(net.minecraft.world.entity.LivingEntity owner) {
         return FrostSnowFocusConfig.SUMMON_LIMIT.get();
