@@ -22,9 +22,9 @@ public class PrismarineGolemRoarGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        // 雷暴读条期间不插咆哮，避免两套动作互相打断（用户 2026-12-08）。
+        // 施法（雷暴读条）期间不插咆哮，避免两套动作互相打断（用户 2026-12-08）。
         return this.golem.canRoarNow()
-                && !this.golem.isThundering()
+                && !this.golem.isCasting()
                 && this.golem.getTarget() != null
                 && this.golem.getTarget().isAlive();
     }

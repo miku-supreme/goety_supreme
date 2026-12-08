@@ -106,8 +106,10 @@ public class PrismarineGolem extends AbstractGolemServant {
                 goal -> goal instanceof net.minecraft.world.entity.ai.goal.MeleeAttackGoal);
         this.goalSelector.addGoal(1, new PrismarineGolemAttackGoal(this, 1.0D, true));
         this.goalSelector.addGoal(2, new PrismarineGolemRoarGoal(this));
-        // 雷暴攻击不注册 goal：由 aiStep 里按 1/120 概率直接起手，
-        // 否则会被 priority 1 的近战 goal 长期占住 MOVE/LOOK 而永远评估不到。
+        // 雷暴：和 SoarWingServant 一样用 isCasting() 全局互斥（不设 MOVE/LOOK flags，
+        // 否则会被 priority 1 的近战 goal 长期占住而永远评估不到）。
+        this.goalSelector.addGoal(0, new cn.blockforge.generated.goetysupreme.entity.goal
+                .PrismarineGolemThunderGoal(this));
     }
 
     // ---- 体型：碰撞箱 5.5 格高（监狱傀儡同款做法，渲染端再按 SCALE 放大） ----
@@ -231,6 +233,8 @@ public class PrismarineGolem extends AbstractGolemServant {
         super.defineSynchedData();
         this.entityData.define(DATA_COMBAT, false);
         this.entityData.define(DATA_EMPOWERED, false);
+        this.entityData.define(DATA_THUNDER_TICK, -1);
+        this.entityData.define(DATA_CAST, CAST_NONE);
     }
 
     @Override
@@ -610,8 +614,6 @@ public class PrismarineGolem extends AbstractGolemServant {
             return;
         }
         if (id == THUNDER_EVENT) {
-            // 客户端也从 0 开始推进 thunderTick，否则 isThundering() 在客户端永远为 false、动画不播。
-            this.thunderTick = 0;
             this.thunderStartAnimationState.start(this.tickCount);
             this.thunderChargeAnimationState.stop();
             this.thunderEndAnimationState.stop();
@@ -682,10 +684,44 @@ public class PrismarineGolem extends AbstractGolemServant {
     public final AnimationState thunderChargeAnimationState = new AnimationState();
     public final AnimationState thunderEndAnimationState = new AnimationState();
 
-    /** -1 表示没在放；>=0 是本次雷暴已经过的 tick。 */
-    public int thunderTick = -1;
+    // ---- 施法状态（照 SoarWingServant:114-118 / 282-289 的 DATA_CAST 模式） ----
+
+    /**
+     * 雷暴已过的 tick（-1 = 没在放）。**必须走 synched data**：
+     * 客户端要按这个数切「开始 / 蓄力 / 结束」三段，靠 event 传一次是拿不到的
+     * （用户 2026-12-08 实测「没看到蓄力」）。
+     */
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> DATA_THUNDER_TICK =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(PrismarineGolem.class,
+                    net.minecraft.network.syncher.EntityDataSerializers.INT);
+
+    /** 施法互斥标志：技能 goal 统一用 {@code !isCasting()} 互斥。 */
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Byte> DATA_CAST =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(PrismarineGolem.class,
+                    net.minecraft.network.syncher.EntityDataSerializers.BYTE);
+
+    public static final byte CAST_NONE = -1;
+    public static final byte CAST_THUNDER = 0;
+
     public int thunderCooldown;
     private boolean thunderImpactDone;
+
+    public int getThunderTick() {
+        return this.entityData.get(DATA_THUNDER_TICK);
+    }
+
+    private void setThunderTick(int tick) {
+        this.entityData.set(DATA_THUNDER_TICK, tick);
+    }
+
+    /** 是否正在放技能（照 {@code SoarWingServant.isCasting}）。 */
+    public boolean isCasting() {
+        return this.entityData.get(DATA_CAST) != CAST_NONE;
+    }
+
+    private void setCast(byte cast) {
+        this.entityData.set(DATA_CAST, cast);
+    }
 
     // ---- 右手手心世界坐标（由 PrismarineGolemHandFxLayer 在渲染时写回，照 GreenSmithStaffFxLayer） ----
     public double handFxX;
@@ -694,43 +730,48 @@ public class PrismarineGolem extends AbstractGolemServant {
     public boolean handFxReady;
 
     public boolean isThundering() {
-        return this.thunderTick >= 0;
+        return this.getThunderTick() >= 0;
     }
 
     public boolean canStartThunder() {
         return this.isLightningEmpowered() && this.thunderCooldown <= 0 && !this.isThundering()
-                && !this.isAttackAnimating() && this.getTarget() != null && this.getTarget().isAlive();
+                && !this.isCasting() && !this.isAttackAnimating()
+                && this.getTarget() != null && this.getTarget().isAlive();
     }
 
     public void startThunderAttack() {
         if (this.level().isClientSide()) {
             return;
         }
-        this.thunderTick = 0;
+        this.setThunderTick(0);
+        this.setCast(CAST_THUNDER);
         this.thunderImpactDone = false;
         this.getNavigation().stop();
         Vec3 motion = this.getDeltaMovement();
         this.setDeltaMovement(0.0D, motion.y, 0.0D);
+        // tick 走 synched data 自动同步；但 AnimationState.start 必须靠事件触发一次。
         this.level().broadcastEntityEvent(this, THUNDER_EVENT);
     }
 
     private void tickThunderAttack() {
-        if (this.thunderTick < 0) {
+        int tick = this.getThunderTick();
+        if (tick < 0) {
             return;
         }
-        // 两端都要推进：客户端靠这个计数切「开始 / 蓄力 / 结束」三段动画。
-        ++this.thunderTick;
+        // 两端都推进：synched data 会把这个值同步给客户端，客户端靠它切三段动画。
+        tick++;
+        this.setThunderTick(tick);
         if (!this.level().isClientSide()) {
             // 蓄力期间落雷：照 ThunderstormSpell:74-101，每 tick 落一道带预警的魔法落雷。
-            if (this.thunderTick >= THUNDER_TRAP_START_TICK && this.thunderTick <= THUNDER_CHARGE_TICKS) {
+            if (tick >= THUNDER_TRAP_START_TICK && tick <= THUNDER_CHARGE_TICKS) {
                 this.spawnThunderTrap();
             }
             // 蓄力结束的那一 tick 重重砸下。
-            if (this.thunderTick == THUNDER_CHARGE_TICKS + 1 && !this.thunderImpactDone) {
+            if (tick == THUNDER_CHARGE_TICKS + 1 && !this.thunderImpactDone) {
                 this.thunderImpactDone = true;
                 this.performThunderSmash();
             }
-        } else if (this.handFxReady && this.thunderTick >= THUNDER_START_TICKS) {
+        } else if (this.handFxReady && tick >= THUNDER_START_TICKS) {
             // 客户端：能量在右手手心聚集。坐标由 PrismarineGolemHandFxLayer 写回，
             // 所以粒子跟着「雷暴攻击」动画里举起的手一起动（照 GreenSmithStaffFxLayer 的口径）。
             Vec3 hand = new Vec3(this.handFxX, this.handFxY, this.handFxZ);
@@ -752,15 +793,16 @@ public class PrismarineGolem extends AbstractGolemServant {
                     hand.y + (this.random.nextDouble() - 0.5D) * 0.4D,
                     hand.z + (this.random.nextDouble() - 0.5D) * 0.4D,
                     0.0D, 0.0D, 0.0D);
-            if (this.thunderTick % 10 == 0) {
+            if (tick % 10 == 0) {
                 this.level().addParticle(
                         new com.Polarice3.Goety.client.particles.SmashParticleOption(handColor, 1.2F, 6),
                         hand.x, hand.y, hand.z, 0.0D, 0.0D, 0.0D);
             }
         }
         // 「结束」动画播完收尾。
-        if (this.thunderTick > THUNDER_CHARGE_TICKS + 1 + THUNDER_END_TICKS) {
-            this.thunderTick = -1;
+        if (tick > THUNDER_CHARGE_TICKS + 1 + THUNDER_END_TICKS) {
+            this.setThunderTick(-1);
+            this.setCast(CAST_NONE);
             if (!this.level().isClientSide()) {
                 this.thunderCooldown = THUNDER_COOLDOWN_TICKS;
             }
@@ -778,7 +820,7 @@ public class PrismarineGolem extends AbstractGolemServant {
         net.minecraft.core.BlockPos base = this.blockPosition();
         LivingEntity target = this.getTarget();
         // 照 ThunderstormSpell:79-81：前 40 tick 落点跟目标，之后跟施法者。
-        if (this.thunderTick < 40 && target != null) {
+        if (this.getThunderTick() < 40 && target != null) {
             base = target.blockPosition();
         }
         net.minecraft.core.BlockPos spot = base.offset(
@@ -886,13 +928,6 @@ public class PrismarineGolem extends AbstractGolemServant {
         }
         this.tickThunderAttack();
         if (!this.level().isClientSide()) {
-            // 雷暴读条的起手判定放在这里，不走 goal 调度。
-            // （试过用 Goal + MOVE/LOOK/JUMP flags：攻击 goal 常驻持有这两个 flag，
-            //   priority 3 的雷暴 goal 连 canUse 都不会被评估 → 一次都放不出来。）
-            if (!this.isThundering() && this.canStartThunder()
-                    && this.random.nextInt(THUNDER_CHANCE) == 0) {
-                this.startThunderAttack();
-            }
             // 读条期间原地锁：每 tick 压掉导航和水平动量（用户口径：蓄力时站着）。
             if (this.isThundering()) {
                 if (this.getNavigation().isInProgress()) {

@@ -22,13 +22,13 @@ public class PrismarineGolemAttackGoal extends MeleeAttackGoal {
 
     @Override
     public boolean canUse() {
-        return !this.golem.isAttackAnimating() && !this.golem.isThundering() && super.canUse();
+        return !this.golem.isAttackAnimating() && !this.golem.isCasting() && super.canUse();
     }
 
     @Override
     public boolean canContinueToUse() {
-        // 雷暴读条期间不许被近战 goal 抢走（用户 2026-12-08 实测「被打断了」）。
-        if (this.golem.isThundering()) {
+        // 施法（雷暴读条）期间不许被近战 goal 抢走（用户 2026-12-08 实测「被打断了」）。
+        if (this.golem.isCasting()) {
             return false;
         }
         return this.golem.isAttackAnimating() || super.canContinueToUse();
@@ -36,7 +36,7 @@ public class PrismarineGolemAttackGoal extends MeleeAttackGoal {
 
     @Override
     protected void checkAndPerformAttack(LivingEntity target, double distSqr) {
-        if (this.golem.isThundering() || this.golem.isAttackAnimating()) {
+        if (this.golem.isCasting() || this.golem.isAttackAnimating()) {
             return;
         }
         super.checkAndPerformAttack(target, distSqr);
