@@ -150,11 +150,17 @@ public class PrismarineGolem extends AbstractGolemServant {
         cn.blockforge.generated.goetysupreme.util.SupremeBossHurt.hurt(this, source, amount, DAMAGE_CAP);
     }
 
-    /** 和海晶石士兵同款的元素减伤（闪电 / 魔法各减 50%）。 */
+    /** 和海晶石士兵同款的元素减伤（魔法 50%；闪电与火焰改为无条件免疫）。 */
     private static final float ELEMENT_DAMAGE_RESISTANCE = 0.5F;
 
     /** 雷电强化后的魔法额外减免（照 PrismarineSoldier:264 的 EMPOWERED_MAGIC_CUT）。 */
     private static final float EMPOWERED_MAGIC_CUT = 0.25F;
+
+    /** 强化后每次攻击的连锁闪电范围（用户 2026-12-09 口径：8 格）。 */
+    public static final double CHAIN_LIGHTNING_RANGE = 8.0D;
+    /** 连锁闪电伤害倍率（照 PrismarineSoldier:226-227 的雷雨/非雷雨两档）。 */
+    public static final float CHAIN_LIGHTNING_STORM_MULT = 1.0F;
+    public static final float CHAIN_LIGHTNING_CALM_MULT = 0.5F;
 
     @Override
     public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
@@ -165,23 +171,36 @@ public class PrismarineGolem extends AbstractGolemServant {
         if (this.level().isClientSide()) {
             return super.hurt(source, amount);
         }
-        // 雷电强化：免疫闪电伤害与火焰伤害（照 PrismarineSoldier:655-660）。
-        if (this.isLightningEmpowered() && PrismarineSoldier.isLightningDamage(source)) {
-            return false;
-        }
-        if (this.isLightningEmpowered() && source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE)) {
+        // 火焰与雷电：**无条件免疫**，不管有没有强化（用户 2026-12-09 口径，不是减免）。
+        if (PrismarineSoldier.isLightningDamage(source)
+                || source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE)) {
             return false;
         }
         float adjusted;
-        if (PrismarineSoldier.isLightningDamage(source)) {
-            adjusted = amount * (1.0F - ELEMENT_DAMAGE_RESISTANCE);
-        } else if (cn.blockforge.generated.goetysupreme.util.MagicDamage.isMagic(source)) {
+        if (cn.blockforge.generated.goetysupreme.util.MagicDamage.isMagic(source)) {
             adjusted = amount * (1.0F - ELEMENT_DAMAGE_RESISTANCE)
                     * (this.isLightningEmpowered() ? (1.0F - EMPOWERED_MAGIC_CUT) : 1.0F);
         } else {
             adjusted = amount;
         }
         return super.hurt(source, adjusted);
+    }
+
+    /**
+     * 强化后「任何攻击」都会带出的连锁闪电（照 PrismarineSoldier:805-813 的同款写法，
+     * 范围按用户口径改成 8 格；链式算法直接用 Goety 的 {@code WandUtil.chainLightning}，
+     * 和粉碎者 {@code CrusherServant.chain:861-890} 是同一套底层）。
+     */
+    private void chainLightningOnHit(LivingEntity victim) {
+        if (!this.isLightningEmpowered() || this.level().isClientSide() || victim == null) {
+            return;
+        }
+        float multiplier = this.level().isThundering()
+                ? CHAIN_LIGHTNING_STORM_MULT : CHAIN_LIGHTNING_CALM_MULT;
+        float damage = (float) this.getAttributeValue(
+                net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) * multiplier;
+        com.Polarice3.Goety.utils.WandUtil.chainLightning(victim, this,
+                CHAIN_LIGHTNING_RANGE, damage, false);
     }
 
     // ---- 雷电强化（照 PrismarineSoldier:156/369/372-386，抗性与减伤同款） ----
@@ -497,6 +516,8 @@ public class PrismarineGolem extends AbstractGolemServant {
             float damage = base + victim.getMaxHealth() * percent;
             if (victim.hurt(this.damageSources().mobAttack(this), damage)) {
                 this.onAttackHit(victim);
+                // 强化后任何攻击都带连锁闪电（用户 2026-12-09）。
+                this.chainLightningOnHit(victim);
                 // 同款击退：照 Goety 红石巨兽 RedstoneMonstrosity:1105,1112-1118。
                 float knockback = (float) this.getAttributeValue(
                         net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_KNOCKBACK);
@@ -561,6 +582,11 @@ public class PrismarineGolem extends AbstractGolemServant {
                     net.minecraft.world.effect.MobEffects.WEAKNESS, 80, 1), this);
             victim.addEffect(new net.minecraft.world.effect.MobEffectInstance(
                     net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 160, 0), this);
+            // 强化后咆哮额外送 10 秒痉挛 II（用户 2026-12-09）。
+            if (this.isLightningEmpowered()) {
+                victim.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                        com.Polarice3.Goety.common.effects.GoetyEffects.SPASMS.get(), 200, 1), this);
+            }
         }
         // 16 格内海晶石士兵：迅捷 II + 壁垒 I
         var allyBox = this.getBoundingBox().inflate(ROAR_ALLY_RADIUS);
@@ -892,6 +918,10 @@ public class PrismarineGolem extends AbstractGolemServant {
                     + victim.getMaxHealth() * THUNDER_SMASH_MAX_HEALTH_PERCENT;
             if (victim.hurt(this.damageSources().lightningBolt(), damage)) {
                 this.onAttackHit(victim);
+                // 砸下：额外 5 秒痉挛 II（用户 2026-12-09）+ 连锁闪电。
+                victim.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                        com.Polarice3.Goety.common.effects.GoetyEffects.SPASMS.get(), 100, 1), this);
+                this.chainLightningOnHit(victim);
             }
         }
     }
