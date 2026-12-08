@@ -100,16 +100,20 @@ public class PrismarineGolemModel<T extends cn.blockforge.generated.goetysupreme
         this.root.getAllParts().forEach(ModelPart::resetPose);
         // 姿态机：待机(外八) ↔ 起步过渡(STANDBY_START，外八→直) ↔ 行走 ↔ 停步过渡(STANDBY_END，直→外八)。
         // 这样腿不会在 IDLE/WALK 之间瞬跳（用户 2026-12-08 方案 A）。
-        switch (entity.getStance()) {
-            case cn.blockforge.generated.goetysupreme.entity.PrismarineGolem.STANCE_ENTER ->
-                    this.animate(entity.enterAnimationState, PrismarineGolemAnimation.STANDBY_START, ageInTicks);
-            case cn.blockforge.generated.goetysupreme.entity.PrismarineGolem.STANCE_WALK ->
-                    // 参数照 CoalGolemModel:277 的 (2.5F, 20.0F)——巨像体型大，位移缩放要大，
-                    // 用 (2.0F, 2.0F) 会显得脚和地面不同步。
-                    this.animateWalk(PrismarineGolemAnimation.WALK, limbSwing, limbSwingAmount, 2.5F, 20.0F);
-            case cn.blockforge.generated.goetysupreme.entity.PrismarineGolem.STANCE_EXIT ->
-                    this.animate(entity.exitAnimationState, PrismarineGolemAnimation.STANDBY_END, ageInTicks);
-            default -> this.animate(entity.idleAnimationState, PrismarineGolemAnimation.IDLE, ageInTicks);
+        // 待命三兄弟按 Goety 的 isStaying 状态切（照 CoalGolem:730-747 的 STAY_START/IDLE/END）：
+        //   刚切到待命 → STANDBY_START(外八→直)；待命中 → STANDBY(loop)；刚解除 → STANDBY_END(直→外八)。
+        if (entity.stayTransitionTick > 0) {
+            if (entity.isStaying()) {
+                this.animate(entity.stayStartAnimationState, PrismarineGolemAnimation.STANDBY_START, ageInTicks);
+            } else {
+                this.animate(entity.stayEndAnimationState, PrismarineGolemAnimation.STANDBY_END, ageInTicks);
+            }
+        } else if (entity.isStaying()) {
+            this.animate(entity.stayIdleAnimationState, PrismarineGolemAnimation.STANDBY, ageInTicks);
+        } else {
+            // 参数照 CoalGolemModel:277 的 (2.5F, 20.0F)——巨像体型大，位移缩放要大。
+            this.animateWalk(PrismarineGolemAnimation.WALK, limbSwing, limbSwingAmount, 2.5F, 20.0F);
+            this.animate(entity.idleAnimationState, PrismarineGolemAnimation.IDLE, ageInTicks);
         }
         this.animate(entity.attackAnimationState, PrismarineGolemAnimation.ATTACK, ageInTicks);
         this.animate(entity.stompAnimationState, PrismarineGolemAnimation.STOMP, ageInTicks);

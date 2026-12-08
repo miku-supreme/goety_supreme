@@ -128,6 +128,15 @@ public class PrismarineGolem extends AbstractGolemServant {
 
     // ---- 免疫与减伤（照海晶石士兵，去掉格挡） ----
 
+    /** 单次受伤上限（用户口径 2026-12-08）。 */
+    public static final float DAMAGE_CAP = 25.0F;
+
+    @Override
+    public void actuallyHurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
+        // 走工程的限伤工具（照 WitherServant:1034 / NamelessWitherBase:626）。
+        cn.blockforge.generated.goetysupreme.util.SupremeBossHurt.hurt(this, source, amount, DAMAGE_CAP);
+    }
+
     /** 和海晶石士兵同款的元素减伤（闪电 / 魔法各减 50%）。 */
     private static final float ELEMENT_DAMAGE_RESISTANCE = 0.5F;
 
@@ -230,7 +239,8 @@ public class PrismarineGolem extends AbstractGolemServant {
             return;
         }
         int index = this.getPassengers().indexOf(passenger);
-        double side = index <= 0 ? -1.0D : 1.0D;
+        // 主骑手坐左肩膀（Left Arm 在模型 +X 侧），第二位坐右肩膀（用户 2026-12-08）。
+        double side = index <= 0 ? 1.0D : -1.0D;
         // 必须用 yBodyRot（身体朝向）而不是 getYRot（头部朝向），否则转身时座位不跟。
         double yaw = this.yBodyRot * ((float) Math.PI / 180.0F);
         double ox = Math.cos(yaw) * side * 1.05D;
@@ -397,23 +407,27 @@ public class PrismarineGolem extends AbstractGolemServant {
 
     // ---- 动画事件（子类自己接管时长） ----
 
-    /** 姿态：0=待机(外八) 1=起步过渡 2=行走 3=停步过渡。 */
-    public static final int STANCE_IDLE = 0;
-    public static final int STANCE_ENTER = 1;
-    public static final int STANCE_WALK = 2;
-    public static final int STANCE_EXIT = 3;
-    private static final int STANCE_TRANSITION_TICKS = 10;
+    /** 待命三段的实体事件 id。 */
+    public static final byte STAY_START_EVENT = 61;
+    public static final byte STAY_END_EVENT = 62;
 
-    private int stance = STANCE_IDLE;
-    private int stanceTimer;
+    /** 待命过渡/循环动画（对应 Goety 的 isStaying，照 CoalGolem 的 STAY_START / STAY_IDLE / STAY_END）。 */
+    public final AnimationState stayStartAnimationState = new AnimationState();
+    public final AnimationState stayIdleAnimationState = new AnimationState();
+    public final AnimationState stayEndAnimationState = new AnimationState();
+    /** 待命过渡剩余 tick（0.5 秒 = 10 tick）。 */
+    public int stayTransitionTick;
 
-    /** 过渡/待命用的动画状态。 */
-    public final AnimationState enterAnimationState = new AnimationState();
-    public final AnimationState standbyAnimationState = new AnimationState();
-    public final AnimationState exitAnimationState = new AnimationState();
-
-    public int getStance() {
-        return this.stance;
+    @Override
+    public void setStaying(boolean staying) {
+        boolean was = this.isStaying();
+        super.setStaying(staying);
+        // 基类在「跟随/闲逛/警戒」之间切换时会反复调 setStaying(false)，
+        // 必须比旧值，否则每次模式切换都会重播一遍待命过渡（照 CoalGolem:730-747）。
+        if (was != staying) {
+            this.level().broadcastEntityEvent(this,
+                    (byte) (staying ? STAY_START_EVENT : STAY_END_EVENT));
+        }
     }
 
     /** 咆哮动画的实体事件 id。 */
@@ -423,6 +437,16 @@ public class PrismarineGolem extends AbstractGolemServant {
     public void handleEntityEvent(byte id) {
         if (id == ROAR_EVENT) {
             this.roarAnimationState.start(this.tickCount);
+            return;
+        }
+        if (id == STAY_START_EVENT) {
+            this.stayStartAnimationState.start(this.tickCount);
+            this.stayTransitionTick = 10;
+            return;
+        }
+        if (id == STAY_END_EVENT) {
+            this.stayEndAnimationState.start(this.tickCount);
+            this.stayTransitionTick = 10;
             return;
         }
         if (id >= ANIMATION_EVENT && id < ANIMATION_EVENT + ATTACK_LENGTHS.length) {
@@ -477,30 +501,15 @@ public class PrismarineGolem extends AbstractGolemServant {
     @Override
     public void tick() {
         super.tick();
-        // 姿态机：待机(外八) ↔ 起步过渡 ↔ 行走 ↔ 停步过渡（用户 2026-12-08 选的方案 A）。
-        boolean moving = this.getDeltaMovement().horizontalDistanceSqr() > 1.0E-4D;
-        if (this.stanceTimer > 0) {
-            if (--this.stanceTimer == 0) {
-                if (this.stance == STANCE_ENTER) {
-                    this.stance = STANCE_WALK;
-                } else if (this.stance == STANCE_EXIT) {
-                    this.stance = STANCE_IDLE;
-                }
-            }
-        } else if (moving && this.stance == STANCE_IDLE) {
-            this.stance = STANCE_ENTER;
-            this.stanceTimer = STANCE_TRANSITION_TICKS;
-        } else if (!moving && this.stance == STANCE_WALK) {
-            this.stance = STANCE_EXIT;
-            this.stanceTimer = STANCE_TRANSITION_TICKS;
+        if (this.stayTransitionTick > 0) {
+            --this.stayTransitionTick;
         }
         if (this.level().isClientSide()) {
-            this.idleAnimationState.animateWhen(!moving, this.tickCount);
-            switch (this.stance) {
-                case STANCE_ENTER -> this.enterAnimationState.startIfStopped(this.tickCount);
-                case STANCE_EXIT -> this.exitAnimationState.startIfStopped(this.tickCount);
-                default -> {
-                }
+            this.idleAnimationState.animateWhen(!this.isMoving() && !this.isStaying(), this.tickCount);
+            if (this.isStaying() && this.stayTransitionTick <= 0) {
+                this.stayIdleAnimationState.startIfStopped(this.tickCount);
+            } else {
+                this.stayIdleAnimationState.stop();
             }
         }
     }
