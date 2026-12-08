@@ -40,6 +40,18 @@ public final class ServantCapConfig {
 
     public static ForgeConfigSpec.IntValue COAL_GOLEM;
 
+    /** 凌翅（用户 2026-12-08：限量 2）。 */
+    public static ForgeConfigSpec.IntValue SOAR_WING_SERVANT;
+
+    /** 无心盾卫（限量 8）。 */
+    public static ForgeConfigSpec.IntValue HEARTLESS_BULWARK_GUARD_SERVANT;
+
+    /** 墓灵死灵法师（限量 4）。 */
+    public static ForgeConfigSpec.IntValue HAUNT_NECROMANCER_SERVANT;
+
+    /** 海晶石巨像（限量 1）。 */
+    public static ForgeConfigSpec.IntValue PRISMARINE_GOLEM;
+
     public static void buildInto(ForgeConfigSpec.Builder builder) {
         builder.comment("Goety Supreme servant caps.").push("servant_caps");
         FURNACE_GOLEM = builder.defineInRange("furnace_golem", 4, 1, Integer.MAX_VALUE);
@@ -60,6 +72,12 @@ public final class ServantCapConfig {
         WITHER_SKELETON_HORSE_SERVANT = builder.defineInRange("wither_skeleton_horse_servant", 8, 1, Integer.MAX_VALUE);
         CRYPT_NECROMANCER_SERVANT = builder.defineInRange("crypt_necromancer_servant", 2, 1, Integer.MAX_VALUE);
         COAL_GOLEM = builder.defineInRange("coal_golem", 2, 1, Integer.MAX_VALUE);
+        SOAR_WING_SERVANT = builder.defineInRange("soar_wing_servant", 2, 1, Integer.MAX_VALUE);
+        HEARTLESS_BULWARK_GUARD_SERVANT = builder.defineInRange(
+                "heartless_bulwark_guard_servant", 8, 1, Integer.MAX_VALUE);
+        HAUNT_NECROMANCER_SERVANT = builder.defineInRange(
+                "haunt_necromancer_servant", 4, 1, Integer.MAX_VALUE);
+        PRISMARINE_GOLEM = builder.defineInRange("prismarine_golem", 1, 1, Integer.MAX_VALUE);
         builder.pop();
 
         builder.comment("Mutant Monsters servant caps.").push("mutant");

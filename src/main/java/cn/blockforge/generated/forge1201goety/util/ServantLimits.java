@@ -215,6 +215,18 @@ public final class ServantLimits {
         if (type == ModEntityTypes.CRYPT_NECROMANCER_SERVANT.get()) {
             return ServantCapConfig.CRYPT_NECROMANCER_SERVANT.get();
         }
+        if (type == ModEntityTypes.SOAR_WING_SERVANT.get()) {
+            return ServantCapConfig.SOAR_WING_SERVANT.get();
+        }
+        if (type == ModEntityTypes.HEARTLESS_BULWARK_GUARD_SERVANT.get()) {
+            return ServantCapConfig.HEARTLESS_BULWARK_GUARD_SERVANT.get();
+        }
+        if (type == ModEntityTypes.HAUNT_NECROMANCER_SERVANT.get()) {
+            return ServantCapConfig.HAUNT_NECROMANCER_SERVANT.get();
+        }
+        if (type == ModEntityTypes.PRISMARINE_GOLEM.get()) {
+            return ServantCapConfig.PRISMARINE_GOLEM.get();
+        }
         return Integer.MAX_VALUE;
     }
 
