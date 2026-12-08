@@ -12,18 +12,18 @@ import net.minecraft.world.phys.Vec3;
 /**
  * 墓灵巨像发射的「强化缠魂飞颅」。
  *
- * <p>为什么不直接在 Goety 的 {@link HauntedSkullProjectile} 上改：
+ * <p>为什么不用 mixin 改 Goety 的 {@link HauntedSkullProjectile}：
  * <ul>
- *   <li>{@code xPower/yPower/zPower} 只是射向目标的位移差，父构造器会 normalize 成固定速度，
- *       放大它们只改方向不改速度；</li>
- *   <li>在 mixin 类里声明 {@code getDimensions} 不会被调用（目标类自己没有该方法），
- *       所以体型一直停在 0.5×0.5。</li>
+ *   <li>{@code xPower/yPower/zPower} 只是射向目标的位移差，父构造器会归一化，放大它们不改速度；</li>
+ *   <li>在 mixin 类里声明 {@code getDimensions} 不会被调用（目标类自己没有该方法）。</li>
  * </ul>
  *
- * <p>这是一个普通子类：尺寸用正常 {@code getDimensions} override、速度在 {@code tick}
- * 里锁模长，逻辑都写在 Java 里，不依赖 Mixin 的合并规则。
- * 由 {@code GraveGolemSkullProjectileMixin} 把巨像 {@code shootProjectile} 里的
- * {@code new HauntedSkullProjectile(...)} 重定向到本类。
+ * <p>两个实测坑（2026-12-08 日志确认）：
+ * <ul>
+ *   <li>构造器里 {@code getDeltaMovement()} 还是 0（父类在更晚的时机才设），
+ *       所以速度不能在构造器里取；改为在 {@code tick} 里观测到真实初速后再锁定；</li>
+ *   <li>构造器里 {@code getOwner()} 还是 null，体型判定必须用构造参数存下来的 shooter。</li>
+ * </ul>
  */
 public class SupremeHauntedSkullProjectile extends HauntedSkullProjectile {
 
@@ -32,29 +32,37 @@ public class SupremeHauntedSkullProjectile extends HauntedSkullProjectile {
     /** 每级体型 +15%（用户 2026-12-08 口径）。 */
     private static final double SIZE_PER_STAGE = 0.15D;
 
-    /** 目标速度；-1 = 未强化，不做干预。 */
-    private double supreme$speed = -1.0D;
+    /** 造它的巨像；构造期的 getOwner() 可能还是 null，用它兜底。 */
+    private final LivingEntity supreme$shooter;
+
+    /** 目标速度倍率；1.0 = 不强化。 */
+    private final double supreme$speedScale;
+
+    /** tick 里观测到的真实初速；-1 = 还没观测到。 */
+    private double supreme$baseSpeed = -1.0D;
+
     /** 尺寸刷新节流（每 20 刻一次）。 */
     private int supreme$sizeTick;
 
     public SupremeHauntedSkullProjectile(LivingEntity shooter, double xPower, double yPower,
             double zPower, Level level) {
         super(shooter, xPower, yPower, zPower, level);
+        this.supreme$shooter = shooter;
         int stages = GraveSoulBoundEnhancements.stages(shooter);
-        com.mojang.logging.LogUtils.getLogger().warn(
-                "[supreme_skull] created stages={} bb={}x{} speed0={}",
-                stages, this.getBbWidth(), this.getBbHeight(), this.getDeltaMovement().length());
+        this.supreme$speedScale = stages <= 0 ? 1.0D : 1.0D + SPEED_PER_STAGE * stages;
         if (stages > 0) {
-            this.supreme$speed = this.getDeltaMovement().length() * (1.0D + SPEED_PER_STAGE * stages);
             this.refreshDimensions();
         }
+        com.mojang.logging.LogUtils.getLogger().warn(
+                "[supreme_skull] created stages={} bb={}x{} speedScale={}",
+                stages, this.getBbWidth(), this.getBbHeight(), this.supreme$speedScale);
     }
 
     @Override
     public EntityDimensions getDimensions(Pose pose) {
         EntityDimensions base = super.getDimensions(pose);
-        Entity owner = this.getOwner();
-        int stages = owner == null ? 0 : GraveSoulBoundEnhancements.stages(owner);
+        int stages = this.supreme$shooter == null ? 0
+                : GraveSoulBoundEnhancements.stages(this.supreme$shooter);
         if (stages <= 0) {
             return base;
         }
@@ -63,19 +71,33 @@ public class SupremeHauntedSkullProjectile extends HauntedSkullProjectile {
 
     @Override
     public void tick() {
+        if (!this.level().isClientSide) {
+            // 在 super.tick() 之前读：此时 deltaMovement 还是父类/上一刻算好的推进量。
+            this.goetySupreme$lockSpeed();
+        }
         super.tick();
-        if (this.level().isClientSide) {
-            return;
-        }
-        if (this.supreme$speed > 0.0D) {
-            Vec3 motion = this.getDeltaMovement();
-            if (motion.lengthSqr() > 1.0E-8D) {
-                this.setDeltaMovement(motion.normalize().scale(this.supreme$speed));
-            }
-        }
-        if (++this.supreme$sizeTick >= 20) {
+        if (!this.level().isClientSide && ++this.supreme$sizeTick >= 20) {
             this.supreme$sizeTick = 0;
             this.refreshDimensions();
         }
+    }
+
+    /** 观测一次真实初速，然后每刻把速度模长锁到「初速 × 倍率」。 */
+    private void goetySupreme$lockSpeed() {
+        if (this.supreme$speedScale <= 1.0D) {
+            return;
+        }
+        Vec3 motion = this.getDeltaMovement();
+        double length = motion.length();
+        if (length < 1.0E-6D) {
+            return;
+        }
+        if (this.supreme$baseSpeed < 0.0D) {
+            this.supreme$baseSpeed = length;
+            com.mojang.logging.LogUtils.getLogger().warn(
+                    "[supreme_skull] baseSpeed={} -> {}",
+                    this.supreme$baseSpeed, this.supreme$baseSpeed * this.supreme$speedScale);
+        }
+        this.setDeltaMovement(motion.normalize().scale(this.supreme$baseSpeed * this.supreme$speedScale));
     }
 }
