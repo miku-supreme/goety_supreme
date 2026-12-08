@@ -220,6 +220,23 @@ public class PrismarineGolem extends AbstractGolemServant {
         }
         this.attackImpactDone = true;
         double radius = stomp ? STOMP_RADIUS : SWEEP_RADIUS;
+        // 命中特效 + 音效：照 CoalGolem:1740-1760 的那套，颜色换成海晶石青绿。
+        if (this.level() instanceof net.minecraft.server.level.ServerLevel server) {
+            com.Polarice3.Goety.utils.ColorUtil color = new com.Polarice3.Goety.utils.ColorUtil(0x6AB9AE);
+            server.sendParticles(new com.Polarice3.Goety.client.particles.SmashParticleOption(
+                            color, (float) radius * 0.6F, 8),
+                    this.getX(), this.getY() + 0.05D, this.getZ(), 1, 0.0D, 0.0D, 0.0D, 0.0D);
+            server.sendParticles(new com.Polarice3.Goety.client.particles.SmashParticleOption(
+                            color, (float) radius * 0.9F, 10),
+                    this.getX(), this.getY() + 0.05D, this.getZ(), 1, 0.0D, 0.0D, 0.0D, 0.0D);
+            com.Polarice3.Goety.utils.ServerParticleUtil.windShockwaveParticle(server, color,
+                    (float) radius, 0.0F, 12, new Vec3(this.getX(), this.getY() + 0.05D, this.getZ()));
+        }
+        this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                com.Polarice3.Goety.init.ModSounds.REDSTONE_MONSTROSITY_SMASH.get(),
+                net.minecraft.sounds.SoundSource.HOSTILE,
+                this.getSoundVolume() * 1.2F, 0.7F);
+        this.playSound(net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE, 1.2F, 0.6F);
         float base = (float) this.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
         if (stomp) {
             base *= STOMP_DAMAGE_MULTIPLIER;

@@ -99,7 +99,9 @@ public class PrismarineGolemModel<T extends cn.blockforge.generated.goetysupreme
             float netHeadYaw, float headPitch) {
         this.root.getAllParts().forEach(ModelPart::resetPose);
         this.animate(entity.idleAnimationState, PrismarineGolemAnimation.IDLE, ageInTicks);
-        this.animate(entity.walkAnimationState, PrismarineGolemAnimation.WALK, ageInTicks);
+        // 走路必须用 animateWalk（照 BulgeServantModel:71），它按 limbSwing 推进，
+        // 用 animate(AnimationState) 会跟移动不同步、看起来一顿一顿的。
+        this.animateWalk(PrismarineGolemAnimation.WALK, limbSwing, limbSwingAmount, 2.0F, 2.0F);
         this.animate(entity.attackAnimationState, PrismarineGolemAnimation.ATTACK, ageInTicks);
         this.animate(entity.stompAnimationState, PrismarineGolemAnimation.STOMP, ageInTicks);
         this.animate(entity.roarAnimationState, PrismarineGolemAnimation.ROAR, ageInTicks);
