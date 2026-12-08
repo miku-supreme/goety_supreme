@@ -48,5 +48,11 @@ public final class ModNetwork {
                 .decoder(HellfireSaberCounterPacket::decode)
                 .consumerMainThread(HellfireSaberCounterPacket::handle)
                 .add();
+        CHANNEL.messageBuilder(PrismarineGolemRoarPacket.class, 5,
+                        net.minecraftforge.network.NetworkDirection.PLAY_TO_SERVER)
+                .encoder(PrismarineGolemRoarPacket::encode)
+                .decoder(PrismarineGolemRoarPacket::decode)
+                .consumerMainThread(PrismarineGolemRoarPacket::handle)
+                .add();
     }
 }

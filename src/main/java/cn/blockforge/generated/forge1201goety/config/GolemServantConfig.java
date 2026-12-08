@@ -259,6 +259,20 @@ public final class GolemServantConfig {
             Items.IRON_INGOT, 100.0D, 15.0D, 0.25D, 25.0D) {
     };
 
+    /** 海晶石巨像（用户 2026-12-08：400 血 / 25 攻 / 0.25 速 / 击退抗性 100% / 12 护甲 / 4 韧性）。 */
+    public static final Section PRISMARINE = new Section("prismarine_golem",
+            Items.PRISMARINE_SHARD, 400.0D, 25.0D, 0.25D, 0.0D) {
+        @Override
+        public double defaultArmor() {
+            return 12.0D;
+        }
+
+        @Override
+        public double defaultArmorToughness() {
+            return 4.0D;
+        }
+    };
+
     public static final FurnaceSection FURNACE = new FurnaceSection("furnace_golem", 125.0D, 16.5D);
 
     public static final MagmaSection MAGMA = new MagmaSection();

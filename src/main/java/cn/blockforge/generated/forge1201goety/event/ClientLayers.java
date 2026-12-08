@@ -194,6 +194,10 @@ public final class ClientLayers {
                 cn.blockforge.generated.goetysupreme.model.HeartlessBulwarkGuardModel::createBodyLayer);
 
         event.registerLayerDefinition(
+                cn.blockforge.generated.goetysupreme.client.model.PrismarineGolemModel.LAYER_LOCATION,
+                cn.blockforge.generated.goetysupreme.client.model.PrismarineGolemModel::createBodyLayer);
+
+        event.registerLayerDefinition(
                 PlayerMobServantModel.LAYER_3D,
                 () -> PlayerMobServantModel.create3DSkinLayer(false));
         event.registerLayerDefinition(

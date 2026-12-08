@@ -275,6 +275,16 @@ public final class ModEntityTypes {
                     .clientTrackingRange(10)
                     .build("prison_golem"));
 
+    /** 海晶石巨像：碰撞箱按用户口径拉到 5.5 格高（监狱傀儡同款做法）。 */
+    public static final RegistryObject<EntityType<cn.blockforge.generated.goetysupreme.entity.PrismarineGolem>>
+            PRISMARINE_GOLEM =
+            ENTITY_TYPES.register("prismarine_golem", () -> EntityType.Builder
+                    .<cn.blockforge.generated.goetysupreme.entity.PrismarineGolem>of(
+                            cn.blockforge.generated.goetysupreme.entity.PrismarineGolem::new, MobCategory.CREATURE)
+                    .sized(1.75F, 5.5F)
+                    .clientTrackingRange(10)
+                    .build("prismarine_golem"));
+
     public static final RegistryObject<EntityType<IceGolemServant>> ICE_GOLEM_SERVANT =
             ENTITY_TYPES.register("icy_golem", () -> EntityType.Builder
                     .<IceGolemServant>of(IceGolemServant::new, MobCategory.CREATURE)

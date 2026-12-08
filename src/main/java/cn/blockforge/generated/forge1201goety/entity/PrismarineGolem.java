@@ -1,0 +1,335 @@
+package cn.blockforge.generated.goetysupreme.entity;
+
+import cn.blockforge.generated.goetysupreme.config.GolemServantConfig;
+import cn.blockforge.generated.goetysupreme.entity.goal.PrismarineGolemAttackGoal;
+import cn.blockforge.generated.goetysupreme.entity.goal.PrismarineGolemRoarGoal;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.animal.IronGolem;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.entity.AnimationState;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * 海晶石巨像（用户 2026-12-08 需求）。
+ *
+ * <p>数值全部来自用户口径：400 血 / 25 攻 / 0.25 速 / 100% 击退抗性 / 12 护甲 / 4 韧性 /
+ * 5.5 格高；攻击（半径 4，攻击力×1 + 5% 目标最大生命）、践踏（半径 3，攻击力×1.25 + 6%
+ * 目标最大生命）、咆哮（半径 10，无视护甲物理伤害 攻击力×40%，4 秒虚弱 II + 8 秒缓慢 I，
+ * 16 格内海晶石士兵 18 秒迅捷 II + 壁垒 I，自身 10 秒暴怒 II + 重振 II）。
+ *
+ * <p>动画全部来自用户提供的 {@code 巨像动画.java}（9 个定义），体型按监狱傀儡的方式
+ * （碰撞箱 + 渲染缩放）拉到 5.5 格。
+ */
+public class PrismarineGolem extends AbstractGolemServant {
+
+    /** 攻击动画长度（「攻击」2.0 秒 = 40 tick）。 */
+    public static final int ATTACK_SWEEP_LENGTH = 40;
+    /** 践踏动画长度（「踩踏攻击」1.5417 秒 ≈ 31 tick）。 */
+    public static final int ATTACK_STOMP_LENGTH = 31;
+    /** 攻击命中帧（动画里双手拍到地面的那刻）。 */
+    public static final int ATTACK_SWEEP_IMPACT = 26;
+    /** 践踏命中帧（动画里双脚落地的那刻）。 */
+    public static final int ATTACK_STOMP_IMPACT = 20;
+
+    public static final int ATTACK_VARIANT_SWEEP = 0;
+    public static final int ATTACK_VARIANT_STOMP = 1;
+
+    /** 攻击半径（用户口径）。 */
+    public static final double SWEEP_RADIUS = 4.0D;
+    /** 践踏半径（用户口径）。 */
+    public static final double STOMP_RADIUS = 3.0D;
+    /** 咆哮半径（用户口径）。 */
+    public static final double ROAR_RADIUS = 10.0D;
+    /** 咆哮给友军的半径（用户口径）。 */
+    public static final double ROAR_ALLY_RADIUS = 16.0D;
+    /** 攻击附加：目标最大生命的 5%。 */
+    public static final float SWEEP_MAX_HEALTH_PERCENT = 0.05F;
+    /** 践踏附加：目标最大生命的 6%。 */
+    public static final float STOMP_MAX_HEALTH_PERCENT = 0.06F;
+    /** 践踏攻击力倍率。 */
+    public static final float STOMP_DAMAGE_MULTIPLIER = 1.25F;
+    /** 咆哮伤害 = 攻击力 × 40%。 */
+    public static final float ROAR_DAMAGE_SCALE = 0.4F;
+    /** 脱战多久后重新发现敌人才允许咆哮（用户口径：10 秒）。 */
+    public static final int ROAR_OUT_OF_COMBAT_TICKS = 200;
+    /** 战斗态纹理切换：有目标就切。 */
+    private static final int COMBAT_FLAG = 4;
+
+    private int attackVariant = ATTACK_VARIANT_SWEEP;
+    private boolean attackImpactDone;
+    private int roarCooldown;
+    private int outOfCombatTicks;
+    private boolean roaredThisCombat;
+
+    /** 渲染/动画使用的状态。 */
+    public final AnimationState idleAnimationState = new AnimationState();
+    public final AnimationState walkAnimationState = new AnimationState();
+    public final AnimationState attackAnimationState = new AnimationState();
+    public final AnimationState stompAnimationState = new AnimationState();
+    public final AnimationState roarAnimationState = new AnimationState();
+    public final AnimationState deathAnimationState = new AnimationState();
+
+    public PrismarineGolem(EntityType<? extends PrismarineGolem> type, Level level) {
+        super(type, level);
+        this.xpReward = 50;
+    }
+
+    public static AttributeSupplier.Builder registerAttributes() {
+        return baseAttributes(GolemServantConfig.PRISMARINE);
+    }
+
+    @Override
+    public GolemServantConfig.Section configSection() {
+        return GolemServantConfig.PRISMARINE;
+    }
+
+    @Override
+    public void registerGoals() {
+        super.registerGoals();
+        // 和监狱傀儡一样：先摘掉基类的近战 goal，换成本工程自己的（动画命中帧驱动 AOE），
+        // 否则会出现「加了 MeleeAttackGoal 就没动作」的老问题。
+        this.goalSelector.removeAllGoals(
+                goal -> goal instanceof net.minecraft.world.entity.ai.goal.MeleeAttackGoal);
+        this.goalSelector.addGoal(1, new PrismarineGolemAttackGoal(this, 1.0D, true));
+        this.goalSelector.addGoal(2, new PrismarineGolemRoarGoal(this));
+    }
+
+    // ---- 体型：碰撞箱 5.5 格高（监狱傀儡同款做法，渲染端再按 SCALE 放大） ----
+
+    @Override
+    public float getStandingEyeHeight(net.minecraft.world.entity.Pose pose,
+            net.minecraft.world.entity.EntityDimensions dimensions) {
+        return 5.0F;
+    }
+
+    // ---- 免疫 ----
+
+    @Override
+    public boolean fireImmune() {
+        return true;
+    }
+
+    @Override
+    public boolean canBeAffected(net.minecraft.world.effect.MobEffectInstance effect) {
+        return super.canBeAffected(effect);
+    }
+
+    // ---- 免疫与减伤（照海晶石士兵，去掉格挡） ----
+
+    /** 和海晶石士兵同款的元素减伤（闪电 / 魔法各减 50%）。 */
+    private static final float ELEMENT_DAMAGE_RESISTANCE = 0.5F;
+
+    @Override
+    public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
+        if (source.is(net.minecraft.tags.DamageTypeTags.IS_DROWNING)
+                || source.is(net.minecraft.tags.DamageTypeTags.IS_FALL)) {
+            return false;
+        }
+        if (this.level().isClientSide()) {
+            return super.hurt(source, amount);
+        }
+        float adjusted;
+        if (PrismarineSoldier.isLightningDamage(source)) {
+            adjusted = amount * (1.0F - ELEMENT_DAMAGE_RESISTANCE);
+        } else if (cn.blockforge.generated.goetysupreme.util.MagicDamage.isMagic(source)) {
+            adjusted = amount * (1.0F - ELEMENT_DAMAGE_RESISTANCE);
+        } else {
+            adjusted = amount;
+        }
+        return super.hurt(source, adjusted);
+    }
+
+    // ---- 战斗态：有目标就切有眉毛纹理 ----
+
+    public boolean isCombatTexture() {
+        return this.getTarget() != null && this.getTarget().isAlive();
+    }
+
+    // ---- 骑乘：右键上马，最多两位，左右手臂 ----
+
+    @Override
+    public net.minecraft.world.InteractionResult mobInteract(Player player, net.minecraft.world.InteractionHand hand) {
+        if (!this.level().isClientSide() && !player.isSecondaryUseActive()
+                && this.getPassengers().size() < 2 && !player.isPassenger()) {
+            player.startRiding(this);
+            return net.minecraft.world.InteractionResult.sidedSuccess(this.level().isClientSide());
+        }
+        return super.mobInteract(player, hand);
+    }
+
+    @Override
+    protected boolean canAddPassenger(net.minecraft.world.entity.Entity passenger) {
+        return this.getPassengers().size() < 2;
+    }
+
+    /** 主骑手控制移动；第二位不控制。 */
+    @Override
+    public LivingEntity getControllingPassenger() {
+        for (net.minecraft.world.entity.Entity passenger : this.getPassengers()) {
+            if (passenger instanceof Player player) {
+                return player;
+            }
+        }
+        return null;
+    }
+
+    /** 左右手臂作为座位：第一个坐左臂、第二个坐右臂。 */
+    @Override
+    protected void positionRider(net.minecraft.world.entity.Entity passenger,
+            net.minecraft.world.entity.Entity.MoveFunction moveFunction) {
+        if (!this.hasPassenger(passenger)) {
+            return;
+        }
+        int index = this.getPassengers().indexOf(passenger);
+        double side = index <= 0 ? -1.0D : 1.0D;
+        Vec3 offset = new Vec3(side * 0.75D, 3.9D, 0.0D)
+                .yRot(-this.getYRot() * ((float) Math.PI / 180.0F));
+        moveFunction.accept(passenger, this.getX() + offset.x, this.getY() + offset.y, this.getZ() + offset.z);
+    }
+
+    // ---- 攻击 ----
+
+    @Override
+    public boolean doHurtTarget(net.minecraft.world.entity.Entity target) {
+        boolean stomp = this.random.nextFloat() < 0.5F;
+        this.attackVariant = stomp ? ATTACK_VARIANT_STOMP : ATTACK_VARIANT_SWEEP;
+        this.attackImpactDone = false;
+        this.startAttack(stomp ? AbstractGolemServant.ATTACK_SMASH : AbstractGolemServant.ATTACK_SWEEP,
+                stomp ? ATTACK_STOMP_LENGTH : ATTACK_SWEEP_LENGTH);
+        return true;
+    }
+
+    public int getAttackVariant() {
+        return this.attackVariant;
+    }
+
+    /** 由 aiStep 每 tick 调用：动画走到命中帧时结算 AOE。 */
+    public void tickPrismarineAttack() {
+        if (this.level().isClientSide() || this.attackImpactDone || !isAttackAnimating()) {
+            return;
+        }
+        boolean stomp = this.attackVariant == ATTACK_VARIANT_STOMP;
+        int impact = stomp ? ATTACK_STOMP_IMPACT : ATTACK_SWEEP_IMPACT;
+        if (!attackReached(impact)) {
+            return;
+        }
+        this.attackImpactDone = true;
+        double radius = stomp ? STOMP_RADIUS : SWEEP_RADIUS;
+        float base = (float) this.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+        if (stomp) {
+            base *= STOMP_DAMAGE_MULTIPLIER;
+        }
+        var box = this.getBoundingBox().inflate(radius);
+        for (LivingEntity victim : this.level().getEntitiesOfClass(LivingEntity.class, box, this::canAttack)) {
+            if (victim == this || this.isAlliedTo(victim)) {
+                continue;
+            }
+            float percent = stomp ? STOMP_MAX_HEALTH_PERCENT : SWEEP_MAX_HEALTH_PERCENT;
+            float damage = base + victim.getMaxHealth() * percent;
+            if (victim.hurt(this.damageSources().mobAttack(this), damage)) {
+                this.onAttackHit(victim);
+            }
+        }
+    }
+
+    // ---- 咆哮 ----
+
+    public boolean canRoarNow() {
+        return this.roarCooldown <= 0 && !this.roaredThisCombat;
+    }
+
+    /** 真正放咆哮。自动触发由 goal 的 canRoarNow 把关；R 键主动释放不受「一场一次」限制。 */
+    public void performRoar() {
+        if (this.level().isClientSide()) {
+            return;
+        }
+        this.roaredThisCombat = true;
+        this.roarAnimationState.start(this.tickCount);
+        // 伤害：无视护甲的物理伤害，攻击力 × 40%
+        float damage = (float) this.getAttributeValue(
+                net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) * ROAR_DAMAGE_SCALE;
+        var hurtBox = this.getBoundingBox().inflate(ROAR_RADIUS);
+        for (LivingEntity victim : this.level().getEntitiesOfClass(LivingEntity.class, hurtBox, this::canAttack)) {
+            if (victim == this || this.isAlliedTo(victim)) {
+                continue;
+            }
+            victim.hurt(this.damageSources().mobAttack(this), damage);
+            victim.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                    net.minecraft.world.effect.MobEffects.WEAKNESS, 80, 1), this);
+            victim.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                    net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 160, 0), this);
+        }
+        // 16 格内海晶石士兵：迅捷 II + 壁垒 I
+        var allyBox = this.getBoundingBox().inflate(ROAR_ALLY_RADIUS);
+        for (PrismarineSoldier ally : this.level().getEntitiesOfClass(PrismarineSoldier.class, allyBox, e -> true)) {
+            ally.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                    net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED, 360, 1), this);
+            ally.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                    com.Polarice3.Goety.common.effects.GoetyEffects.SHIELDED.get(), 360, 0), this);
+        }
+        // 自身：10 秒暴怒 II + 重振 II
+        this.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                com.Polarice3.Goety.common.effects.GoetyEffects.RAMPAGE.get(), 200, 1), this);
+        this.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                com.Polarice3.Goety.common.effects.GoetyEffects.RALLYING.get(), 200, 1), this);
+        // 嘴部声纹：复用强化红石巨兽的 RoarWaveParticle
+        PrismarineGolemRoarGoal.spawnRoarWave(this);
+    }
+
+    // ---- 动画事件（子类自己接管时长） ----
+
+    @Override
+    public void handleEntityEvent(byte id) {
+        if (id >= ANIMATION_EVENT && id < ANIMATION_EVENT + ATTACK_LENGTHS.length) {
+            int animation = id - ANIMATION_EVENT;
+            if (animation == AbstractGolemServant.ATTACK_SWEEP) {
+                this.applyAttackAnimationLocally(AbstractGolemServant.ATTACK_SWEEP, ATTACK_SWEEP_LENGTH);
+                this.attackAnimationState.start(this.tickCount);
+                return;
+            }
+            if (animation == AbstractGolemServant.ATTACK_SMASH) {
+                this.applyAttackAnimationLocally(AbstractGolemServant.ATTACK_SMASH, ATTACK_STOMP_LENGTH);
+                this.stompAnimationState.start(this.tickCount);
+                return;
+            }
+        }
+        super.handleEntityEvent(id);
+    }
+
+    @Override
+    public float[] recoveryImpactTicks() {
+        return null;
+    }
+
+    @Override
+    public void aiStep() {
+        super.aiStep();
+        this.tickPrismarineAttack();
+        if (!this.level().isClientSide()) {
+            if (this.getTarget() == null || !this.getTarget().isAlive()) {
+                if (++this.outOfCombatTicks >= ROAR_OUT_OF_COMBAT_TICKS) {
+                    this.roaredThisCombat = false;
+                }
+            } else {
+                this.outOfCombatTicks = 0;
+            }
+            if (this.roarCooldown > 0) {
+                --this.roarCooldown;
+            }
+        }
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (this.level().isClientSide()) {
+            this.idleAnimationState.animateWhen(!this.isMoving(), this.tickCount);
+            this.walkAnimationState.animateWhen(this.isMoving(), this.tickCount);
+        }
+    }
+}

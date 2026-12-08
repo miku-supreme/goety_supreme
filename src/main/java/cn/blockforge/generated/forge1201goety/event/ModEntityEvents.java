@@ -61,6 +61,8 @@ public final class ModEntityEvents {
         event.put(ModEntityTypes.FURNACE_GOLEM.get(), FurnaceGolem.registerAttributes().build());
         event.put(ModEntityTypes.MAGMA_GOLEM.get(), MagmaGolem.registerAttributes().build());
         event.put(ModEntityTypes.PRISON_GOLEM.get(), PrisonGolem.registerAttributes().build());
+        event.put(ModEntityTypes.PRISMARINE_GOLEM.get(),
+                cn.blockforge.generated.goetysupreme.entity.PrismarineGolem.registerAttributes().build());
         event.put(ModEntityTypes.WITHER_WARLORD.get(), AbstractWitherWarlord.createAttributes().build());
         event.put(ModEntityTypes.WITHER_WARLORD_SERVANT.get(),
                 AbstractWitherWarlord.createAttributes().build());

@@ -860,6 +860,10 @@ public final class GeneratedMod {
             "magma_golem_spawn_egg", MagmaGolemServantSpawnEgg::new);
     public static final RegistryObject<Item> PRISON_GOLEM_SPAWN_EGG = ITEMS.register(
             "prison_golem_spawn_egg", PrisonGolemServantSpawnEgg::new);
+
+    public static final RegistryObject<Item> PRISMARINE_GOLEM_SPAWN_EGG = ITEMS.register(
+            "prismarine_golem_spawn_egg",
+            cn.blockforge.generated.goetysupreme.item.PrismarineGolemSpawnEgg::new);
     public static final RegistryObject<Item> WITHER_WARLORD_SPAWN_EGG = ITEMS.register(
             "wither_warlord_spawn_egg", WitherWarlordSpawnEgg::new);
     public static final RegistryObject<Item> WITHER_WARLORD_SERVANT_SPAWN_EGG = ITEMS.register(

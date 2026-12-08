@@ -184,6 +184,12 @@ public final class ClientModEvents {
                     com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM,
                     org.lwjgl.glfw.GLFW.GLFW_KEY_G, "key.categories.goety_supreme");
 
+    /** 骑乘海晶石巨像时按 R 主动咆哮（用户 2026-12-08）。 */
+    public static final net.minecraft.client.KeyMapping PRISMARINE_GOLEM_ROAR =
+            new net.minecraft.client.KeyMapping("key.goety_supreme.prismarine_golem_roar",
+                    com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM,
+                    org.lwjgl.glfw.GLFW.GLFW_KEY_R, "key.categories.goety_supreme");
+
     private ClientModEvents() {
     }
 

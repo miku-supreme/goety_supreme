@@ -27,5 +27,6 @@ public final class InfernalMaskClientEvents {
     @SubscribeEvent
     public static void registerKeys(RegisterKeyMappingsEvent event) {
         event.register(ClientModEvents.INFERNAL_MASK_SUMMON);
+        event.register(ClientModEvents.PRISMARINE_GOLEM_ROAR);
     }
 }
