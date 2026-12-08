@@ -250,23 +250,49 @@ public class PrismarineGolem extends AbstractGolemServant {
         }
         this.attackImpactDone = true;
         double radius = stomp ? STOMP_RADIUS : SWEEP_RADIUS;
-        // 命中特效 + 音效：照 CoalGolem:1740-1760 的那套，颜色换成海晶石青绿。
+        // 命中点必须和动作一致（用户口径）：
+        //   攻击 = 双手砸在身前，判定中心在身前 2.5 格、离地 1 格起；
+        //   践踏 = 双脚踩在脚下，判定中心在脚底。
+        // 写法照 CoalGolem.smashAttackBox 的朝向推导（lookX = -sin(yaw)，lookZ = cos(yaw)）。
+        double yaw = this.yBodyRot * ((float) Math.PI / 180.0F);
+        double lookX = -Math.sin(yaw);
+        double lookZ = Math.cos(yaw);
+        net.minecraft.world.phys.AABB box;
+        double hitX;
+        double hitY;
+        double hitZ;
+        if (stomp) {
+            hitX = this.getX();
+            hitY = this.getY();
+            hitZ = this.getZ();
+            box = new net.minecraft.world.phys.AABB(
+                    hitX - radius, hitY - 1.0D, hitZ - radius,
+                    hitX + radius, hitY + 1.5D, hitZ + radius);
+        } else {
+            hitX = this.getX() + lookX * 2.5D;
+            hitY = this.getY() + 1.0D;
+            hitZ = this.getZ() + lookZ * 2.5D;
+            box = new net.minecraft.world.phys.AABB(
+                    hitX - radius, this.getY() - 1.0D, hitZ - radius,
+                    hitX + radius, this.getY() + 4.5D, hitZ + radius);
+        }
+        // 命中特效 + 音效：位置跟着判定中心走，颜色换成海晶石青绿。
         if (this.level() instanceof net.minecraft.server.level.ServerLevel server) {
             com.Polarice3.Goety.utils.ColorUtil color = new com.Polarice3.Goety.utils.ColorUtil(0x6AB9AE);
             server.sendParticles(new com.Polarice3.Goety.client.particles.SmashParticleOption(
                             color, (float) radius * 0.6F, 8),
-                    this.getX(), this.getY() + 0.05D, this.getZ(), 1, 0.0D, 0.0D, 0.0D, 0.0D);
+                    hitX, hitY + 0.05D, hitZ, 1, 0.0D, 0.0D, 0.0D, 0.0D);
             server.sendParticles(new com.Polarice3.Goety.client.particles.SmashParticleOption(
                             color, (float) radius * 0.9F, 10),
-                    this.getX(), this.getY() + 0.05D, this.getZ(), 1, 0.0D, 0.0D, 0.0D, 0.0D);
+                    hitX, hitY + 0.05D, hitZ, 1, 0.0D, 0.0D, 0.0D, 0.0D);
             com.Polarice3.Goety.utils.ServerParticleUtil.windShockwaveParticle(server, color,
-                    (float) radius, 0.0F, 12, new Vec3(this.getX(), this.getY() + 0.05D, this.getZ()));
+                    (float) radius, 0.0F, 12, new Vec3(hitX, hitY + 0.05D, hitZ));
             // 红石巨兽那种圆球扩散（SphereExplodeParticleOption），颜色换成海晶石青绿。
             server.sendParticles(new com.Polarice3.Goety.client.particles.SphereExplodeParticleOption(
                             0.42F, 0.73F, 0.68F, (float) radius, 1),
-                    this.getX(), this.getY() + 0.05D, this.getZ(), 1, 0.0D, 0.0D, 0.0D, 0.0D);
+                    hitX, hitY + 0.05D, hitZ, 1, 0.0D, 0.0D, 0.0D, 0.0D);
         }
-        this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+        this.level().playSound(null, hitX, hitY, hitZ,
                 com.Polarice3.Goety.init.ModSounds.REDSTONE_MONSTROSITY_SMASH.get(),
                 net.minecraft.sounds.SoundSource.HOSTILE,
                 this.getSoundVolume() * 1.2F, 0.7F);
@@ -275,7 +301,6 @@ public class PrismarineGolem extends AbstractGolemServant {
         if (stomp) {
             base *= STOMP_DAMAGE_MULTIPLIER;
         }
-        var box = this.getBoundingBox().inflate(radius);
         for (LivingEntity victim : this.level().getEntitiesOfClass(LivingEntity.class, box, this::canAttack)) {
             if (victim == this || this.isAlliedTo(victim)) {
                 continue;
