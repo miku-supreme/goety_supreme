@@ -99,6 +99,12 @@ jar {
     manifest {
         attributes 'MixinConfigs': 'goety_supreme.mixins.json'
     }
+    // 不把 defaultconfigs 打进 jar：Sinytra Connector 的 UnionFileSystem 在遍历到顶层
+    // defaultconfigs/ 目录条目（与客户端同名目录冲突）时会抛 NoSuchFileException，
+    // 导致整个 jar 扫描失败、Mixin 类加载不到而崩（2026-12-08 实测）。
+    // 它只是给玩家的默认配置模板，删掉不影响运行（配置由代码生成默认值）。
+    exclude 'defaultconfigs'
+    exclude 'defaultconfigs/**'
     exclude 'mezz/jei/**'
     exclude 'top/theillusivec4/**'
 }
@@ -151,6 +157,59 @@ tasks.named('witherstormJar', Jar) { finalizedBy 'reobfWitherstormJar' }
 tasks.named('dungeonLoadingJar', Jar) { finalizedBy 'reobfDungeonLoadingJar' }
 tasks.named('particleTestJar', Jar) { finalizedBy 'reobfParticleTestJar' }
 tasks.named('assemble') { dependsOn 'witherstormJar', 'dungeonLoadingJar', 'particleTestJar' }
+
+// ---- 去掉 jar 里的 defaultconfigs 目录条目（Sinytra Connector 的 UnionFileSystem 兼容）----
+// 背景：Connector 遍历 mod jar 时遇到顶层 defaultconfigs/ 目录条目（与客户端自己的
+// defaultconfigs 目录同名）会抛 NoSuchFileException，导致整个 jar 扫描失败而崩溃。
+// 注意：只删 defaultconfigs 这两个目录条目，其它目录条目必须保留——securejarhandler
+// 的模块类扫描依赖它们，全删会让所有 class 都「找不到」（2026-12-08 实测）。
+def stripJarDirectoryEntries = { File jarFile ->
+    if (jarFile == null || !jarFile.exists()) {
+        return
+    }
+    def dropDirs = ['defaultconfigs/', 'defaultconfigs/goety_supreme/'] as Set
+    def temp = new File(jarFile.parentFile, jarFile.name + '.striptmp')
+    boolean changed = false
+    new java.util.zip.ZipFile(jarFile).withCloseable { zin ->
+        new java.util.zip.ZipOutputStream(new FileOutputStream(temp)).withCloseable { zout ->
+            def en = zin.entries()
+            while (en.hasMoreElements()) {
+                def e = en.nextElement()
+                // 目录条目才删；defaultconfigs 下的 .toml 文件必须保留。
+                if (e.isDirectory() && e.name.startsWith('defaultconfigs')) {
+                    changed = true
+                    continue
+                }
+                zout.putNextEntry(new java.util.zip.ZipEntry(e.name))
+                zin.getInputStream(e).withCloseable { ins -> zout << ins }
+                zout.closeEntry()
+            }
+        }
+    }
+    if (changed) {
+        jarFile.delete()
+        java.nio.file.Files.move(temp.toPath(), jarFile.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+    } else {
+        temp.delete()
+    }
+}
+
+tasks.register('stripJarDirs') {
+    group = 'build'
+    doLast {
+        stripJarDirectoryEntries(project.tasks.findByName('jar').archiveFile.get().asFile)
+    }
+}
+tasks.register('stripWitherstormJarDirs') {
+    group = 'build'
+    doLast {
+        stripJarDirectoryEntries(project.tasks.findByName('witherstormJar').archiveFile.get().asFile)
+    }
+}
+// 注意：不再用「打包后重写 zip」的方式删目录条目——实测会让 securejarhandler 的
+// 模块类扫描失效，所有 mixin 都报 not found（2026-12-08）。改为在 jar 阶段直接排除
+// defaultconfigs（见上方 jar 块）。
 
 // 保留最新 10 个小版本 jar；大版本（不带 -数字 后缀，如 goety_supreme-1.1.6.8.jar）永不删。
 // 例：goety_supreme-1.1.6.8.jar、goety_supreme-1.1.6.7.jar 保留；

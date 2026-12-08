@@ -31,7 +31,8 @@ public class InfernalMaskItem extends net.minecraft.world.item.ArmorItem
                     return net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_GENERIC;
                 }
                 public net.minecraft.world.item.crafting.Ingredient getRepairIngredient() {
-                    return net.minecraft.world.item.crafting.Ingredient.EMPTY;
+                    // 用户口径（2026-12-08）：用下界合金锭修复。
+                    return net.minecraft.world.item.crafting.Ingredient.of(net.minecraft.world.item.Items.NETHERITE_INGOT);
                 }
                 public String getName() { return "goety_supreme:infernal_mask"; }
                 public float getToughness() { return 2.0F; }

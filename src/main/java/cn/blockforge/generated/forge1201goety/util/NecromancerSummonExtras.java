@@ -76,6 +76,10 @@ public final class NecromancerSummonExtras {
     private static final String FOCUS_RAGING_SHARK = "raging_shark_focus";
 
     private static final String FOCUS_FLYING_FIREBALL = "flying_fireball_focus";
+    /** 凋亡坐骑聚晶（用户 2026-12-08 加入凋灵死灵法师的额外召唤）。 */
+    private static final String FOCUS_MOUNT = "wither_skeleton_mount_focus";
+    /** 骸骨坐骑聚晶（用户 2026-12-08 加入普通 / 流髑 / 墓穴死灵法师的额外召唤）。 */
+    private static final String FOCUS_SKELETON_MOUNT = "skeleton_mount_focus";
 
     private static final String FOCUS_HAUNT = "haunt_focus";
 
@@ -107,7 +111,8 @@ public final class NecromancerSummonExtras {
             ResourceLocation.fromNamespaceAndPath("goety", "withered_manuscript");
 
     private static boolean isOwnFocus(String key) {
-        return FOCUS_RAGING_SHARK.equals(key) || FOCUS_FLYING_FIREBALL.equals(key);
+        return FOCUS_RAGING_SHARK.equals(key) || FOCUS_FLYING_FIREBALL.equals(key)
+                || FOCUS_MOUNT.equals(key) || FOCUS_SKELETON_MOUNT.equals(key);
     }
 
     private static final ResourceLocation SKELETON_WOLF = goety("skeleton_wolf");
@@ -235,6 +240,20 @@ public final class NecromancerSummonExtras {
     private static final List<ResourceLocation> CAP_MOSSY_BEETLE =
             List.of(SLIME_BEETLE_SERVANT, PINCH_BEETLE_SERVANT);
     private static final List<ResourceLocation> CAP_WITHER_CITADEL = List.of(CITADEL_KEEPER_SERVANT);
+
+    /** 凋灵骷髅马仆从（凋亡坐骑聚晶召唤物）。 */
+    private static final ResourceLocation WITHER_SKELETON_HORSE_SERVANT =
+            ResourceLocation.fromNamespaceAndPath("goety_supreme", "wither_skeleton_horse_servant");
+
+    private static final List<ResourceLocation> CAP_WITHER_MOUNT =
+            List.of(WITHER_SKELETON_HORSE_SERVANT);
+
+    /** 骷髅马仆从（骸骨坐骑聚晶召唤物）。 */
+    private static final ResourceLocation SKELETON_HORSE_SERVANT =
+            ResourceLocation.fromNamespaceAndPath("goety_supreme", "skeleton_horse_servant");
+
+    private static final List<ResourceLocation> CAP_SKELETON_MOUNT =
+            List.of(SKELETON_HORSE_SERVANT);
 
     private static final List<ResourceLocation> CAP_HAUNT = List.of(HAUNT);
 
@@ -443,6 +462,7 @@ public final class NecromancerSummonExtras {
             case NORMAL -> FOCUS_HUNTING.equals(key) || FOCUS_PHANTASM.equals(key)
                     || SPIDER_NEST.equals(key) || FOCUS_HAUNT.equals(key)
                     || FOCUS_REDSTONE.equals(key) || FOCUS_SKULL.equals(key)
+                    || FOCUS_SKELETON_MOUNT.equals(key)
                     || (FOCUS_VEXING.equals(key)
                         && net.minecraftforge.fml.ModList.get().isLoaded(TWILIGHT_NAMESPACE));
             case MOSSY -> FOCUS_HUNTING.equals(key) || SPIDER_NEST.equals(key)
@@ -453,7 +473,7 @@ public final class NecromancerSummonExtras {
                     || FOCUS_MAULING.equals(key) || FOCUS_HAUNT.equals(key)
                     || FOCUS_RIGID.equals(key) || FOCUS_ICE_CRYSTAL.equals(key)
                     || FOCUS_SNOW_GUARDIAN.equals(key) || FOCUS_STABLE_ICE_CORE.equals(key)
-                    || FOCUS_ALPHA_WOLF.equals(key);
+                    || FOCUS_ALPHA_WOLF.equals(key) || FOCUS_SKELETON_MOUNT.equals(key);
             case DROWNED -> FOCUS_HUNTING.equals(key) || FOCUS_MAULING.equals(key)
                     || FOCUS_SLIMY.equals(key) || FOCUS_RAGING_SHARK.equals(key)
                     || FOCUS_GUARDIAN.equals(key) || FOCUS_POLEMISTIS.equals(key)
@@ -463,7 +483,8 @@ public final class NecromancerSummonExtras {
                     || FOCUS_POLEMISTIS.equals(key) || FOCUS_KAKOURGOS.equals(key);
             case WITHER -> FOCUS_HUNTING.equals(key) || FOCUS_SLIMY.equals(key)
                     || FOCUS_GHASTLY.equals(key) || FOCUS_SPIDER.equals(key)
-                    || FOCUS_FLYING_FIREBALL.equals(key) || FOCUS_FIERY.equals(key);
+                    || FOCUS_FLYING_FIREBALL.equals(key) || FOCUS_FIERY.equals(key)
+                    || FOCUS_MOUNT.equals(key);
             case DRAUGR -> FOCUS_FROST_HUNTER.equals(key) || FOCUS_SPOOKY.equals(key)
                     || FOCUS_MAULING.equals(key) || FOCUS_RIGID.equals(key)
                     || FOCUS_SNOW_GUARDIAN.equals(key);
@@ -472,7 +493,7 @@ public final class NecromancerSummonExtras {
                     || FOCUS_MAULING.equals(key) || FOCUS_HAUNT.equals(key)
                     || FOCUS_RIGID.equals(key) || FOCUS_ICE_CRYSTAL.equals(key)
                     || FOCUS_SNOW_GUARDIAN.equals(key) || FOCUS_STABLE_ICE_CORE.equals(key)
-                    || FOCUS_ALPHA_WOLF.equals(key);
+                    || FOCUS_ALPHA_WOLF.equals(key) || FOCUS_SKELETON_MOUNT.equals(key);
         };
     }
 
@@ -646,6 +667,10 @@ public final class NecromancerSummonExtras {
                 if (grants.contains(FOCUS_SKULL)) {
                     options.add(new Option(HAUNTED_SKULL, 2, 4, List.of(HAUNTED_SKULL), 0));
                 }
+                if (grants.contains(FOCUS_SKELETON_MOUNT)) {
+                    // 骸骨坐骑聚晶：单次 2 只、上限 2 只（用户 2026-12-08）。
+                    options.add(new Option(SKELETON_HORSE_SERVANT, 2, 2, CAP_SKELETON_MOUNT, 0));
+                }
             }
             case MOSSY -> {
                 if (grants.contains(SPIDER_NEST)) {
@@ -706,6 +731,10 @@ public final class NecromancerSummonExtras {
                 if (grants.contains(FOCUS_ALPHA_WOLF)) {
                     options.add(new Option(TWILIGHT_WINTER_WOLF, 2, 2,
                             CAP_TWILIGHT_ALPHA_WOLF, 0));
+                }
+                if (grants.contains(FOCUS_SKELETON_MOUNT)) {
+                    // 骸骨坐骑聚晶：单次 2 只、上限 2 只（用户 2026-12-08）。
+                    options.add(new Option(SKELETON_HORSE_SERVANT, 2, 2, CAP_SKELETON_MOUNT, 0));
                 }
             }
             case DRAUGR -> {
@@ -805,6 +834,11 @@ public final class NecromancerSummonExtras {
                     options.add(new Option(CITADEL_KEEPER_SERVANT, 1, 2,
                             CAP_WITHER_CITADEL, 0));
                 }
+                if (grants.contains(FOCUS_MOUNT)) {
+                    // 凋亡坐骑聚晶：单次 2 只、上限 2 只（用户 2026-12-08）。
+                    options.add(new Option(WITHER_SKELETON_HORSE_SERVANT, 2, 2,
+                            CAP_WITHER_MOUNT, 0));
+                }
             }
             case CRYPT -> {
                 if (grants.contains(FOCUS_SLIMY)) {
@@ -844,6 +878,10 @@ public final class NecromancerSummonExtras {
                 if (grants.contains(FOCUS_ALPHA_WOLF)) {
                     options.add(new Option(TWILIGHT_WINTER_WOLF, 2, 2,
                             CAP_TWILIGHT_ALPHA_WOLF, 0));
+                }
+                if (grants.contains(FOCUS_SKELETON_MOUNT)) {
+                    // 骸骨坐骑聚晶：单次 2 只、上限 2 只（用户 2026-12-08）。
+                    options.add(new Option(SKELETON_HORSE_SERVANT, 2, 2, CAP_SKELETON_MOUNT, 0));
                 }
             }
             case STORM -> {
@@ -1084,6 +1122,11 @@ public final class NecromancerSummonExtras {
                     LOG, option.type, mob.getX(), mob.getY(), mob.getZ());
             return new SpawnResult(ExtraSummonWindup.Kind.FAILED, null);
         }
+        if (option.type.equals(WITHER_SKELETON_HORSE_SERVANT)) {
+            mountRider(level, mob, master, "wither_skeleton_servant");
+        } else if (option.type.equals(SKELETON_HORSE_SERVANT)) {
+            mountRider(level, mob, master, "skeleton_servant");
+        }
         SoundUtil.playNecromancerSummon(mob);
         switch (variant) {
             case MOSSY -> ServerParticleUtil.summonUndeadParticles(level, mob,
@@ -1302,6 +1345,35 @@ public final class NecromancerSummonExtras {
             default:
                 return ModSounds.NECROMANCER_HURT.get();
         }
+    }
+
+    /**
+     * 坐骑的骑兵逻辑（用户 2026-12-08）。
+     *
+     * <p>和黑大帅的骑兵形式一致：马一落地，就让主人名下最近、还没骑乘的对应骷髅仆从骑上去。
+     * 只骑<b>已经存在</b>的骷髅，所以数量天然不超过主召唤的上限；也不强制换装。
+     *
+     * @param riderPath 骑手的实体 id（{@code wither_skeleton_servant} / {@code skeleton_servant}）
+     */
+    private static void mountRider(net.minecraft.server.level.ServerLevel level,
+            net.minecraft.world.entity.Mob horse, LivingEntity master, String riderPath) {
+        net.minecraft.world.entity.EntityType<?> riderType =
+                ForgeRegistries.ENTITY_TYPES.getValue(
+                        ResourceLocation.fromNamespaceAndPath("goety", riderPath));
+        if (riderType == null) {
+            return;
+        }
+        var riders = level.getEntitiesOfClass(
+                com.Polarice3.Goety.common.entities.ally.Summoned.class,
+                horse.getBoundingBox().inflate(24.0D),
+                s -> s.isAlive() && s.getVehicle() == null
+                        && s.getType() == riderType
+                        && master.getUUID().equals(s.getOwnerId()));
+        if (riders.isEmpty()) {
+            return;
+        }
+        riders.sort(java.util.Comparator.comparingDouble(s -> s.distanceToSqr(horse)));
+        riders.get(0).startRiding(horse);
     }
 
     private static Set<String> grants(AbstractNecromancer necro) {

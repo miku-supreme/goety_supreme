@@ -272,9 +272,12 @@ final class IfritCombat {
         if (hits > 0) {
             float amount = perTarget * hits * (mob.isClone() ? 0.5F : 1.0F);
             if (mob.isClone()) {
+                // 用户口径（2026-12-08）：分身自己也要像储君一样回血，
+                // 并把回血量的一半传递给主人。
+                mob.heal(amount);
                 Ifrit owner = mob.resolveCloneOwner();
                 if (owner != null && owner.isAlive()) {
-                    owner.heal(amount);
+                    owner.heal(amount * 0.5F);
                 }
             } else {
                 mob.heal(amount);

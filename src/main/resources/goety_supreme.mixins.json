@@ -89,9 +89,11 @@
     "HellfireServantAbsorptionMixin",
     "GraveGolemSummonGoalEnhancementMixin",
     "GraveGolemSummonEnhancementMixin",
-    "HauntedSkullBoundEnhancementMixin"
+    "HauntedSkullBoundEnhancementMixin",
+    "GraveGolemSkullProjectileMixin"
   ],
   "client": [
+    "HauntedSkullProjectileRenderScaleMixin",
     "GoetyPostBossMusicMixin",
     "HauntedArmorSpearPoseMixin",
     "HumanoidFellSpearPoseMixin",

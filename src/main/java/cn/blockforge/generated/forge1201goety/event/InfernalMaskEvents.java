@@ -29,9 +29,15 @@ public final class InfernalMaskEvents {
     private static final String CLONE_CD = "InfernalMaskCloneCd";
     private static final String DODGE_CD = "InfernalMaskDodgeCd";
     private static final String DODGE_LAST = "InfernalMaskDodgeLast";
+    /** 连续闪避的递增档位（0 = 未递增）。 */
+    private static final String DODGE_STEP = "InfernalMaskDodgeStep";
     private static final int CLONE_COOLDOWN = 3600;
+    /** 短闪避冷却：5 秒。 */
     private static final int DODGE_SHORT = 100;
-    private static final int DODGE_LONG = 200;
+    /** 连续闪避递增到 10 秒后的下一次冷却：20 秒。 */
+    private static final int DODGE_PENALTY = 400;
+    /** 两段闪避间隔 ≤ 200 刻（10 秒）算「连续」。 */
+    private static final long DODGE_CHAIN_WINDOW = 200L;
 
     private InfernalMaskEvents() {
     }
@@ -59,6 +65,18 @@ public final class InfernalMaskEvents {
     public static void onDeath(LivingDeathEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             IfritClone.discardFor(player);
+            return;
+        }
+        // 用户口径（2026-12-08）：分身死亡，剩余冷却减半。
+        if (event.getEntity() instanceof IfritClone clone) {
+            LivingEntity owner = clone.getMaskOwner();
+            if (owner instanceof ServerPlayer player) {
+                var data = player.getPersistentData();
+                int cd = data.getInt(CLONE_CD);
+                if (cd > 0) {
+                    data.putInt(CLONE_CD, Math.max(0, (int) (cd * 0.5F)));
+                }
+            }
         }
     }
 
@@ -81,13 +99,7 @@ public final class InfernalMaskEvents {
                     "[infernal_mask] fire damage canceled: {}", event.getSource().getMsgId());
             event.setCanceled(true);
         }
-        if (!player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD)
-                .is(GeneratedMod.INFERNAL_MASK.get())) {
-            top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(player).ifPresent(handler ->
-                    handler.findFirstCurio(stack -> stack.is(GeneratedMod.INFERNAL_MASK.get()))
-                            .ifPresent(result -> result.stack().hurtAndBreak(1, player,
-                                    p -> p.broadcastBreakEvent(net.minecraft.world.entity.EquipmentSlot.HEAD))));
-        }
+        // 用户口径（2026-12-08）：戴在 Curios 头饰槽时不再掉耐久。
     }
 
     public static void onAction(ServerPlayer player, int action, int direction) {
@@ -150,8 +162,9 @@ public final class InfernalMaskEvents {
                 "[infernal_mask] clone dismissed ({})", existing.size());
         player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
                 "message.goety_supreme.infernal_mask.dismissed"), true);
-        // 中途收回：冷却减半（3600 → 1800）
-        player.getPersistentData().putInt(CLONE_CD, CLONE_COOLDOWN / 2);
+        // 用户口径（2026-12-08）：主动收回只保留 25% 剩余冷却（减少 75%）。
+        int remaining = player.getPersistentData().getInt(CLONE_CD);
+        player.getPersistentData().putInt(CLONE_CD, Math.max(0, (int) (remaining * 0.25F)));
         return true;
     }
 
@@ -241,9 +254,27 @@ public final class InfernalMaskEvents {
                 "[infernal_mask] dodge accepted dir={}", direction);
         long now = player.level().getGameTime();
         long last = data.getLong(DODGE_LAST);
-        boolean chained = now - last <= 300L && last > 0;
+        boolean chained = last > 0 && now - last <= DODGE_CHAIN_WINDOW;
+        int step = data.getInt(DODGE_STEP);
+        int cooldown;
+        if (!chained) {
+            // 超过 10 秒没闪：档位清零，回到 5 秒。
+            step = 0;
+            cooldown = DODGE_SHORT;
+        } else {
+            step++;
+            if (step >= 6) {
+                // 已经递增到 10 秒档（step 5），下一次必定 20 秒，之后重置递增。
+                cooldown = DODGE_PENALTY;
+                step = 0;
+            } else {
+                // step 1..5 → 6 / 7 / 8 / 9 / 10 秒
+                cooldown = DODGE_SHORT + step * 20;
+            }
+        }
+        data.putInt(DODGE_STEP, step);
         data.putLong(DODGE_LAST, now);
-        data.putInt(DODGE_CD, chained ? DODGE_LONG : DODGE_SHORT);
+        data.putInt(DODGE_CD, cooldown);
 
         double yaw = Math.toRadians(player.getYRot());
         double sign = direction == 0 ? -1.0D : 1.0D;

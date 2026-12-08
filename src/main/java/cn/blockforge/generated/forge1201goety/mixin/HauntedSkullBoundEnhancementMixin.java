@@ -4,34 +4,24 @@ import cn.blockforge.generated.goetysupreme.util.GraveSoulBoundEnhancements;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.projectile.AbstractHurtingProjectile;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+/**
+ * 缠魂飞颅的强化爆炸半径（每级 +40%，用户 2026-12-08）。
+ *
+ * <p>速度与体型已挪到普通子类 {@code SupremeHauntedSkullProjectile} 和渲染层
+ * {@code HauntedSkullProjectileRenderScaleMixin}，这里只保留爆炸这一项——
+ * 它用 {@code @ModifyArg} 改 {@code lootExplode} 的半径参数，是确定生效的。
+ */
 @Mixin(targets = "com.Polarice3.Goety.common.entities.projectiles.HauntedSkullProjectile", remap = false)
 public abstract class HauntedSkullBoundEnhancementMixin {
-    @Inject(method = "<init>(Lnet/minecraft/world/entity/LivingEntity;DDDLnet/minecraft/world/level/Level;)V",
-            at = @At("RETURN"), require = 1)
-    private void goetySupreme$accelerate(LivingEntity shooter, double xPower, double yPower, double zPower,
-            Level level, CallbackInfo callback) {
-        double scale = GraveSoulBoundEnhancements.scale(shooter, 0.20D);
-        if (scale == 1.0D) {
-            return;
-        }
-        // 父构造会归一化方向；必须在其完成后放大真实加速度和初始速度。
-        AbstractHurtingProjectile projectile = (AbstractHurtingProjectile) (Object) this;
-        projectile.xPower *= scale;
-        projectile.yPower *= scale;
-        projectile.zPower *= scale;
-        projectile.setDeltaMovement(projectile.getDeltaMovement().scale(scale));
-    }
+
+    /** 每级爆炸半径 +40%。 */
+    private static final double RADIUS_PER_STAGE = 0.40D;
 
     @ModifyArg(
             method = "explode",
@@ -44,7 +34,7 @@ public abstract class HauntedSkullBoundEnhancementMixin {
         Entity owner = ((Projectile) projectile).getOwner();
         int stages = owner == null ? 0 : GraveSoulBoundEnhancements.stages(owner);
         float radius = owner == null ? vanilla
-                : (float) (vanilla * GraveSoulBoundEnhancements.scale(owner, 0.25D));
+                : (float) (vanilla * (1.0D + RADIUS_PER_STAGE * stages));
         if (stages > 0 && projectile.level() instanceof ServerLevel server) {
             // 每个位置单独发一粒，球内拒绝采样保证不会落到有效半径外。
             for (int i = 0; i < stages * 2; ++i) {

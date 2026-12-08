@@ -1,17 +1,24 @@
 package cn.blockforge.generated.goetysupreme.item;
 
 import java.util.function.Consumer;
+import java.util.List;
+import javax.annotation.Nullable;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.Level;
 import net.minecraftforge.client.extensions.common.IClientItemExtensions;
 import top.theillusivec4.curios.api.type.capability.ICurioItem;
+import com.Polarice3.Goety.utils.ItemHelper;
 import cn.blockforge.generated.goetysupreme.entity.AbstractWitherWarlord;
 import cn.blockforge.generated.goetysupreme.util.WitherWarlordArmorMaterial;
 import cn.blockforge.generated.goetysupreme.util.WitherWarlordHelmetEffects;
@@ -82,5 +89,23 @@ public final class WitherWarlordHelmetItem extends ArmorItem implements ICurioIt
     @Override
     public ItemStack getCraftingRemainingItem(ItemStack stack) {
         return stack.copy();
+    }
+
+    /**
+     * 按住 SHIFT 展开的功能说明（复用 Goety 的 {@code ItemHelper.addOnShift}，
+     * 提示语与其它 Goety 物品一致）。
+     */
+    @Override
+    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip,
+            TooltipFlag flag) {
+        super.appendHoverText(stack, level, tooltip, flag);
+        ItemHelper.addOnShift(tooltip, () -> {
+            tooltip.add(Component.translatable(
+                    "item.goety_supreme.wither_warlord_helmet.info1").withStyle(ChatFormatting.GRAY));
+            tooltip.add(Component.translatable(
+                    "item.goety_supreme.wither_warlord_helmet.info2").withStyle(ChatFormatting.GRAY));
+            tooltip.add(Component.translatable(
+                    "item.goety_supreme.wither_warlord_helmet.info3").withStyle(ChatFormatting.GRAY));
+        });
     }
 }
