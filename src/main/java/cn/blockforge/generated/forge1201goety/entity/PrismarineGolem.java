@@ -116,7 +116,7 @@ public class PrismarineGolem extends AbstractGolemServant {
 
     /** 走路音效：红石巨兽的脚步（用户 2026-12-08）。 */
     @Override
-    protected void playStepSound(net.minecraft.core.BlockPos pos,
+    public void playStepSound(net.minecraft.core.BlockPos pos,
             net.minecraft.world.level.block.state.BlockState state) {
         this.playSound(com.Polarice3.Goety.init.ModSounds.REDSTONE_MONSTROSITY_STEP.get());
     }
