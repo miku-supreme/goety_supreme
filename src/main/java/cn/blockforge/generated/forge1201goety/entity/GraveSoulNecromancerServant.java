@@ -414,6 +414,17 @@ public class GraveSoulNecromancerServant extends AbstractCairnNecromancer {
             }
             return InteractionResult.sidedSuccess(this.level().isClientSide);
         }
+        // 空手右键：主动让它进入「亡灵待机」并释放召唤（照 AbstractNecromancer:529-538 的同款写法）。
+        if (this.getTrueOwner() == player && hand == InteractionHand.MAIN_HAND && stack.isEmpty()) {
+            if (!this.level().isClientSide) {
+                if (this.idleSpellCool <= 0 && this.getSpellCooldown() <= 0) {
+                    this.setUndeadIdle(true);
+                } else {
+                    this.playLaughSound();
+                }
+            }
+            return InteractionResult.sidedSuccess(this.level().isClientSide);
+        }
         // 这里故意不调用 AbstractNecromancer.mobInteract：墓灵死灵法师不接受 Goety 焦点晶体。
         // 注意：不要在这里加「空手右键切换 setStaying」——Goety 的 AbstractNecromancer 空手右键
         // 是 setUndeadIdle（亡灵待机放技能），Summoned 也没有 mobInteract；之前那段待命切换
