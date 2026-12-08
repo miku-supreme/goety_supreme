@@ -284,11 +284,14 @@ public class PrismarineGolem extends AbstractGolemServant {
         double ox = Math.cos(yaw) * side * 1.05D;
         double oz = Math.sin(yaw) * side * 1.05D;
         double height = 4.2D;
-        // 右手攻击时右肩骑手必定穿模：按动画进度动态抬升（sin 曲线，动作中段最高）。
+        // 右手攻击时右肩骑手必定穿模：抬升峰值对齐动画里 Right Arm 举到 -187° 的那段
+        // （攻击动画 0.75~0.875s，progress≈0.4），不再用 sin 的 0.5 峰值。
         if (index > 0 && this.isAttackAnimating()) {
             float progress = 1.0F - (float) this.getAttackAnimationTick()
                     / Math.max(1, this.getAttackAnimationTicks());
-            height += 1.6D * Math.sin(progress * Math.PI);
+            float peak = 0.4F;
+            float t = Math.min(progress / peak, (1.0F - progress) / (1.0F - peak));
+            height += 2.0D * Math.max(0.0F, t);
         }
         moveFunction.accept(passenger, this.getX() + ox, this.getY() + height, this.getZ() + oz);
     }
@@ -410,12 +413,30 @@ public class PrismarineGolem extends AbstractGolemServant {
         return this.roarCooldown <= 0 && !this.roaredThisCombat;
     }
 
+    /** 处决警告：照 PrisonGolem:780-789，第一次只警告、第二次才真正处决。 */
+    @Override
+    public void tryKill(Player player) {
+        if (this.level().isClientSide()) {
+            return;
+        }
+        if (this.getKillChance() <= 0) {
+            this.warnKill(player);
+            return;
+        }
+        this.hurt(com.Polarice3.Goety.utils.ModDamageSource.getDamageSource(
+                this.level(), com.Polarice3.Goety.utils.ModDamageSource.DISMISSED), Float.MAX_VALUE);
+    }
+
     /** 真正放咆哮。自动触发由 goal 的 canRoarNow 把关；R 键主动释放不受「一场一次」限制。 */
     public void performRoar() {
         if (this.level().isClientSide()) {
             return;
         }
         this.roaredThisCombat = true;
+        // 咆哮时原地不动（用户 2026-12-08）：停导航、清水平动量。
+        this.getNavigation().stop();
+        Vec3 motion = this.getDeltaMovement();
+        this.setDeltaMovement(0.0D, motion.y, 0.0D);
         // 咆哮动画必须广播到客户端，否则客户端根本不知道要播（用户 2026-12-08 实测「没动作」）。
         this.roarAnimationState.start(this.tickCount);
         this.level().broadcastEntityEvent(this, (byte) ROAR_EVENT);

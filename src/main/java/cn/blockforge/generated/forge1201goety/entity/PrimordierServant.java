@@ -1019,4 +1019,18 @@ public class PrimordierServant extends AbstractJerotesServant {
         this.setJumpAnim(tag.getInt("JumpAnim"));
     }
 
+    /** 处决警告：照 PrisonGolem:780-789，第一次只警告、第二次才真正处决（用户 2026-12-08）。 */
+    @Override
+    public void tryKill(net.minecraft.world.entity.player.Player player) {
+        if (this.level().isClientSide()) {
+            return;
+        }
+        if (this.getKillChance() <= 0) {
+            this.warnKill(player);
+            return;
+        }
+        this.hurt(com.Polarice3.Goety.utils.ModDamageSource.getDamageSource(
+                this.level(), com.Polarice3.Goety.utils.ModDamageSource.DISMISSED), Float.MAX_VALUE);
+    }
+
 }
