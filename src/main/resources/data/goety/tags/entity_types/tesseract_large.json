@@ -37,6 +37,10 @@
     {
       "id": "goety_storm:command_block_wither",
       "required": false
+    },
+    {
+      "id": "goety_supreme:prismarine_golem",
+      "required": false
     }
   ]
 }

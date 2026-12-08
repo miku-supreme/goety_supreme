@@ -65,6 +65,10 @@
     {
       "id": "goety_supreme:soul_reaper_servant",
       "required": false
+    },
+    {
+      "id": "goety_supreme:soar_wing_servant",
+      "required": false
     }
   ]
 }
