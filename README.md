@@ -2,8 +2,8 @@
 
 仓库地址：<https://github.com/miku-supreme/goety_supreme>
 
-基于 **Minecraft 1.20.1 + Forge** 的 Goety 扩展模组，为 Goety 增添了一整套「仆从 / 使徒 / Boss」内容与战斗机制，
-并附带一个独立的凋灵风暴子模组。
+基于 **Minecraft 1.20.1 + Forge** 的 Goety 扩展模组，为 Goety 增添了一整套「仆从 / 使徒 / Boss」内容与战斗机制。
+凋灵风暴子模组见独立仓库：[goety_storm](https://github.com/miku-supreme/goety_storm)。
 
 ## 内容概览
 
@@ -12,20 +12,10 @@
   - 末影人仆从「瞬移连击」：目标进入约 22.6 格触发，检索 64 格内所有非友方活体逐个瞬移攻击；连击结束后 1 秒内若发现新目标会自动追加一轮（至多额外 16 个），冷却 60 秒。
   - 狂暴之星镶嵌：镶星个体胸口会嵌一颗狂暴之星，死亡后星星缓缓升起并飞向主人。
 - **召唤师 / 使徒 / 等多种自定义生物**，以及配套的法术焦点、聚晶、贴图与音效。
-- **凋灵风暴（Wither Storm）** 独立子模组：单独一个 `goety_storm` jar，依赖主模组。
+- **凋灵风暴（Wither Storm）**：独立仓库 [goety_storm](https://github.com/miku-supreme/goety_storm)，单独一个 jar，依赖主模组。
 
-## 文档
-
-| 文档 | 内容 |
-| --- | --- |
-| [架构说明.md](架构说明.md) | 代码地图：各文件分别负责什么、核心机制的调用链、Mixin 清单 |
-| [代码质量自查.md](代码质量自查.md) | 可复现的质量数据、已知问题与整改计划 |
-| [性能与架构审计-r2.md](性能与架构审计-r2.md) | 本轮全局审计：已修复的重复/热路径、未修项的原因与替代方案、可复现的扫描工具 |
-| [GITHUB_上传指南.md](GITHUB_上传指南.md) | 把本工程上传到 GitHub 的步骤 |
-
-> 想知道这个模组**改了原版 / 其它模组的什么行为**，直接读
-> `src/main/java/cn/blockforge/generated/forge1201goety/mixin/` 下的 82 个类，
-> 以及《架构说明.md》第 5 节。
+想知道这个模组**改了原版 / 其它模组的什么行为**，直接读
+`src/main/java/cn/blockforge/generated/forge1201goety/mixin/` 下的 82 个类。
 
 ## 环境要求
 
@@ -65,7 +55,6 @@ gradle build
 产物：
 
 - `build/libs/goety_supreme-<版本>.jar` —— 主模组
-- `build/libs/goety_storm-0.1.1.jar` —— 凋灵风暴子模组
 
 ## 安装
 
