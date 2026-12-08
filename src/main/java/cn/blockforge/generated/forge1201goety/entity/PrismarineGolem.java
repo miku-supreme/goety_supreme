@@ -610,7 +610,8 @@ public class PrismarineGolem extends AbstractGolemServant {
             return;
         }
         if (id == THUNDER_EVENT) {
-            // 三段雷暴动画都从「开始」起播，后续段由模型按 thunderTick 切。
+            // 客户端也从 0 开始推进 thunderTick，否则 isThundering() 在客户端永远为 false、动画不播。
+            this.thunderTick = 0;
             this.thunderStartAnimationState.start(this.tickCount);
             this.thunderChargeAnimationState.stop();
             this.thunderEndAnimationState.stop();
@@ -724,39 +725,37 @@ public class PrismarineGolem extends AbstractGolemServant {
             if (this.thunderTick >= THUNDER_TRAP_START_TICK && this.thunderTick <= THUNDER_CHARGE_TICKS) {
                 this.spawnThunderTrap();
             }
-            // 蓄力氛围：能量在右手手心聚集。坐标由 PrismarineGolemHandFxLayer 写回，
-            // 所以粒子跟着「雷暴攻击」动画里举起的手一起动（照 GreenSmithStaffFxLayer 的口径）。
-            if (this.thunderTick >= THUNDER_START_TICKS && this.level().isClientSide() && this.handFxReady) {
-                Vec3 hand = new Vec3(this.handFxX, this.handFxY, this.handFxZ);
-                com.Polarice3.Goety.utils.ColorUtil handColor =
-                        new com.Polarice3.Goety.utils.ColorUtil(0x6AB9AE);
-                for (int i = 0; i < 4; i++) {
-                    double theta = this.random.nextDouble() * Math.PI * 2.0D;
-                    double phi = Math.acos(2.0D * this.random.nextDouble() - 1.0D);
-                    double radius = 0.8D + this.random.nextDouble() * 1.4D;
-                    this.level().addParticle(
-                            new com.Polarice3.Goety.client.particles.GatherTrailParticleOption(handColor, hand),
-                            hand.x + radius * Math.sin(phi) * Math.cos(theta),
-                            hand.y + radius * Math.cos(phi),
-                            hand.z + radius * Math.sin(phi) * Math.sin(theta),
-                            0.0D, 0.0D, 0.0D);
-                }
-                this.level().addParticle(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
-                        hand.x + (this.random.nextDouble() - 0.5D) * 0.4D,
-                        hand.y + (this.random.nextDouble() - 0.5D) * 0.4D,
-                        hand.z + (this.random.nextDouble() - 0.5D) * 0.4D,
-                        0.0D, 0.0D, 0.0D);
-                if (this.thunderTick % 10 == 0) {
-                    this.level().addParticle(
-                            new com.Polarice3.Goety.client.particles.SmashParticleOption(
-                                    handColor, 1.2F, 6),
-                            hand.x, hand.y, hand.z, 0.0D, 0.0D, 0.0D);
-                }
-            }
             // 蓄力结束的那一 tick 重重砸下。
             if (this.thunderTick == THUNDER_CHARGE_TICKS + 1 && !this.thunderImpactDone) {
                 this.thunderImpactDone = true;
                 this.performThunderSmash();
+            }
+        } else if (this.handFxReady && this.thunderTick >= THUNDER_START_TICKS) {
+            // 客户端：能量在右手手心聚集。坐标由 PrismarineGolemHandFxLayer 写回，
+            // 所以粒子跟着「雷暴攻击」动画里举起的手一起动（照 GreenSmithStaffFxLayer 的口径）。
+            Vec3 hand = new Vec3(this.handFxX, this.handFxY, this.handFxZ);
+            com.Polarice3.Goety.utils.ColorUtil handColor =
+                    new com.Polarice3.Goety.utils.ColorUtil(0x6AB9AE);
+            for (int i = 0; i < 4; i++) {
+                double theta = this.random.nextDouble() * Math.PI * 2.0D;
+                double phi = Math.acos(2.0D * this.random.nextDouble() - 1.0D);
+                double radius = 0.8D + this.random.nextDouble() * 1.4D;
+                this.level().addParticle(
+                        new com.Polarice3.Goety.client.particles.GatherTrailParticleOption(handColor, hand),
+                        hand.x + radius * Math.sin(phi) * Math.cos(theta),
+                        hand.y + radius * Math.cos(phi),
+                        hand.z + radius * Math.sin(phi) * Math.sin(theta),
+                        0.0D, 0.0D, 0.0D);
+            }
+            this.level().addParticle(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
+                    hand.x + (this.random.nextDouble() - 0.5D) * 0.4D,
+                    hand.y + (this.random.nextDouble() - 0.5D) * 0.4D,
+                    hand.z + (this.random.nextDouble() - 0.5D) * 0.4D,
+                    0.0D, 0.0D, 0.0D);
+            if (this.thunderTick % 10 == 0) {
+                this.level().addParticle(
+                        new com.Polarice3.Goety.client.particles.SmashParticleOption(handColor, 1.2F, 6),
+                        hand.x, hand.y, hand.z, 0.0D, 0.0D, 0.0D);
             }
         }
         // 「结束」动画播完收尾。
