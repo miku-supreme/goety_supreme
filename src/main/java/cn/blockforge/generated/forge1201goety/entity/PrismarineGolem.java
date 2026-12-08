@@ -249,6 +249,12 @@ public class PrismarineGolem extends AbstractGolemServant {
         }
         LivingEntity rider = this.getControllingPassenger();
         if (this.isVehicle() && rider instanceof Player player) {
+            // 转向必须跟骑手（照 RedstoneMonstrosity:234-239），否则 AI 的 lookControl 会把朝向锁死。
+            this.setYRot(rider.getYRot());
+            this.yRotO = this.getYRot();
+            this.setRot(this.getYRot(), this.getXRot());
+            this.yBodyRot = this.getYRot();
+            this.yHeadRot = this.yBodyRot;
             float speed = this.getRiddenSpeed(player);
             float strafe = rider.xxa * speed;
             float forward = rider.zza * speed;
