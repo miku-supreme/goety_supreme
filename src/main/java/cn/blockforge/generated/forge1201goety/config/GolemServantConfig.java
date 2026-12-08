@@ -553,6 +553,7 @@ public final class GolemServantConfig {
         FURNACE.build(builder);
         MAGMA.build(builder);
         PRISON.build(builder);
+        PRISMARINE.build(builder);
         ICE.build(builder);
         SNOW.build(builder);
     }
