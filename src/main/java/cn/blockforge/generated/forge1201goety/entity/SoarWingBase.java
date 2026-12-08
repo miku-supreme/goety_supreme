@@ -142,7 +142,9 @@ public abstract class SoarWingBase extends com.Polarice3.Goety.common.entities.n
             // 基数换成凌翅自己的 12，不是幻翼仆从的 PhantomServantSizeDamage（默认 6）。
             // 否则客户端收到 ID_SIZE 同步时会把攻击力显示成 6 + size（size 被
             // finalizeSpawn 设成 0，正好就是 6）。
-            instance.setBaseValue(BASE_ATTACK_DAMAGE + this.getPhantomSize());
+            instance.setBaseValue(
+                    cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.ATTACK_DAMAGE.get()
+                            + this.getPhantomSize());
         }
     }
 

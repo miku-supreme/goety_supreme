@@ -44,7 +44,7 @@ public class SoarWingServant extends SoarWingBase
         implements cn.blockforge.generated.goetysupreme.api.SupremeChargeAuraHolder {
 
     /** 撞击伤害倍率（菈喵口径：基础攻击力 12 × 1.5 = 18）。 */
-    public static final float IMPACT_DAMAGE_MULTIPLIER = 1.5F;
+    // 俯冲撞击伤害倍率改由 SoarWingServantConfig.IMPACT_DAMAGE_MULTIPLIER 提供（用户 2026-12-08）。
     private static final java.util.UUID IMPACT_MODIFIER_ID =
             java.util.UUID.nameUUIDFromBytes("goety_supreme:soar_wing_impact".getBytes(java.nio.charset.StandardCharsets.UTF_8));
 
@@ -60,7 +60,7 @@ public class SoarWingServant extends SoarWingBase
     private static final float LAUNCH_ANGLE = 45.0F;
 
     /** 遮日半径（用户：12 格）。 */
-    public static final double SHADE_RADIUS = 12.0D;
+    // 日影范围改由 SoarWingServantConfig.SHADE_RADIUS 提供（用户 2026-12-08）。
 
     /** 旗帜状态每秒回血量（用户：每秒 1 点）。 */
     private static final float BANNER_HEAL_PER_SECOND = 1.0F;
@@ -74,8 +74,7 @@ public class SoarWingServant extends SoarWingBase
      * 目标距离分别是 27.1 / 38.4 / 48.7 格——侵蚀、衰弱、地面圈全空。
      * 改成以目标为球心后，6 格半径不变，只是「诅咒目标周围 6 格」。</p>
      */
-    public static final double WAIL_RADIUS = 6.0D;
-    public static final int WAIL_DURATION_TICKS = 200;
+    // 哀嚎半径与持续时间改由 SoarWingServantConfig.WAIL_RADIUS / WAIL_DURATION_TICKS 提供（用户 2026-12-08）。
 
     /** 三个技能的冷却（用户未给具体数值）。 */
     private static final int SUMMON_COOLDOWN_TICKS = 200;
@@ -305,12 +304,13 @@ public class SoarWingServant extends SoarWingBase
 
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes()
-                .add(Attributes.MAX_HEALTH, 125.0D)
-                .add(Attributes.ARMOR, 4.0D)
-                .add(Attributes.KNOCKBACK_RESISTANCE, 0.75D)
-                .add(Attributes.ATTACK_DAMAGE, BASE_ATTACK_DAMAGE)
-                .add(Attributes.MOVEMENT_SPEED, 0.8D)
-                .add(Attributes.FOLLOW_RANGE, 64.0D);
+                .add(Attributes.MAX_HEALTH, cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.MAX_HEALTH.get())
+                .add(Attributes.ARMOR, cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.ARMOR.get())
+                .add(Attributes.ARMOR_TOUGHNESS, cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.ARMOR_TOUGHNESS.get())
+                .add(Attributes.KNOCKBACK_RESISTANCE, cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.KNOCKBACK_RESISTANCE.get())
+                .add(Attributes.ATTACK_DAMAGE, cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.ATTACK_DAMAGE.get())
+                .add(Attributes.MOVEMENT_SPEED, cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.MOVEMENT_SPEED.get())
+                .add(Attributes.FOLLOW_RANGE, cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.FOLLOW_RANGE.get());
     }
 
     /**
@@ -321,16 +321,16 @@ public class SoarWingServant extends SoarWingBase
     public void setConfigurableAttributes() {
         net.minecraft.world.entity.ai.attributes.AttributeInstance health = this.getAttribute(Attributes.MAX_HEALTH);
         if (health != null) {
-            health.setBaseValue(125.0D);
+            health.setBaseValue(cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.MAX_HEALTH.get());
         }
         net.minecraft.world.entity.ai.attributes.AttributeInstance armor = this.getAttribute(Attributes.ARMOR);
         if (armor != null) {
-            armor.setBaseValue(4.0D);
+            armor.setBaseValue(cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.ARMOR.get());
         }
         net.minecraft.world.entity.ai.attributes.AttributeInstance attack =
                 this.getAttribute(Attributes.ATTACK_DAMAGE);
         if (attack != null) {
-            attack.setBaseValue(BASE_ATTACK_DAMAGE);
+            attack.setBaseValue(cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.ATTACK_DAMAGE.get());
         }
     }
 
@@ -485,7 +485,8 @@ public class SoarWingServant extends SoarWingBase
         // 这两个条件对飞行单位没有意义，直接去掉。
         this.trackChargeDir();
         double speed = this.getAttributeValue(
-                net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) * DIVE_SPEED_MULTIPLIER;
+                net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED)
+                * cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.DIVE_SPEED_MULTIPLIER.get();
         // 起冲加速段：DIVE_PREPARE 前段是原地悬停（速度 0），到这里如果直接给全速，
         // 位移会在 1 tick 内从 0 跳到最大，视觉上就是「准备俯冲 → 顿一下再窜出去」。
         // 用 smoothstep 在 DIVE_RAMP_TICKS 内把速度从 0 抬到全速。
@@ -777,7 +778,7 @@ public class SoarWingServant extends SoarWingBase
      * PhantomCircleAroundAnchorGoal 负责绕锚点盘旋；俯冲由本类的 DIVE 阶段自己驱动。
      */
     /** 俯冲撞目标的水平速度倍率（菈喵口径：1.2 倍）。 */
-    private static final double DIVE_SPEED_MULTIPLIER = 1.2D;
+    // 俯冲移速倍率改由 SoarWingServantConfig.DIVE_SPEED_MULTIPLIER 提供（用户 2026-12-08）。
 
     /** 准备俯冲的总时长（刻）：DIVE_PREPARE 动画 0.8333s ≈ 16.67 刻，取整 17。 */
     private static final int DIVE_PREPARE_TICKS = 17;
@@ -887,7 +888,9 @@ public class SoarWingServant extends SoarWingBase
         if (!(this.level() instanceof ServerLevel level)) {
             return;
         }
-        AABB area = this.getBoundingBox().inflate(SHADE_RADIUS, SHADE_RADIUS, SHADE_RADIUS);
+        AABB area = this.getBoundingBox().inflate(cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.SHADE_RADIUS.get(),
+                cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.SHADE_RADIUS.get(),
+                cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.SHADE_RADIUS.get());
         for (LivingEntity living : level.getEntitiesOfClass(LivingEntity.class, area)) {
             if (living == this || living.getY() > this.getY()) {
                 continue;
@@ -923,7 +926,8 @@ public class SoarWingServant extends SoarWingBase
         boolean boosted = false;
         if (attack != null) {
             attack.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(
-                    IMPACT_MODIFIER_ID, "soar_wing_impact", IMPACT_DAMAGE_MULTIPLIER - 1.0D,
+                    IMPACT_MODIFIER_ID, "soar_wing_impact",
+                    cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.IMPACT_DAMAGE_MULTIPLIER.get() - 1.0D,
                     net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.MULTIPLY_BASE));
             boosted = true;
         }
@@ -1312,7 +1316,7 @@ public class SoarWingServant extends SoarWingBase
         @Override
         public boolean canContinueToUse() {
             // 哀嚎必须持续满 10 秒，目标暂时丢失也不中断
-            return this.ticks < WAIL_DURATION_TICKS;
+            return this.ticks < cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.WAIL_DURATION_TICKS.get();
         }
 
         @Override
@@ -1334,7 +1338,9 @@ public class SoarWingServant extends SoarWingBase
             if (aim == null || !aim.isAlive()) {
                 return;
             }
-            AABB area = aim.getBoundingBox().inflate(WAIL_RADIUS, WAIL_RADIUS, WAIL_RADIUS);
+            AABB area = aim.getBoundingBox().inflate(cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.WAIL_RADIUS.get(),
+                cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.WAIL_RADIUS.get(),
+                cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.WAIL_RADIUS.get());
             for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, area)) {
                 if (victim == self || !self.canAttackVictim(victim)) {
                     continue;
@@ -1357,7 +1363,9 @@ public class SoarWingServant extends SoarWingBase
 
     /** 让范围内的幻翼仆从一起扑向这个目标（哀嚎的「命令」效果）。 */
     private void commandPhantomsAttack(LivingEntity victim) {
-        AABB area = this.getBoundingBox().inflate(WAIL_RADIUS, WAIL_RADIUS, WAIL_RADIUS);
+        AABB area = this.getBoundingBox().inflate(cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.WAIL_RADIUS.get(),
+                cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.WAIL_RADIUS.get(),
+                cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.WAIL_RADIUS.get());
         for (PhantomServant phantom : this.level().getEntitiesOfClass(PhantomServant.class, area)) {
             if (phantom.getId() == this.getId()) {
                 continue;
@@ -1379,14 +1387,16 @@ public class SoarWingServant extends SoarWingBase
      * 只是给客户端粒子追踪谁用的，这里传的是每个受害者的 id，所以圈会贴着它自己转。</p>
      */
     private void spawnWailRing(ServerLevel level, LivingEntity aim) {
-        AABB area = aim.getBoundingBox().inflate(WAIL_RADIUS, WAIL_RADIUS, WAIL_RADIUS);
+        AABB area = aim.getBoundingBox().inflate(cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.WAIL_RADIUS.get(),
+                cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.WAIL_RADIUS.get(),
+                cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.WAIL_RADIUS.get());
         for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, area)) {
             if (victim == this || !this.canAttackVictim(victim)) {
                 continue;
             }
             this.sendParticlesLongDistance(level,
                     new com.Polarice3.Goety.client.particles.GroundAuraParticleOption(victim.getId(),
-                            (float) WAIL_RADIUS, com.Polarice3.Goety.utils.ColorUtil.BLACK),
+                            (float) cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.WAIL_RADIUS.get().doubleValue(), com.Polarice3.Goety.utils.ColorUtil.BLACK),
                     victim.getX(), victim.getY() + 0.25D, victim.getZ(), 1, 0.0D, 0.0D, 0.0D, 0.0D);
         }
     }
@@ -1465,7 +1475,9 @@ public class SoarWingServant extends SoarWingBase
         if (!(this.level() instanceof ServerLevel level)) {
             return;
         }
-        AABB area = this.getBoundingBox().inflate(SHADE_RADIUS, SHADE_RADIUS, SHADE_RADIUS);
+        AABB area = this.getBoundingBox().inflate(cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.SHADE_RADIUS.get(),
+                cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.SHADE_RADIUS.get(),
+                cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.SHADE_RADIUS.get());
         for (LivingEntity ally : level.getEntitiesOfClass(LivingEntity.class, area)) {
             if (!this.isBannerAlly(ally)) {
                 continue;

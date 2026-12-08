@@ -48,8 +48,15 @@ import net.minecraft.world.item.Items;
 
 /** 墓灵死灵法师仆从。模型和动画对应 Downloads 中提供的孩子王资源。 */
 public class GraveSoulNecromancerServant extends AbstractCairnNecromancer {
-    public static final int MAX_GRAVE_LEVEL = 2;
-    public static final int MAX_HAUNTS = 6;
+    /** 灵魂罐可升级到的最高等级，改由 GraveSoulNecromancerServantConfig 提供（用户 2026-12-08）。 */
+    public static int maxGraveLevel() {
+        return cn.blockforge.generated.goetysupreme.config.GraveSoulNecromancerServantConfig.MAX_GRAVE_LEVEL.get();
+    }
+
+    /** 同时存在的墓灵上限，改由 GraveSoulNecromancerServantConfig 提供（用户 2026-12-08）。 */
+    public static int maxHaunts() {
+        return cn.blockforge.generated.goetysupreme.config.GraveSoulNecromancerServantConfig.MAX_HAUNTS.get();
+    }
     public static final float BASE_MODEL_SCALE = 1.25F;
     public static final float MODEL_SCALE_PER_LEVEL = 0.15F;
     // 静止姿态八个方块的完整顶点外框；尾尖旋转0.1745弧度后的最大Y为13.891435。
@@ -82,12 +89,22 @@ public class GraveSoulNecromancerServant extends AbstractCairnNecromancer {
 
     public static AttributeSupplier.Builder createAttributes() {
         return Mob.createMobAttributes()
-                .add(Attributes.MAX_HEALTH, 30.0D)
-                .add(Attributes.ATTACK_DAMAGE, 3.0D)
-                .add(Attributes.MOVEMENT_SPEED, 0.15D)
-                .add(Attributes.FLYING_SPEED, 0.1875D)
-                .add(Attributes.FOLLOW_RANGE, 32.0D)
-                .add(Attributes.KNOCKBACK_RESISTANCE, 1.0D);
+                .add(Attributes.MAX_HEALTH,
+                        cn.blockforge.generated.goetysupreme.config.GraveSoulNecromancerServantConfig.MAX_HEALTH.get())
+                .add(Attributes.ATTACK_DAMAGE,
+                        cn.blockforge.generated.goetysupreme.config.GraveSoulNecromancerServantConfig.ATTACK_DAMAGE.get())
+                .add(Attributes.ARMOR,
+                        cn.blockforge.generated.goetysupreme.config.GraveSoulNecromancerServantConfig.ARMOR.get())
+                .add(Attributes.ARMOR_TOUGHNESS,
+                        cn.blockforge.generated.goetysupreme.config.GraveSoulNecromancerServantConfig.ARMOR_TOUGHNESS.get())
+                .add(Attributes.MOVEMENT_SPEED,
+                        cn.blockforge.generated.goetysupreme.config.GraveSoulNecromancerServantConfig.MOVEMENT_SPEED.get())
+                .add(Attributes.FLYING_SPEED,
+                        cn.blockforge.generated.goetysupreme.config.GraveSoulNecromancerServantConfig.FLYING_SPEED.get())
+                .add(Attributes.FOLLOW_RANGE,
+                        cn.blockforge.generated.goetysupreme.config.GraveSoulNecromancerServantConfig.FOLLOW_RANGE.get())
+                .add(Attributes.KNOCKBACK_RESISTANCE,
+                        cn.blockforge.generated.goetysupreme.config.GraveSoulNecromancerServantConfig.KNOCKBACK_RESISTANCE.get());
     }
 
     /** 完整沿用Goety普通墓灵的摔落免疫、亡灵类别与无重力方法。 */
@@ -333,13 +350,20 @@ public class GraveSoulNecromancerServant extends AbstractCairnNecromancer {
 
     @Override
     public void setConfigurableAttributes() {
-        MobUtil.setBaseAttributes(this.getAttribute(Attributes.MAX_HEALTH), 30.0D);
-        MobUtil.setBaseAttributes(this.getAttribute(Attributes.ARMOR), 0.0D);
-        MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE), 3.0D);
-        MobUtil.setBaseAttributes(this.getAttribute(Attributes.MOVEMENT_SPEED), 0.15D);
-        MobUtil.setBaseAttributes(this.getAttribute(Attributes.FLYING_SPEED), 0.1875D);
-        MobUtil.setBaseAttributes(this.getAttribute(Attributes.FOLLOW_RANGE), 32.0D);
-        MobUtil.setBaseAttributes(this.getAttribute(Attributes.KNOCKBACK_RESISTANCE), 1.0D);
+        MobUtil.setBaseAttributes(this.getAttribute(Attributes.MAX_HEALTH),
+                cn.blockforge.generated.goetysupreme.config.GraveSoulNecromancerServantConfig.MAX_HEALTH.get());
+        MobUtil.setBaseAttributes(this.getAttribute(Attributes.ARMOR),
+                cn.blockforge.generated.goetysupreme.config.GraveSoulNecromancerServantConfig.ARMOR.get());
+        MobUtil.setBaseAttributes(this.getAttribute(Attributes.ATTACK_DAMAGE),
+                cn.blockforge.generated.goetysupreme.config.GraveSoulNecromancerServantConfig.ATTACK_DAMAGE.get());
+        MobUtil.setBaseAttributes(this.getAttribute(Attributes.MOVEMENT_SPEED),
+                cn.blockforge.generated.goetysupreme.config.GraveSoulNecromancerServantConfig.MOVEMENT_SPEED.get());
+        MobUtil.setBaseAttributes(this.getAttribute(Attributes.FLYING_SPEED),
+                cn.blockforge.generated.goetysupreme.config.GraveSoulNecromancerServantConfig.FLYING_SPEED.get());
+        MobUtil.setBaseAttributes(this.getAttribute(Attributes.FOLLOW_RANGE),
+                cn.blockforge.generated.goetysupreme.config.GraveSoulNecromancerServantConfig.FOLLOW_RANGE.get());
+        MobUtil.setBaseAttributes(this.getAttribute(Attributes.KNOCKBACK_RESISTANCE),
+                cn.blockforge.generated.goetysupreme.config.GraveSoulNecromancerServantConfig.KNOCKBACK_RESISTANCE.get());
     }
 
     @Override
@@ -374,7 +398,7 @@ public class GraveSoulNecromancerServant extends AbstractCairnNecromancer {
 
     @Override
     public void setNecroLevel(int level) {
-        int clamped = Math.max(0, Math.min(MAX_GRAVE_LEVEL, level));
+        int clamped = Math.max(0, Math.min(maxGraveLevel(), level));
         this.entityData.set(GRAVE_LEVEL, clamped);
         this.entityData.set(AbstractNecromancer.LEVEL, clamped);
         if (this.getAttribute(Attributes.MAX_HEALTH) != null) {
@@ -460,7 +484,8 @@ public class GraveSoulNecromancerServant extends AbstractCairnNecromancer {
             }
             HauntSoulBolt bolt = new HauntSoulBolt(this, shot.x * 1.25D, shot.y * 1.25D, shot.z * 1.25D, this.level());
             bolt.setPos(this.getX() + shot.x * 0.5D, this.getEyeY() - 0.2D, this.getZ() + shot.z * 0.5D);
-            bolt.setExtraDamage(1.0F + this.getNecroLevel());
+            bolt.setExtraDamage((float) (cn.blockforge.generated.goetysupreme.config.GraveSoulNecromancerServantConfig
+                    .BOLT_EXTRA_DAMAGE_PER_LEVEL.get() * (1 + this.getNecroLevel())));
             bolt.setNecro(true);
             if (this.level().addFreshEntity(bolt)) {
                 com.Polarice3.Goety.utils.SoundUtil.playSoulBolt(this);
@@ -471,7 +496,7 @@ public class GraveSoulNecromancerServant extends AbstractCairnNecromancer {
 
     private int hauntCount(ServerLevel server) {
         int count = GraveSoulHauntLedger.get(server).count(this.getUUID());
-        if (count >= MAX_HAUNTS) return count;
+        if (count >= maxHaunts()) return count;
         // 旧包未记召唤者，不能擅自删掉或改主人；同主人已加载的旧墓灵仍占补充名额。
         for (ServerLevel dimension : server.getServer().getAllLevels()) {
             for (Entity entity : dimension.getAllEntities()) {
@@ -479,7 +504,7 @@ public class GraveSoulNecromancerServant extends AbstractCairnNecromancer {
                         && !entity.getPersistentData().hasUUID(GraveSoulHauntLedger.SUMMONER_TAG)
                         && entity instanceof IOwned owned && owned.getTrueOwner() == this.getTrueOwner()) {
                     ++count;
-                    if (count >= MAX_HAUNTS) return count;
+                    if (count >= maxHaunts()) return count;
                 }
             }
         }
@@ -491,7 +516,7 @@ public class GraveSoulNecromancerServant extends AbstractCairnNecromancer {
             return;
         }
         GraveSoulHauntLedger ledger = GraveSoulHauntLedger.get(server);
-        int toSummon = Math.max(0, MAX_HAUNTS - this.hauntCount(server));
+        int toSummon = Math.max(0, maxHaunts() - this.hauntCount(server));
         for (int i = 0; i < toSummon; ++i) {
             Summoned summoned = com.Polarice3.Goety.common.entities.ModEntityType.HAUNT.get().create(server);
             if (summoned == null) continue;
@@ -653,7 +678,7 @@ public class GraveSoulNecromancerServant extends AbstractCairnNecromancer {
                     && !GraveSoulNecromancerServant.this.isSpellCasting()
                     && GraveSoulNecromancerServant.this.getSpellCooldown() <= 0
                     && GraveSoulNecromancerServant.this.level() instanceof ServerLevel server
-                    && GraveSoulNecromancerServant.this.hauntCount(server) < MAX_HAUNTS;
+                    && GraveSoulNecromancerServant.this.hauntCount(server) < maxHaunts();
         }
 
         @Override

@@ -38,7 +38,7 @@ public class GraveSoulNecromancerSoulJarItem extends ReviveServantItem {
         if (!(necromancer instanceof GraveSoulNecromancerServant graveSoul)
                 || player == null || stack == null || !isGraveSoulJar(stack)
                 || graveSoul.getTrueOwner() != player
-                || graveSoul.getNecroLevel() >= GraveSoulNecromancerServant.MAX_GRAVE_LEVEL
+                || graveSoul.getNecroLevel() >= GraveSoulNecromancerServant.maxGraveLevel()
                 || ReviveCooldown.isOnCooldown(player, stack)) {
             return false;
         }

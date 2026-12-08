@@ -36,7 +36,7 @@ public final class GraveSoulHauntLedger extends SavedData {
     public boolean register(UUID summoner, UUID haunt) {
         Set<UUID> children = summons.computeIfAbsent(summoner, key -> new HashSet<>());
         if (children.contains(haunt)) return true;
-        if (children.size() >= GraveSoulNecromancerServant.MAX_HAUNTS) return false;
+        if (children.size() >= GraveSoulNecromancerServant.maxHaunts()) return false;
         children.add(haunt);
         setDirty();
         return true;

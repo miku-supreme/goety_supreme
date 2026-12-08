@@ -48,19 +48,17 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 public abstract class AbstractBulwarkGuard extends Summoned implements IShielded {
-    private static final double BASE_SPEED = 0.25D;
-    private static final double TARGET_SPEED_MULTIPLIER = 1.25D;
-    private static final double CHARGE_SPEED_MULTIPLIER = 1.5D;
-    public static final int MAX_SHIELD_HEALTH = 10;
-    private static final double ATTACK_RANGE = 3.5D;
-    private static final double CHARGE_ATTACK_RANGE = 2.5D;
+    // 基础属性与战斗数值改由 BulwarkGuardServantConfig 提供（用户 2026-12-08）：
+    // max_health / attack_damage / movement_speed / armor / armor_toughness /
+    // knockback_resistance / follow_range / shield_health / attack_knockback /
+    // target_speed_multiplier / charge_speed_multiplier / charge_cooldown_ticks /
+    // charge_max_ticks / attack_range / charge_attack_range /
+    // charge_damage_multiplier / scaling_base_attack_damage
     private static final int ATTACK_HIT_TICK = 7;
     private static final int ATTACK_ANIMATION_TICKS = 18;
     private static final int ATTACK_BROKEN_ANIMATION_TICKS = 16;
     private static final int CHARGE_END_ANIMATION_TICKS = 18;
     private static final int SHIELD_BREAK_TICKS = 29;
-    private static final int CHARGE_MAX_TICKS = 100;
-    private static final int CHARGE_COOLDOWN_TICKS = 200;
     private static final int CHARGE_PURSUIT_TICKS = 200;
     private static final double CHARGE_MIN_DISTANCE = 10.0D;
     private static final UUID OLD_TARGET_SPEED_UUID =
@@ -115,26 +113,35 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
 
     @Override
     public double getFollowSpeed() {
-        return TARGET_SPEED_MULTIPLIER;
+        return cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.TARGET_SPEED_MULTIPLIER.get();
     }
 
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes()
-                .add(Attributes.MAX_HEALTH, 40.0D)
-                .add(Attributes.ARMOR, 12.0D)
-                .add(Attributes.ARMOR_TOUGHNESS, 5.0D)
-                .add(Attributes.MOVEMENT_SPEED, BASE_SPEED)
-                .add(Attributes.ATTACK_DAMAGE, 12.0D)
-                .add(Attributes.ATTACK_KNOCKBACK, 1.0D)
-                .add(Attributes.KNOCKBACK_RESISTANCE, 0.6D)
-                .add(Attributes.FOLLOW_RANGE, 32.0D);
+                .add(Attributes.MAX_HEALTH,
+                        cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.MAX_HEALTH.get())
+                .add(Attributes.ARMOR,
+                        cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.ARMOR.get())
+                .add(Attributes.ARMOR_TOUGHNESS,
+                        cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.ARMOR_TOUGHNESS.get())
+                .add(Attributes.MOVEMENT_SPEED,
+                        cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.MOVEMENT_SPEED.get())
+                .add(Attributes.ATTACK_DAMAGE,
+                        cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.ATTACK_DAMAGE.get())
+                .add(Attributes.ATTACK_KNOCKBACK,
+                        cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.ATTACK_KNOCKBACK.get())
+                .add(Attributes.KNOCKBACK_RESISTANCE,
+                        cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.KNOCKBACK_RESISTANCE.get())
+                .add(Attributes.FOLLOW_RANGE,
+                        cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.FOLLOW_RANGE.get());
     }
 
     @Override
     protected void defineSynchedData() {
         super.defineSynchedData();
         this.entityData.define(DATA_SHIELD, true);
-        this.entityData.define(DATA_SHIELD_HEALTH, MAX_SHIELD_HEALTH);
+        this.entityData.define(DATA_SHIELD_HEALTH,
+                cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.SHIELD_HEALTH.get());
         this.entityData.define(DATA_CHARGING, false);
         this.entityData.define(DATA_CHARGE_YAW, 0.0F);
         this.entityData.define(DATA_ACTION, ACTION_NONE);
@@ -179,7 +186,7 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
 
     @Override
     public int getMaxShieldHealth() {
-        return MAX_SHIELD_HEALTH;
+        return cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.SHIELD_HEALTH.get();
     }
 
     @Override
@@ -476,7 +483,8 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
         if (!this.canStartCharge()) {
             return;
         }
-        this.chargeCooldown = CHARGE_COOLDOWN_TICKS;
+        this.chargeCooldown =
+                cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.CHARGE_COOLDOWN_TICKS.get();
         this.chargePursuitTicks = 0;
         this.chargePursuitTarget = null;
         this.chargeAfterShieldBreak = false;
@@ -497,7 +505,7 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
             this.endCharge();
             return;
         }
-        if (this.chargeTick >= CHARGE_MAX_TICKS) {
+        if (this.chargeTick >= cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.CHARGE_MAX_TICKS.get()) {
             this.endCharge();
             return;
         }
@@ -506,14 +514,18 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
         Vec3 direction = new Vec3(target.getX() - this.getX(), 0.0D, target.getZ() - this.getZ());
         if (direction.lengthSqr() > 1.0E-6D) {
             direction = direction.normalize();
-            double speed = this.getAttributeValue(Attributes.MOVEMENT_SPEED) * CHARGE_SPEED_MULTIPLIER;
+            double speed = this.getAttributeValue(Attributes.MOVEMENT_SPEED)
+                    * cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.CHARGE_SPEED_MULTIPLIER.get();
             this.setDeltaMovement(direction.x * speed, this.getDeltaMovement().y, direction.z * speed);
         }
-        List<LivingEntity> targets = this.attackTargets(CHARGE_ATTACK_RANGE);
+        List<LivingEntity> targets = this.attackTargets(
+                cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.CHARGE_ATTACK_RANGE.get());
         if (!targets.isEmpty()) {
             boolean hit = false;
             for (LivingEntity living : targets) {
-                if (living.hurt(this.getServantAttack(), (float) (this.getAttributeValue(Attributes.ATTACK_DAMAGE) * 1.25D))) {
+                if (living.hurt(this.getServantAttack(),
+                        (float) (this.getAttributeValue(Attributes.ATTACK_DAMAGE)
+                                * cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.CHARGE_DAMAGE_MULTIPLIER.get()))) {
                     hit = true;
                     MobUtil.forcefulKnockBack(living,
                             this.getAttributeValue(Attributes.ATTACK_KNOCKBACK) * 0.5D,
@@ -551,7 +563,8 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
     }
 
     private float scaledDamage(float damage) {
-        return (float) (damage * this.getAttributeValue(Attributes.ATTACK_DAMAGE) / 12.0D);
+        return (float) (damage * this.getAttributeValue(Attributes.ATTACK_DAMAGE)
+                / cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.SCALING_BASE_ATTACK_DAMAGE.get());
     }
 
     private boolean canHarm(LivingEntity living) {
@@ -570,7 +583,7 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
 
     private void performStab() {
         boolean hit = false;
-        for (LivingEntity living : this.attackTargets(ATTACK_RANGE)) {
+        for (LivingEntity living : this.attackTargets(cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.ATTACK_RANGE.get())) {
             hit |= living.hurt(this.getServantAttack(), this.scaledDamage(12.0F));
         }
         if (hit) {
@@ -683,7 +696,8 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
         this.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.NETHERITE_HELMET));
         this.setDropChance(EquipmentSlot.HEAD, 0.0F);
         this.setShield(true);
-        this.setShieldHealth(MAX_SHIELD_HEALTH);
+        this.setShieldHealth(
+                cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.SHIELD_HEALTH.get());
         this.updateKnockbackResistance();
         return data;
     }
@@ -742,7 +756,7 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
         private final AbstractBulwarkGuard guard;
 
         BulwarkApproachGoal(AbstractBulwarkGuard guard) {
-            super(guard, TARGET_SPEED_MULTIPLIER, true);
+            super(guard, cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.TARGET_SPEED_MULTIPLIER.get(), true);
             this.guard = guard;
         }
 
@@ -753,7 +767,7 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
                     && !this.guard.isCharging() && this.guard.chargeEndTick < 0
                     && this.guard.attackTick < 0
                     && ((!this.guard.isCommanded() && !this.guard.isStaying())
-                            || this.guard.attackTargets(ATTACK_RANGE).contains(target))
+                            || this.guard.attackTargets(cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.ATTACK_RANGE.get()).contains(target))
                     && !this.guard.canStartCharge() && super.canUse();
         }
 
@@ -764,7 +778,7 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
                     && !this.guard.isCharging() && this.guard.chargeEndTick < 0
                     && this.guard.attackTick < 0
                     && ((!this.guard.isCommanded() && !this.guard.isStaying())
-                            || this.guard.attackTargets(ATTACK_RANGE).contains(target))
+                            || this.guard.attackTargets(cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.ATTACK_RANGE.get()).contains(target))
                     && !this.guard.canStartCharge() && super.canContinueToUse();
         }
 
@@ -785,14 +799,16 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
 
         @Override
         protected double getAttackReachSqr(LivingEntity target) {
-            return ATTACK_RANGE * ATTACK_RANGE + target.getBbWidth();
+            return cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.ATTACK_RANGE.get()
+                    * cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.ATTACK_RANGE.get()
+                    + target.getBbWidth();
         }
 
         @Override
         protected void checkAndPerformAttack(LivingEntity target, double distanceSquared) {
             if (this.isTimeToAttack() && !this.guard.chargeAfterShieldBreak
                     && this.guard.getAction() == ACTION_NONE
-                    && this.guard.attackTargets(ATTACK_RANGE).contains(target)) {
+                    && this.guard.attackTargets(cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.ATTACK_RANGE.get()).contains(target)) {
                 this.guard.doBulwarkAttack();
                 this.resetAttackCooldown();
             }
