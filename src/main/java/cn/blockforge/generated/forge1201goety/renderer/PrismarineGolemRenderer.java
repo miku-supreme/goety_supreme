@@ -19,8 +19,8 @@ import net.minecraft.resources.ResourceLocation;
 public final class PrismarineGolemRenderer
         extends MobRenderer<PrismarineGolem, PrismarineGolemModel<PrismarineGolem>> {
 
-    /** 模型原始高度约 3.44 格，放大到 5.5 格。 */
-    public static final float SCALE = 1.6F;
+    /** 模型原始高度约 3.44 格，放大到 6.5 格。 */
+    public static final float SCALE = 1.89F;
 
     private static final ResourceLocation NORMAL = ResourceLocation.fromNamespaceAndPath(
             GeneratedMod.MOD_ID, "textures/entity/prismarine_golem_normal.png");

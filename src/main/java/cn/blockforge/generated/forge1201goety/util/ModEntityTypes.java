@@ -281,7 +281,7 @@ public final class ModEntityTypes {
             ENTITY_TYPES.register("prismarine_golem", () -> EntityType.Builder
                     .<cn.blockforge.generated.goetysupreme.entity.PrismarineGolem>of(
                             cn.blockforge.generated.goetysupreme.entity.PrismarineGolem::new, MobCategory.CREATURE)
-                    .sized(1.75F, 5.5F)
+                    .sized(1.75F, 6.5F)
                     .clientTrackingRange(10)
                     .build("prismarine_golem"));
 

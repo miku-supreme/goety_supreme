@@ -40,9 +40,9 @@ public class PrismarineGolem extends AbstractGolemServant {
     public static final int ATTACK_VARIANT_STOMP = 1;
 
     /** 攻击半径（用户口径）。 */
-    public static final double SWEEP_RADIUS = 4.0D;
+    public static final double SWEEP_RADIUS = 5.0D;
     /** 践踏半径（用户口径）。 */
-    public static final double STOMP_RADIUS = 3.0D;
+    public static final double STOMP_RADIUS = 4.0D;
     /** 咆哮半径（用户口径）。 */
     public static final double ROAR_RADIUS = 10.0D;
     /** 咆哮给友军的半径（用户口径）。 */
@@ -114,6 +114,13 @@ public class PrismarineGolem extends AbstractGolemServant {
         return true;
     }
 
+    /** 走路音效：红石巨兽的脚步（用户 2026-12-08）。 */
+    @Override
+    protected void playStepSound(net.minecraft.core.BlockPos pos,
+            net.minecraft.world.level.block.state.BlockState state) {
+        this.playSound(com.Polarice3.Goety.init.ModSounds.REDSTONE_MONSTROSITY_STEP.get());
+    }
+
     @Override
     public boolean canBeAffected(net.minecraft.world.effect.MobEffectInstance effect) {
         return super.canBeAffected(effect);
@@ -144,10 +151,31 @@ public class PrismarineGolem extends AbstractGolemServant {
         return super.hurt(source, adjusted);
     }
 
-    // ---- 战斗态：有目标就切有眉毛纹理 ----
+    // ---- 战斗态：有目标就切有眉毛纹理（必须走 synched data，客户端 getTarget 不可靠） ----
+
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> DATA_COMBAT =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(
+                    PrismarineGolem.class, net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
+
+    @Override
+    public void defineSynchedData() {
+        super.defineSynchedData();
+        this.entityData.define(DATA_COMBAT, false);
+    }
+
+    @Override
+    public void setTarget(@org.jetbrains.annotations.Nullable LivingEntity target) {
+        super.setTarget(target);
+        if (!this.level().isClientSide()) {
+            boolean combat = target != null && target.isAlive();
+            if (this.entityData.get(DATA_COMBAT) != combat) {
+                this.entityData.set(DATA_COMBAT, combat);
+            }
+        }
+    }
 
     public boolean isCombatTexture() {
-        return this.getTarget() != null && this.getTarget().isAlive();
+        return this.entityData.get(DATA_COMBAT);
     }
 
     // ---- 骑乘：右键上马，最多两位，左右手臂 ----
