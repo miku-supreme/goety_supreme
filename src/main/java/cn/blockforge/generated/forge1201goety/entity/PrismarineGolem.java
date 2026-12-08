@@ -79,8 +79,16 @@ public class PrismarineGolem extends AbstractGolemServant {
         this.xpReward = 50;
     }
 
+    /**
+     * 攻击击退强度，照 Goety 红石巨兽 {@code RedstoneMonstrosity:147} 的 {@code ATTACK_KNOCKBACK = 6.0D}。
+     * {@code baseAttributes} 不带这个属性（{@code Mob.createMobAttributes()} 本身没有），
+     * 不单独加的话属性值恒为 0，{@code RedstoneMonstrosity:1112} 的 {@code f1 > 0} 判定永远不会成立。
+     */
+    public static final double ATTACK_KNOCKBACK = 6.0D;
+
     public static AttributeSupplier.Builder registerAttributes() {
-        return baseAttributes(GolemServantConfig.PRISMARINE);
+        return baseAttributes(GolemServantConfig.PRISMARINE)
+                .add(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_KNOCKBACK, ATTACK_KNOCKBACK);
     }
 
     @Override
@@ -432,6 +440,20 @@ public class PrismarineGolem extends AbstractGolemServant {
             float damage = base + victim.getMaxHealth() * percent;
             if (victim.hurt(this.damageSources().mobAttack(this), damage)) {
                 this.onAttackHit(victim);
+                // 同款击退：照 Goety 红石巨兽 RedstoneMonstrosity:1105,1112-1118。
+                float knockback = (float) this.getAttributeValue(
+                        net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_KNOCKBACK);
+                if (knockback > 0.0F) {
+                    double strength = (double) (knockback * 0.5F);
+                    double dirX = Mth.sin(this.getYRot() * ((float) Math.PI / 180F));
+                    double dirZ = -Mth.cos(this.getYRot() * ((float) Math.PI / 180F));
+                    if (victim.getBoundingBox().getSize() > this.getBoundingBox().getSize()) {
+                        victim.knockback(strength, dirX, dirZ);
+                    } else {
+                        com.Polarice3.Goety.utils.MobUtil.forcefulKnockBack(victim, strength, dirX, dirZ, 0.5D);
+                    }
+                    this.setDeltaMovement(this.getDeltaMovement().multiply(0.6D, 1.0D, 0.6D));
+                }
             }
         }
     }
