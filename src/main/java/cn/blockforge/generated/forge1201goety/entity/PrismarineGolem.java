@@ -283,7 +283,14 @@ public class PrismarineGolem extends AbstractGolemServant {
         double yaw = this.yBodyRot * ((float) Math.PI / 180.0F);
         double ox = Math.cos(yaw) * side * 1.05D;
         double oz = Math.sin(yaw) * side * 1.05D;
-        moveFunction.accept(passenger, this.getX() + ox, this.getY() + 4.2D, this.getZ() + oz);
+        double height = 4.2D;
+        // 右手攻击时右肩骑手必定穿模：按动画进度动态抬升（sin 曲线，动作中段最高）。
+        if (index > 0 && this.isAttackAnimating()) {
+            float progress = 1.0F - (float) this.getAttackAnimationTick()
+                    / Math.max(1, this.getAttackAnimationTicks());
+            height += 1.6D * Math.sin(progress * Math.PI);
+        }
+        moveFunction.accept(passenger, this.getX() + ox, this.getY() + height, this.getZ() + oz);
     }
 
     // ---- 攻击 ----
