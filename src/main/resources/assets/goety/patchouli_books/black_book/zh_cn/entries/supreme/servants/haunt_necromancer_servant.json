@@ -1,0 +1,34 @@
+{
+  "name": "墓灵死灵法师",
+  "icon": "goety_supreme:mini_grave_soul_jar",
+  "category": "goety:supreme/servants",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "这些可爱的小家伙们只会向前冲锋，却不懂得如何迂回作战。$(br)经过埋葬卷轴的知识后，你启发了其中一位墓灵的智慧并让他成为了死灵法师，只不过，与其称其为死灵法师，不如叫他孩子王更合适？"
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:haunt_necromancer_servant"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_convert_haunt_necromancer"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "墓灵死灵法师可以一次性召唤很多个墓灵进行战斗，虽然它们实力不强但是人多势众。$(br)它发射的灵魂束威力更小，但是速度更快。$(br)你可以对其使用$(item)骨头$()或者$(item)灵魂罐$()来为其回血。"
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "goety_supreme:mini_grave_soul_jar",
+      "text": "如果一个墓灵死灵法师死亡，而你拥有一个空灵魂罐，那么它会使他们的灵魂填充进去；对一个墓灵死灵法师使用这个灵魂罐，即可让它晋升到下一级。",
+      "link_recipe": true
+    },
+    {
+      "type": "patchouli:text",
+      "text": "使用$(item)命令聚晶$()将墓灵死灵法师与墓灵巨像相结合，可让墓灵死灵法师在巨像身上作为驾驶员，并且为巨像提供额外增益效果。$(br)墓灵死灵法师的每一级灵魂罐强化均会增强增益效果。"
+    }
+  ],
+  "sortnum": 186
+}

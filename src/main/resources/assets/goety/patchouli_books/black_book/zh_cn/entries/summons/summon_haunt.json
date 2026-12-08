@@ -1,0 +1,16 @@
+{
+  "name": "召唤墓灵",
+  "icon": "goety_supreme:grave_soul_sand",
+  "category": "goety:summons",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "一直以来，墓灵只能被墓灵巨像所召唤，但是你想获得能够持久存在的这些可爱小家伙们。$(br)经过一些尝试，你现在可以手持$(item)灵质$()对$(item)坟壤$()右键使用以召唤三个墓灵。"
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety:haunt"
+    }
+  ],
+  "sortnum": 160
+}
