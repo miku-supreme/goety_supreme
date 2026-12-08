@@ -87,6 +87,26 @@ public class InfernalMaskItem extends net.minecraft.world.item.ArmorItem
         }
     }
 
+    /** 按住 SHIFT 展开的功能说明（用户 2026-12-08，照凋灵战盔的写法）。 */
+    @Override
+    public void appendHoverText(net.minecraft.world.item.ItemStack stack,
+            @org.jetbrains.annotations.Nullable net.minecraft.world.level.Level level,
+            java.util.List<net.minecraft.network.chat.Component> tooltip,
+            net.minecraft.world.item.TooltipFlag flag) {
+        super.appendHoverText(stack, level, tooltip, flag);
+        com.Polarice3.Goety.utils.ItemHelper.addOnShift(tooltip, () -> {
+            tooltip.add(net.minecraft.network.chat.Component.translatable(
+                    "item.goety_supreme.infernal_mask.info1")
+                    .withStyle(net.minecraft.ChatFormatting.GRAY));
+            tooltip.add(net.minecraft.network.chat.Component.translatable(
+                    "item.goety_supreme.infernal_mask.info2")
+                    .withStyle(net.minecraft.ChatFormatting.GRAY));
+            tooltip.add(net.minecraft.network.chat.Component.translatable(
+                    "item.goety_supreme.infernal_mask.info3")
+                    .withStyle(net.minecraft.ChatFormatting.GRAY));
+        });
+    }
+
     public static boolean isWorn(net.minecraft.world.entity.LivingEntity entity) {
         if (entity == null) return false;
         if (entity.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(mask())) return true;

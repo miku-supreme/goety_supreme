@@ -44,7 +44,7 @@ public final class WildMageTempleSpawn {
     private static final int MAX_ENTRANCE_ATTEMPTS = 100;
 
     /** 入口点找不到时，在神庙中心周围这个半径（格）内兜底找一个能站的点。 */
-    private static final int NEARBY_RADIUS = 16;
+    private static final int NEARBY_RADIUS = 64;
 
     private WildMageTempleSpawn() {
     }

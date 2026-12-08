@@ -33,8 +33,7 @@ public final class WitherWarlordHelmetLayer<T extends AbstractWitherWarlord,
     public void render(PoseStack poseStack, MultiBufferSource buffer, int packedLight, T entity,
             float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks,
             float netHeadYaw, float headPitch) {
-        if (entity.isInvisible()
-                || !entity.getItemBySlot(EquipmentSlot.HEAD).is(GeneratedMod.WITHER_WARLORD_HELMET.get())) {
+        if (entity.isInvisible() || !wearsHelmet(entity)) {
             return;
         }
         poseStack.pushPose();
@@ -44,5 +43,19 @@ public final class WitherWarlordHelmetLayer<T extends AbstractWitherWarlord,
         this.model.head.render(poseStack, consumer, packedLight, OverlayTexture.NO_OVERLAY,
                 1.0F, 1.0F, 1.0F, 1.0F);
         poseStack.popPose();
+    }
+
+    /** 头槽或 Curios 头饰槽任一处戴着战盔都要显示（用户 2026-12-08）。 */
+    private static boolean wearsHelmet(net.minecraft.world.entity.Entity entity) {
+        if (!(entity instanceof net.minecraft.world.entity.LivingEntity living)) {
+            return false;
+        }
+        if (living.getItemBySlot(EquipmentSlot.HEAD).is(GeneratedMod.WITHER_WARLORD_HELMET.get())) {
+            return true;
+        }
+        return top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(living)
+                .map(handler -> handler.findFirstCurio(
+                        stack -> stack.is(GeneratedMod.WITHER_WARLORD_HELMET.get())).isPresent())
+                .orElse(false);
     }
 }

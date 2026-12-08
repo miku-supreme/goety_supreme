@@ -55,12 +55,7 @@ public class SupremeHauntedSkullProjectile extends HauntedSkullProjectile {
             this.zPower *= scale;
             this.refreshDimensions();
         }
-        com.mojang.logging.LogUtils.getLogger().warn(
-                "[supreme_skull] created stages={} bb={}x{} power=({},{},{} len={})",
-                stages, this.getBbWidth(), this.getBbHeight(),
-                this.xPower, this.yPower, this.zPower,
-                Math.sqrt(this.xPower * this.xPower + this.yPower * this.yPower
-                        + this.zPower * this.zPower));
+    }
     }
 
     @Override

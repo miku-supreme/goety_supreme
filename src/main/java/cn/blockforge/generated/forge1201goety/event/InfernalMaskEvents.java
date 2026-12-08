@@ -98,6 +98,16 @@ public final class InfernalMaskEvents {
             com.mojang.logging.LogUtils.getLogger().info(
                     "[infernal_mask] fire damage canceled: {}", event.getSource().getMsgId());
             event.setCanceled(true);
+            return;
+        }
+        // 弹射物：25% 概率完全免疫，其余 25% 免伤（用户 2026-12-08）。
+        if (InfernalMaskItem.isWorn(player)
+                && event.getSource().is(net.minecraft.tags.DamageTypeTags.IS_PROJECTILE)) {
+            if (player.getRandom().nextFloat() < 0.25F) {
+                event.setCanceled(true);
+                return;
+            }
+            event.setAmount(event.getAmount() * 0.75F);
         }
         // 用户口径（2026-12-08）：戴在 Curios 头饰槽时不再掉耐久。
     }
