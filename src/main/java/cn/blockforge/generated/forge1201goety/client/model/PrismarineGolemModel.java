@@ -119,6 +119,21 @@ public class PrismarineGolemModel<T extends cn.blockforge.generated.goetysupreme
         this.animate(entity.stompAnimationState, PrismarineGolemAnimation.STOMP, ageInTicks);
         this.animate(entity.roarAnimationState, PrismarineGolemAnimation.ROAR, ageInTicks);
         this.animate(entity.deathAnimationState, PrismarineGolemAnimation.DEATH, ageInTicks);
+        // 雷暴攻击：三段按 thunderTick 切（开始 19t → 蓄力 2.5s loop → 结束 32t）。
+        if (entity.isThundering()) {
+            if (entity.thunderTick
+                    <= cn.blockforge.generated.goetysupreme.entity.PrismarineGolem.THUNDER_START_TICKS) {
+                this.animate(entity.thunderStartAnimationState,
+                        PrismarineGolemAnimation.THUNDER_START, ageInTicks);
+            } else if (entity.thunderTick
+                    <= cn.blockforge.generated.goetysupreme.entity.PrismarineGolem.THUNDER_CHARGE_TICKS + 1) {
+                this.animate(entity.thunderChargeAnimationState,
+                        PrismarineGolemAnimation.THUNDER_CHARGE, ageInTicks);
+            } else {
+                this.animate(entity.thunderEndAnimationState,
+                        PrismarineGolemAnimation.THUNDER_END, ageInTicks);
+            }
+        }
     }
 
     @Override

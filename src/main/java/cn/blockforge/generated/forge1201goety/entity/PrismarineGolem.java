@@ -106,6 +106,8 @@ public class PrismarineGolem extends AbstractGolemServant {
                 goal -> goal instanceof net.minecraft.world.entity.ai.goal.MeleeAttackGoal);
         this.goalSelector.addGoal(1, new PrismarineGolemAttackGoal(this, 1.0D, true));
         this.goalSelector.addGoal(2, new PrismarineGolemRoarGoal(this));
+        this.goalSelector.addGoal(3, new cn.blockforge.generated.goetysupreme.entity.goal
+                .PrismarineGolemThunderGoal(this));
     }
 
     // ---- 体型：碰撞箱 5.5 格高（监狱傀儡同款做法，渲染端再按 SCALE 放大） ----
@@ -149,6 +151,9 @@ public class PrismarineGolem extends AbstractGolemServant {
     /** 和海晶石士兵同款的元素减伤（闪电 / 魔法各减 50%）。 */
     private static final float ELEMENT_DAMAGE_RESISTANCE = 0.5F;
 
+    /** 雷电强化后的魔法额外减免（照 PrismarineSoldier:264 的 EMPOWERED_MAGIC_CUT）。 */
+    private static final float EMPOWERED_MAGIC_CUT = 0.25F;
+
     @Override
     public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
         if (source.is(net.minecraft.tags.DamageTypeTags.IS_DROWNING)
@@ -158,15 +163,61 @@ public class PrismarineGolem extends AbstractGolemServant {
         if (this.level().isClientSide()) {
             return super.hurt(source, amount);
         }
+        // 雷电强化：免疫闪电伤害与火焰伤害（照 PrismarineSoldier:655-660）。
+        if (this.isLightningEmpowered() && PrismarineSoldier.isLightningDamage(source)) {
+            return false;
+        }
+        if (this.isLightningEmpowered() && source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE)) {
+            return false;
+        }
         float adjusted;
         if (PrismarineSoldier.isLightningDamage(source)) {
             adjusted = amount * (1.0F - ELEMENT_DAMAGE_RESISTANCE);
         } else if (cn.blockforge.generated.goetysupreme.util.MagicDamage.isMagic(source)) {
-            adjusted = amount * (1.0F - ELEMENT_DAMAGE_RESISTANCE);
+            adjusted = amount * (1.0F - ELEMENT_DAMAGE_RESISTANCE)
+                    * (this.isLightningEmpowered() ? (1.0F - EMPOWERED_MAGIC_CUT) : 1.0F);
         } else {
             adjusted = amount;
         }
         return super.hurt(source, adjusted);
+    }
+
+    // ---- 雷电强化（照 PrismarineSoldier:156/369/372-386，抗性与减伤同款） ----
+
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Boolean> DATA_EMPOWERED =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(
+                    PrismarineGolem.class, net.minecraft.network.syncher.EntityDataSerializers.BOOLEAN);
+
+    /** 每 5 tick 刷新一次充能效果，和海晶石士兵一致（PrismarineSoldier:222）。 */
+    private static final int CHARGED_REFRESH_INTERVAL = 5;
+
+    public boolean isLightningEmpowered() {
+        return Boolean.TRUE.equals(this.entityData.get(DATA_EMPOWERED));
+    }
+
+    private void setLightningEmpowered(boolean empowered) {
+        if (this.isLightningEmpowered() != empowered) {
+            this.entityData.set(DATA_EMPOWERED, empowered);
+        }
+    }
+
+    @Override
+    public void thunderHit(net.minecraft.server.level.ServerLevel level,
+            net.minecraft.world.entity.LightningBolt bolt) {
+        super.thunderHit(level, bolt);
+        this.setLightningEmpowered(true);
+    }
+
+    private void tickLightningEmpowerment() {
+        if (!this.isLightningEmpowered()) {
+            return;
+        }
+        if (this.tickCount % CHARGED_REFRESH_INTERVAL == 0
+                && !this.hasEffect(com.Polarice3.Goety.common.effects.GoetyEffects.CHARGED.get())) {
+            this.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                    com.Polarice3.Goety.common.effects.GoetyEffects.CHARGED.get(),
+                    -1, 0, false, false, false));
+        }
     }
 
     // ---- 战斗态：有目标就切有眉毛纹理（必须走 synched data，客户端 getTarget 不可靠） ----
@@ -179,6 +230,7 @@ public class PrismarineGolem extends AbstractGolemServant {
     public void defineSynchedData() {
         super.defineSynchedData();
         this.entityData.define(DATA_COMBAT, false);
+        this.entityData.define(DATA_EMPOWERED, false);
     }
 
     @Override
@@ -557,6 +609,13 @@ public class PrismarineGolem extends AbstractGolemServant {
             this.roarAnimationState.start(this.tickCount);
             return;
         }
+        if (id == THUNDER_EVENT) {
+            // 三段雷暴动画都从「开始」起播，后续段由模型按 thunderTick 切。
+            this.thunderStartAnimationState.start(this.tickCount);
+            this.thunderChargeAnimationState.stop();
+            this.thunderEndAnimationState.stop();
+            return;
+        }
         if (id == STAY_START_EVENT) {
             this.stayStartAnimationState.start(this.tickCount);
             this.stayTransitionTick = 10;
@@ -588,6 +647,168 @@ public class PrismarineGolem extends AbstractGolemServant {
         return null;
     }
 
+    // ---- 雷暴攻击（雷电强化后解锁，用户 2026-12-08 口径） ----
+
+    /** 客户端播雷暴动画的实体事件 id。 */
+    public static final byte THUNDER_EVENT = 63;
+
+    /** 蓄力总时长（约 5 秒）。 */
+    public static final int THUNDER_CHARGE_TICKS = 100;
+    /** 「开始」动画时长 0.9583s ≈ 19 tick。 */
+    public static final int THUNDER_START_TICKS = 19;
+    /** 「结束」动画时长 1.5833s ≈ 32 tick。 */
+    public static final int THUNDER_END_TICKS = 32;
+    /** 落雷从第几 tick 开始（照 ThunderstormSpell:74 的 {@code castTime >= 20}）。 */
+    public static final int THUNDER_TRAP_START_TICK = 20;
+    /** 单道落雷伤害（用户口径 8 点）。 */
+    public static final float THUNDER_TRAP_DAMAGE = 8.0F;
+    /** 落雷散布半径（照 ThunderstormSpell:82 的 ±16 格）。 */
+    public static final int THUNDER_TRAP_SPREAD = 16;
+    /** 落雷陷阱存活时长（照 ThunderstormSpell:93 的 {@code setDuration(40)}）。 */
+    public static final int THUNDER_TRAP_DURATION = 40;
+    /** 砸击伤害 = 攻击力 × 1.25 + 10 点雷电 + 10% 目标最大生命。 */
+    public static final float THUNDER_SMASH_MULTIPLIER = 1.25F;
+    public static final float THUNDER_SMASH_FLAT_DAMAGE = 10.0F;
+    public static final float THUNDER_SMASH_MAX_HEALTH_PERCENT = 0.10F;
+    /** 砸击半径（用户口径 5 格）。 */
+    public static final double THUNDER_SMASH_RADIUS = 5.0D;
+    /** 技能冷却（用户口径 10 秒）。 */
+    public static final int THUNDER_COOLDOWN_TICKS = 200;
+    /** 每 tick 使用概率 1/120（用户口径）。 */
+    public static final int THUNDER_CHANCE = 120;
+
+    public final AnimationState thunderStartAnimationState = new AnimationState();
+    public final AnimationState thunderChargeAnimationState = new AnimationState();
+    public final AnimationState thunderEndAnimationState = new AnimationState();
+
+    /** -1 表示没在放；>=0 是本次雷暴已经过的 tick。 */
+    public int thunderTick = -1;
+    public int thunderCooldown;
+    private boolean thunderImpactDone;
+
+    public boolean isThundering() {
+        return this.thunderTick >= 0;
+    }
+
+    public boolean canStartThunder() {
+        return this.isLightningEmpowered() && this.thunderCooldown <= 0 && !this.isThundering()
+                && !this.isAttackAnimating() && this.getTarget() != null && this.getTarget().isAlive();
+    }
+
+    public void startThunderAttack() {
+        if (this.level().isClientSide()) {
+            return;
+        }
+        this.thunderTick = 0;
+        this.thunderImpactDone = false;
+        this.getNavigation().stop();
+        Vec3 motion = this.getDeltaMovement();
+        this.setDeltaMovement(0.0D, motion.y, 0.0D);
+        this.level().broadcastEntityEvent(this, THUNDER_EVENT);
+    }
+
+    private void tickThunderAttack() {
+        if (this.thunderTick < 0) {
+            return;
+        }
+        // 两端都要推进：客户端靠这个计数切「开始 / 蓄力 / 结束」三段动画。
+        ++this.thunderTick;
+        if (!this.level().isClientSide()) {
+            // 蓄力期间落雷：照 ThunderstormSpell:74-101，每 tick 落一道带预警的魔法落雷。
+            if (this.thunderTick >= THUNDER_TRAP_START_TICK && this.thunderTick <= THUNDER_CHARGE_TICKS) {
+                this.spawnThunderTrap();
+            }
+            // 蓄力结束的那一 tick 重重砸下。
+            if (this.thunderTick == THUNDER_CHARGE_TICKS + 1 && !this.thunderImpactDone) {
+                this.thunderImpactDone = true;
+                this.performThunderSmash();
+            }
+        }
+        // 「结束」动画播完收尾。
+        if (this.thunderTick > THUNDER_CHARGE_TICKS + 1 + THUNDER_END_TICKS) {
+            this.thunderTick = -1;
+            if (!this.level().isClientSide()) {
+                this.thunderCooldown = THUNDER_COOLDOWN_TICKS;
+            }
+            this.thunderStartAnimationState.stop();
+            this.thunderChargeAnimationState.stop();
+            this.thunderEndAnimationState.stop();
+        }
+    }
+
+    /** 一道魔法落雷（照 ThunderstormSpell:77-100 的 MagicLightningTrap 用法）。 */
+    private void spawnThunderTrap() {
+        if (!(this.level() instanceof net.minecraft.server.level.ServerLevel server)) {
+            return;
+        }
+        net.minecraft.core.BlockPos base = this.blockPosition();
+        LivingEntity target = this.getTarget();
+        // 照 ThunderstormSpell:79-81：前 40 tick 落点跟目标，之后跟施法者。
+        if (this.thunderTick < 40 && target != null) {
+            base = target.blockPosition();
+        }
+        net.minecraft.core.BlockPos spot = base.offset(
+                server.random.nextInt(-THUNDER_TRAP_SPREAD, THUNDER_TRAP_SPREAD), 0,
+                server.random.nextInt(-THUNDER_TRAP_SPREAD, THUNDER_TRAP_SPREAD));
+        com.Polarice3.Goety.common.entities.util.MagicLightningTrap trap =
+                new com.Polarice3.Goety.common.entities.util.MagicLightningTrap(
+                        server, spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D);
+        trap.setOwner(this);
+        trap.setDuration(THUNDER_TRAP_DURATION);
+        trap.setDamage(THUNDER_TRAP_DAMAGE);
+        com.Polarice3.Goety.utils.MobUtil.moveDownToGround(trap);
+        server.addFreshEntity(trap);
+    }
+
+    /** 砸下：攻击力 × 1.25 + 10 点雷电 + 10% 目标最大生命，半径 5 格。 */
+    private void performThunderSmash() {
+        double cx = this.getX();
+        double cy = this.getY() + 1.0D;
+        double cz = this.getZ();
+        net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(
+                cx - THUNDER_SMASH_RADIUS, cy - 3.0D, cz - THUNDER_SMASH_RADIUS,
+                cx + THUNDER_SMASH_RADIUS, cy + 4.0D, cz + THUNDER_SMASH_RADIUS);
+        float base = (float) this.getAttributeValue(
+                net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) * THUNDER_SMASH_MULTIPLIER;
+        if (this.level() instanceof net.minecraft.server.level.ServerLevel server) {
+            server.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
+                    cx, cy, cz, 60, THUNDER_SMASH_RADIUS * 0.4D, 1.0D, THUNDER_SMASH_RADIUS * 0.4D, 0.15D);
+            server.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION,
+                    cx, cy, cz, 8, 1.5D, 0.4D, 1.5D, 0.0D);
+        }
+        this.level().playSound(null, cx, cy, cz,
+                com.Polarice3.Goety.init.ModSounds.REDSTONE_MONSTROSITY_SMASH.get(),
+                net.minecraft.sounds.SoundSource.HOSTILE,
+                this.getSoundVolume() * 1.4F, 0.55F);
+        this.playSound(net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_THUNDER, 2.0F, 0.7F);
+        for (LivingEntity victim : this.level().getEntitiesOfClass(LivingEntity.class, box, this::canAttack)) {
+            if (victim == this || this.isAlliedTo(victim)) {
+                continue;
+            }
+            float damage = base + THUNDER_SMASH_FLAT_DAMAGE
+                    + victim.getMaxHealth() * THUNDER_SMASH_MAX_HEALTH_PERCENT;
+            if (victim.hurt(this.damageSources().lightningBolt(), damage)) {
+                this.onAttackHit(victim);
+            }
+        }
+    }
+
+    @Override
+    public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putBoolean("LightningEmpowered", this.isLightningEmpowered());
+        tag.putInt("ThunderCooldown", this.thunderCooldown);
+    }
+
+    @Override
+    public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        if (tag.contains("LightningEmpowered")) {
+            this.setLightningEmpowered(tag.getBoolean("LightningEmpowered"));
+        }
+        this.thunderCooldown = tag.getInt("ThunderCooldown");
+    }
+
     @Override
     public void aiStep() {
         super.aiStep();
@@ -600,6 +821,13 @@ public class PrismarineGolem extends AbstractGolemServant {
             }
             if (this.stompAnimationState.isStarted()) {
                 this.stompAnimationState.stop();
+            }
+        }
+        this.tickThunderAttack();
+        if (!this.level().isClientSide()) {
+            this.tickLightningEmpowerment();
+            if (this.thunderCooldown > 0) {
+                --this.thunderCooldown;
             }
         }
         if (!this.level().isClientSide()) {
