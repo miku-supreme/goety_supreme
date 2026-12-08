@@ -718,6 +718,19 @@ public class PrismarineGolem extends AbstractGolemServant {
             if (this.thunderTick >= THUNDER_TRAP_START_TICK && this.thunderTick <= THUNDER_CHARGE_TICKS) {
                 this.spawnThunderTrap();
             }
+            // 蓄力氛围：身上持续放电 + 每 10 tick 一圈青绿能量环（照本类扫击的 Smash 口径）。
+            if (this.thunderTick >= THUNDER_START_TICKS && this.level() instanceof net.minecraft.server.level.ServerLevel server) {
+                server.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
+                        this.getX(), this.getY() + this.getBbHeight() * 0.55D, this.getZ(),
+                        6, this.getBbWidth() * 0.5D, this.getBbHeight() * 0.35D, this.getBbWidth() * 0.5D, 0.08D);
+                if (this.thunderTick % 10 == 0) {
+                    com.Polarice3.Goety.utils.ColorUtil color =
+                            new com.Polarice3.Goety.utils.ColorUtil(0x6AB9AE);
+                    server.sendParticles(new com.Polarice3.Goety.client.particles.SmashParticleOption(
+                                    color, this.getBbWidth() * 0.9F, 6),
+                            this.getX(), this.getY() + 0.1D, this.getZ(), 1, 0.0D, 0.0D, 0.0D, 0.0D);
+                }
+            }
             // 蓄力结束的那一 tick 重重砸下。
             if (this.thunderTick == THUNDER_CHARGE_TICKS + 1 && !this.thunderImpactDone) {
                 this.thunderImpactDone = true;
@@ -771,10 +784,37 @@ public class PrismarineGolem extends AbstractGolemServant {
         float base = (float) this.getAttributeValue(
                 net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) * THUNDER_SMASH_MULTIPLIER;
         if (this.level() instanceof net.minecraft.server.level.ServerLevel server) {
+            com.Polarice3.Goety.utils.ColorUtil color = new com.Polarice3.Goety.utils.ColorUtil(0x6AB9AE);
+            // 冲击波：和扫击/践踏同一套口径（Smash ×2 + 风环 + 青绿球爆）。
+            server.sendParticles(new com.Polarice3.Goety.client.particles.SmashParticleOption(
+                            color, (float) THUNDER_SMASH_RADIUS * 0.6F, 8),
+                    cx, cy, cz, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+            server.sendParticles(new com.Polarice3.Goety.client.particles.SmashParticleOption(
+                            color, (float) THUNDER_SMASH_RADIUS * 0.9F, 10),
+                    cx, cy, cz, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+            com.Polarice3.Goety.utils.ServerParticleUtil.windShockwaveParticle(server, color,
+                    (float) THUNDER_SMASH_RADIUS, 0.0F, 14, new Vec3(cx, cy, cz));
+            server.sendParticles(new com.Polarice3.Goety.client.particles.SphereExplodeParticleOption(
+                            0.42F, 0.73F, 0.68F, (float) THUNDER_SMASH_RADIUS, 1),
+                    cx, cy, cz, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+            // 从天而降的雷柱（照 MagicLightningTrap:162 的 SLightningBoltPacket 写法）。
+            com.Polarice3.Goety.common.network.ModNetwork.sendToALL(
+                    new com.Polarice3.Goety.common.network.server.SLightningBoltPacket(
+                            new Vec3(cx, cy + 250.0D, cz), new Vec3(cx, cy, cz), color, 10));
+            // 向四周炸开的电弧（照 MagicLightningTrap:170-176）。
+            for (int i = 0; i < 16; i++) {
+                int r1 = server.random.nextIntBetweenInclusive(-5, 5);
+                int r2 = server.random.nextIntBetweenInclusive(-5, 5);
+                Vec3 from = new Vec3(cx, cy + 1.0D, cz);
+                Vec3 to = from.add(server.random.nextDouble() * r1,
+                        server.random.nextDouble(), server.random.nextDouble() * r2);
+                com.Polarice3.Goety.common.network.ModNetwork.sendToALL(
+                        new com.Polarice3.Goety.common.network.server.SLightningPacket(from, to, color, 12));
+            }
             server.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
-                    cx, cy, cz, 60, THUNDER_SMASH_RADIUS * 0.4D, 1.0D, THUNDER_SMASH_RADIUS * 0.4D, 0.15D);
-            server.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION,
-                    cx, cy, cz, 8, 1.5D, 0.4D, 1.5D, 0.0D);
+                    cx, cy, cz, 90, THUNDER_SMASH_RADIUS * 0.5D, 1.2D, THUNDER_SMASH_RADIUS * 0.5D, 0.22D);
+            server.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION_EMITTER,
+                    cx, cy, cz, 3, THUNDER_SMASH_RADIUS * 0.4D, 0.2D, THUNDER_SMASH_RADIUS * 0.4D, 0.0D);
         }
         this.level().playSound(null, cx, cy, cz,
                 com.Polarice3.Goety.init.ModSounds.REDSTONE_MONSTROSITY_SMASH.get(),
