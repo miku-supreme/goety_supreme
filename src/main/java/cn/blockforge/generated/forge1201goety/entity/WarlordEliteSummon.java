@@ -140,6 +140,28 @@ final class WarlordEliteSummon {
             double radius = archer ? 2.5D : 4.5D;
             double x = warlord.getX() - Mth.sin((float) angle) * radius;
             double z = warlord.getZ() + Mth.cos((float) angle) * radius;
+            // 半血之后：第一个持剑的骑兵（i==3，meleeIndex 奇数次）换成无心盾卫仆从（用户 2026-12-08）。
+            if (!archer && i == 3 && warlord.getHealth() < warlord.getMaxHealth() * 0.5F) {
+                var guardType = cn.blockforge.generated.goetysupreme.util.ModEntityTypes
+                        .HEARTLESS_BULWARK_GUARD_SERVANT.get();
+                var guard = guardType.create(server);
+                if (guard != null) {
+                    guard.moveTo(x, warlord.getY(), z, warlord.getYRot(), 0.0F);
+                    guard.setTrueOwner(warlord);
+                    guard.setLimitedLife(ELITE_LIFESPAN_TICKS);
+                    guard.setPersistenceRequired();
+                    guard.finalizeSpawn(server, server.getCurrentDifficultyAt(guard.blockPosition()),
+                            MobSpawnType.TRIGGERED, null, null);
+                    LivingEntity guardTarget = warlord.getTarget();
+                    if (guardTarget != null) {
+                        guard.setTarget(guardTarget);
+                    }
+                    server.addFreshEntity(guard);
+                    warlord.minions.add(guard.getUUID());
+                    ServerParticleUtil.summonUndeadParticles(server, guard);
+                }
+                continue;
+            }
             WitherSkeletonHorseServant horse =
                     ModEntityTypes.WITHER_SKELETON_HORSE_SERVANT.get().create(server);
             if (horse == null) {

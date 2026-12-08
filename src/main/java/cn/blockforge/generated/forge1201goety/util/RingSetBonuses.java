@@ -30,6 +30,11 @@ public final class RingSetBonuses {
 
     public static final String ROYALGUARD = "royalguard_servant";
 
+    /** 无心盾卫（用户 2026-12-08：淬炼之戒给它 +1 攻击力，照无名套给先锋 +1 的写法）。 */
+    public static final String HEARTLESS = "heartless_bulwark_guard";
+
+    public static final String HEARTLESS_SERVANT = "heartless_bulwark_guard_servant";
+
     public static final String DROWNED = "drowned_servant";
 
     public static final String WITHER_SKELETON = "wither_skeleton_servant";
@@ -206,6 +211,11 @@ public final class RingSetBonuses {
             if (pathIs(attacker, BLACKGUARD)) {
                 return 2.0F;
             }
+        }
+        // 淬炼之戒：无心盾卫 +1 攻击力（用户 2026-12-08，照上面无名套给先锋 +1 的写法）。
+        if (RingServantGear.ownerHas(owner, cn.blockforge.generated.goetysupreme.GeneratedMod.TEMPERED_RING.get())
+                && anyPath(attacker, HEARTLESS, HEARTLESS_SERVANT)) {
+            return 1.0F;
         }
         if (wearsGrandSet(owner)) {
             if (pathIs(attacker, PIKER)) {
