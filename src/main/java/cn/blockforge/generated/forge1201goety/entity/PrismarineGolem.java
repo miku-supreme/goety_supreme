@@ -31,10 +31,10 @@ public class PrismarineGolem extends AbstractGolemServant {
     public static final int ATTACK_SWEEP_LENGTH = 40;
     /** 践踏动画长度（「踩踏攻击」1.5417 秒 ≈ 31 tick）。 */
     public static final int ATTACK_STOMP_LENGTH = 31;
-    /** 攻击命中帧（动画里双手拍到地面的那刻）。 */
-    public static final int ATTACK_SWEEP_IMPACT = 26;
-    /** 践踏命中帧（动画里双脚落地的那刻）。 */
-    public static final int ATTACK_STOMP_IMPACT = 20;
+    /** 攻击命中帧（用户口径：1.17 秒）。 */
+    public static final int ATTACK_SWEEP_IMPACT = 23;
+    /** 践踏命中帧（用户口径：0.71 秒）。 */
+    public static final int ATTACK_STOMP_IMPACT = 14;
 
     public static final int ATTACK_VARIANT_SWEEP = 0;
     public static final int ATTACK_VARIANT_STOMP = 1;
@@ -178,7 +178,7 @@ public class PrismarineGolem extends AbstractGolemServant {
         return null;
     }
 
-    /** 左右手臂作为座位：第一个坐左臂、第二个坐右臂。 */
+    /** 左右手臂作为座位：第一个坐左臂、第二个坐右臂，且跟随身体转身。 */
     @Override
     protected void positionRider(net.minecraft.world.entity.Entity passenger,
             net.minecraft.world.entity.Entity.MoveFunction moveFunction) {
@@ -187,9 +187,11 @@ public class PrismarineGolem extends AbstractGolemServant {
         }
         int index = this.getPassengers().indexOf(passenger);
         double side = index <= 0 ? -1.0D : 1.0D;
-        Vec3 offset = new Vec3(side * 0.75D, 3.9D, 0.0D)
-                .yRot(-this.getYRot() * ((float) Math.PI / 180.0F));
-        moveFunction.accept(passenger, this.getX() + offset.x, this.getY() + offset.y, this.getZ() + offset.z);
+        // 必须用 yBodyRot（身体朝向）而不是 getYRot（头部朝向），否则转身时座位不跟。
+        double yaw = this.yBodyRot * ((float) Math.PI / 180.0F);
+        double ox = Math.cos(yaw) * side * 0.75D;
+        double oz = Math.sin(yaw) * side * 0.75D;
+        moveFunction.accept(passenger, this.getX() + ox, this.getY() + 3.9D, this.getZ() + oz);
     }
 
     // ---- 攻击 ----
@@ -231,6 +233,10 @@ public class PrismarineGolem extends AbstractGolemServant {
                     this.getX(), this.getY() + 0.05D, this.getZ(), 1, 0.0D, 0.0D, 0.0D, 0.0D);
             com.Polarice3.Goety.utils.ServerParticleUtil.windShockwaveParticle(server, color,
                     (float) radius, 0.0F, 12, new Vec3(this.getX(), this.getY() + 0.05D, this.getZ()));
+            // 红石巨兽那种圆球扩散（SphereExplodeParticleOption），颜色换成海晶石青绿。
+            server.sendParticles(new com.Polarice3.Goety.client.particles.SphereExplodeParticleOption(
+                            0.42F, 0.73F, 0.68F, (float) radius, 1),
+                    this.getX(), this.getY() + 0.05D, this.getZ(), 1, 0.0D, 0.0D, 0.0D, 0.0D);
         }
         this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
                 com.Polarice3.Goety.init.ModSounds.REDSTONE_MONSTROSITY_SMASH.get(),
@@ -266,7 +272,9 @@ public class PrismarineGolem extends AbstractGolemServant {
             return;
         }
         this.roaredThisCombat = true;
+        // 咆哮动画必须广播到客户端，否则客户端根本不知道要播（用户 2026-12-08 实测「没动作」）。
         this.roarAnimationState.start(this.tickCount);
+        this.level().broadcastEntityEvent(this, (byte) ROAR_EVENT);
         // 伤害：无视护甲的物理伤害，攻击力 × 40%
         float damage = (float) this.getAttributeValue(
                 net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) * ROAR_DAMAGE_SCALE;
@@ -300,8 +308,15 @@ public class PrismarineGolem extends AbstractGolemServant {
 
     // ---- 动画事件（子类自己接管时长） ----
 
+    /** 咆哮动画的实体事件 id。 */
+    public static final byte ROAR_EVENT = 60;
+
     @Override
     public void handleEntityEvent(byte id) {
+        if (id == ROAR_EVENT) {
+            this.roarAnimationState.start(this.tickCount);
+            return;
+        }
         if (id >= ANIMATION_EVENT && id < ANIMATION_EVENT + ATTACK_LENGTHS.length) {
             int animation = id - ANIMATION_EVENT;
             if (animation == AbstractGolemServant.ATTACK_SWEEP) {
