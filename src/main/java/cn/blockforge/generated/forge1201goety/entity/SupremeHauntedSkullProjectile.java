@@ -80,25 +80,28 @@ public class SupremeHauntedSkullProjectile extends HauntedSkullProjectile {
 
     @Override
     public void tick() {
-        if (!this.level().isClientSide && !this.supreme$boosted && this.supreme$speedScale > 1.0D) {
-            // 只提速一次：原版飞颅的速度不是恒定的（tick 里自己会推进/衰减），
-            // 每刻锁模长会把它压到初速附近，实测表现为「变慢」。这里只把第一刻的
-            // 推进量整体乘上一次倍率，之后完全交还原版曲线。
-            Vec3 motion = this.getDeltaMovement();
-            double length = motion.length();
-            if (length > 1.0E-6D) {
-                this.supreme$baseSpeed = length;
-                this.supreme$boosted = true;
-                this.setDeltaMovement(motion.scale(this.supreme$speedScale));
-                com.mojang.logging.LogUtils.getLogger().warn(
-                        "[supreme_skull] boost once {} -> {}",
-                        this.supreme$baseSpeed, this.supreme$baseSpeed * this.supreme$speedScale);
-            }
-        }
+        // 原版每 tick 自己重算位移（改 deltaMovement 会被下一帧覆盖），
+        // 所以提速只能在位置上补：先记下本 tick 原版要走的位移，super.tick() 走完后再补一段。
+        Vec3 vanillaStep = this.getDeltaMovement();
         super.tick();
-        if (!this.level().isClientSide && ++this.supreme$sizeTick >= 20) {
-            this.supreme$sizeTick = 0;
-            this.refreshDimensions();
+        if (!this.level().isClientSide) {
+            if (this.supreme$speedScale > 1.0D && vanillaStep.lengthSqr() > 1.0E-8D) {
+                double extra = this.supreme$speedScale - 1.0D;
+                this.setPos(this.getX() + vanillaStep.x * extra,
+                        this.getY() + vanillaStep.y * extra,
+                        this.getZ() + vanillaStep.z * extra);
+                if (!this.supreme$boosted) {
+                    this.supreme$boosted = true;
+                    this.supreme$baseSpeed = vanillaStep.length();
+                    com.mojang.logging.LogUtils.getLogger().warn(
+                            "[supreme_skull] extra-step from {} -> {}",
+                            this.supreme$baseSpeed, this.supreme$baseSpeed * this.supreme$speedScale);
+                }
+            }
+            if (++this.supreme$sizeTick >= 20) {
+                this.supreme$sizeTick = 0;
+                this.refreshDimensions();
+            }
         }
     }
 }
