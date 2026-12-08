@@ -56,7 +56,6 @@ public class SupremeHauntedSkullProjectile extends HauntedSkullProjectile {
             this.refreshDimensions();
         }
     }
-    }
 
     @Override
     public EntityDimensions getDimensions(Pose pose) {
