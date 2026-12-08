@@ -269,6 +269,32 @@ public class PrismarineGolem extends AbstractGolemServant {
         }
     }
 
+    /** 「攻击」动画 Right Arm 根部 POSITION.y 的关键帧（秒 / 像素），照用户提供的动画数据。 */
+    private static final float[] SWEEP_ARM_T =
+            {0.0F, 0.25F, 0.4583F, 0.75F, 0.875F, 1.0F, 1.0833F, 1.25F, 1.5417F, 2.0F};
+    private static final float[] SWEEP_ARM_Y =
+            {0.0F, -2.0F, 3.0F, 3.0F, 3.0F, 2.0F, -1.0F, -3.0F, -1.0F, 0.0F};
+
+    /** 「踩踏攻击」动画 Right Arm 根部 POSITION.y 的关键帧。 */
+    private static final float[] STOMP_ARM_T =
+            {0.0F, 0.25F, 0.4167F, 0.6667F, 0.8333F, 1.4583F};
+    private static final float[] STOMP_ARM_Y =
+            {0.0F, 1.0F, 1.0F, -1.0F, -2.0F, 0.0F};
+
+    /** 分段线性采样。 */
+    private static float sampleCurve(float[] times, float[] values, float t) {
+        if (t <= times[0]) {
+            return values[0];
+        }
+        for (int i = 1; i < times.length; i++) {
+            if (t <= times[i]) {
+                float f = (t - times[i - 1]) / Math.max(1.0E-6F, times[i] - times[i - 1]);
+                return values[i - 1] + (values[i] - values[i - 1]) * f;
+            }
+        }
+        return values[values.length - 1];
+    }
+
     /** 左右手臂作为座位：第一个坐左臂、第二个坐右臂，且跟随身体转身。 */
     @Override
     protected void positionRider(net.minecraft.world.entity.Entity passenger,
@@ -284,17 +310,17 @@ public class PrismarineGolem extends AbstractGolemServant {
         double ox = Math.cos(yaw) * side * 1.05D;
         double oz = Math.sin(yaw) * side * 1.05D;
         double height = 4.2D;
-        // 右手攻击时右肩骑手避让。幅度严格按动画里 Right Arm 根部的 POSITION.y 峰值算：
-        //   攻击  +3px @0.4583s → 3/16 × 1.89 = 0.354 格，峰值 progress≈0.23
-        //   踩踏  +1px @0.4167s → 1/16 × 1.89 = 0.118 格，峰值 progress≈0.27
+        // 右肩骑手高度完整跟随动画里 Right Arm 根部 POSITION.y 的整条曲线（含下降段）。
+        // 数据来自用户提供的「巨像动画.java」：1px = 1/16 格，再乘模型缩放 1.89。
         if (index > 0 && this.isAttackAnimating()) {
             boolean stomp = this.attackVariant == ATTACK_VARIANT_STOMP;
-            double lift = stomp ? 0.118D : 0.354D;
-            float peak = stomp ? 0.27F : 0.23F;
+            float duration = stomp ? 1.5417F : 2.0F;
             float progress = 1.0F - (float) this.getAttackAnimationTick()
                     / Math.max(1, this.getAttackAnimationTicks());
-            float t = Math.min(progress / peak, (1.0F - progress) / (1.0F - peak));
-            height += lift * Math.max(0.0F, t);
+            float yPx = stomp
+                    ? sampleCurve(STOMP_ARM_T, STOMP_ARM_Y, progress * duration)
+                    : sampleCurve(SWEEP_ARM_T, SWEEP_ARM_Y, progress * duration);
+            height += yPx * (1.0D / 16.0D) * 1.89D;
         }
         moveFunction.accept(passenger, this.getX() + ox, this.getY() + height, this.getZ() + oz);
     }
