@@ -44,6 +44,9 @@ public class SupremeHauntedSkullProjectile extends HauntedSkullProjectile {
     /** tick 里观测到的真实初速；-1 = 还没观测到。 */
     private double supreme$baseSpeed = -1.0D;
 
+    /** 是否已经做过一次性提速。 */
+    private boolean supreme$boosted;
+
     /** 尺寸刷新节流（每 20 刻一次）。 */
     private int supreme$sizeTick;
 
@@ -51,8 +54,7 @@ public class SupremeHauntedSkullProjectile extends HauntedSkullProjectile {
             double zPower, Level level) {
         super(shooter, xPower, yPower, zPower, level);
         this.supreme$shooter = shooter;
-        // GraveGolem.shootProjectile 传的是「目标 - 发射点」，方向朝目标；用它做锁速方向，
-        // 不用 getDeltaMovement()——那个在 tick 链里会被改，实测会出现反向。
+        // GraveGolem.shootProjectile 传的是「目标 - 发射点」，方向朝目标；用它做提速方向。
         Vec3 raw = new Vec3(xPower, yPower, zPower);
         this.supreme$dir = raw.lengthSqr() > 1.0E-6D ? raw.normalize() : Vec3.ZERO;
         int stages = GraveSoulBoundEnhancements.stages(shooter);
@@ -78,35 +80,25 @@ public class SupremeHauntedSkullProjectile extends HauntedSkullProjectile {
 
     @Override
     public void tick() {
-        if (!this.level().isClientSide) {
-            // HEAD：第一次观测到真实初速（此时 delta 还是父类/上一刻给的推进量）。
-            if (this.supreme$baseSpeed < 0.0D && this.supreme$speedScale > 1.0D) {
-                double length = this.getDeltaMovement().length();
-                if (length > 1.0E-6D) {
-                    this.supreme$baseSpeed = length;
-                    com.mojang.logging.LogUtils.getLogger().warn(
-                            "[supreme_skull] baseSpeed={} -> {}",
-                            this.supreme$baseSpeed, this.supreme$baseSpeed * this.supreme$speedScale);
-                }
+        if (!this.level().isClientSide && !this.supreme$boosted && this.supreme$speedScale > 1.0D) {
+            // 只提速一次：原版飞颅的速度不是恒定的（tick 里自己会推进/衰减），
+            // 每刻锁模长会把它压到初速附近，实测表现为「变慢」。这里只把第一刻的
+            // 推进量整体乘上一次倍率，之后完全交还原版曲线。
+            Vec3 motion = this.getDeltaMovement();
+            double length = motion.length();
+            if (length > 1.0E-6D) {
+                this.supreme$baseSpeed = length;
+                this.supreme$boosted = true;
+                this.setDeltaMovement(motion.scale(this.supreme$speedScale));
+                com.mojang.logging.LogUtils.getLogger().warn(
+                        "[supreme_skull] boost once {} -> {}",
+                        this.supreme$baseSpeed, this.supreme$baseSpeed * this.supreme$speedScale);
             }
         }
         super.tick();
-        if (!this.level().isClientSide) {
-            // AFTER：把下一 tick 要用的速度锁好，方向固定用构造参数的目标方向。
-            this.goetySupreme$lockSpeed();
-            if (++this.supreme$sizeTick >= 20) {
-                this.supreme$sizeTick = 0;
-                this.refreshDimensions();
-            }
+        if (!this.level().isClientSide && ++this.supreme$sizeTick >= 20) {
+            this.supreme$sizeTick = 0;
+            this.refreshDimensions();
         }
-    }
-
-    /** 每刻把速度模长锁到「初速 × 倍率」，方向固定用构造参数给定的目标方向。 */
-    private void goetySupreme$lockSpeed() {
-        if (this.supreme$speedScale <= 1.0D || this.supreme$dir == Vec3.ZERO
-                || this.supreme$baseSpeed < 0.0D) {
-            return;
-        }
-        this.setDeltaMovement(this.supreme$dir.scale(this.supreme$baseSpeed * this.supreme$speedScale));
     }
 }
