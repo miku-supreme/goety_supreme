@@ -371,9 +371,17 @@ public class PrismarineGolem extends AbstractGolemServant {
     private int stance = STANCE_IDLE;
     private int stanceTimer;
 
+    /** 过渡/待命用的动画状态。 */
+    public final AnimationState enterAnimationState = new AnimationState();
+    public final AnimationState standbyAnimationState = new AnimationState();
+    public final AnimationState exitAnimationState = new AnimationState();
+
     public int getStance() {
         return this.stance;
     }
+
+    /** 咆哮动画的实体事件 id。 */
+    public static final byte ROAR_EVENT = 60;
 
     @Override
     public void handleEntityEvent(byte id) {
@@ -452,6 +460,12 @@ public class PrismarineGolem extends AbstractGolemServant {
         }
         if (this.level().isClientSide()) {
             this.idleAnimationState.animateWhen(!moving, this.tickCount);
+            switch (this.stance) {
+                case STANCE_ENTER -> this.enterAnimationState.startIfStopped(this.tickCount);
+                case STANCE_EXIT -> this.exitAnimationState.startIfStopped(this.tickCount);
+                default -> {
+                }
+            }
         }
     }
 }

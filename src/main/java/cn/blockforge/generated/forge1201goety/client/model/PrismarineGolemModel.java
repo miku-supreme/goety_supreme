@@ -102,12 +102,12 @@ public class PrismarineGolemModel<T extends cn.blockforge.generated.goetysupreme
         // 这样腿不会在 IDLE/WALK 之间瞬跳（用户 2026-12-08 方案 A）。
         switch (entity.getStance()) {
             case cn.blockforge.generated.goetysupreme.entity.PrismarineGolem.STANCE_ENTER ->
-                    this.animate(PrismarineGolemAnimation.STANDBY_START, ageInTicks);
+                    this.animate(entity.enterAnimationState, PrismarineGolemAnimation.STANDBY_START, ageInTicks);
             case cn.blockforge.generated.goetysupreme.entity.PrismarineGolem.STANCE_WALK ->
                     this.animateWalk(PrismarineGolemAnimation.WALK, limbSwing, limbSwingAmount, 2.0F, 2.0F);
             case cn.blockforge.generated.goetysupreme.entity.PrismarineGolem.STANCE_EXIT ->
-                    this.animate(PrismarineGolemAnimation.STANDBY_END, ageInTicks);
-            default -> this.animate(PrismarineGolemAnimation.IDLE, ageInTicks);
+                    this.animate(entity.exitAnimationState, PrismarineGolemAnimation.STANDBY_END, ageInTicks);
+            default -> this.animate(entity.idleAnimationState, PrismarineGolemAnimation.IDLE, ageInTicks);
         }
         this.animate(entity.attackAnimationState, PrismarineGolemAnimation.ATTACK, ageInTicks);
         this.animate(entity.stompAnimationState, PrismarineGolemAnimation.STOMP, ageInTicks);
