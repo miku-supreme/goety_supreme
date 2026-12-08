@@ -23,7 +23,7 @@ public abstract class GraveGolemSkullProjectileMixin {
             method = "shootProjectile(Lnet/minecraft/world/entity/LivingEntity;)V",
             at = @At(value = "NEW",
                     target = "com/Polarice3/Goety/common/entities/projectiles/HauntedSkullProjectile"),
-            require = 0,
+            require = 1,
             remap = false)
     private HauntedSkullProjectile goetySupreme$supremeSkull(LivingEntity shooter,
             double xPower, double yPower, double zPower, Level level) {

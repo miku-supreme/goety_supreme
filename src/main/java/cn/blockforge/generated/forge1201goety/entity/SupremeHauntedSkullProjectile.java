@@ -41,6 +41,9 @@ public class SupremeHauntedSkullProjectile extends HauntedSkullProjectile {
             double zPower, Level level) {
         super(shooter, xPower, yPower, zPower, level);
         int stages = GraveSoulBoundEnhancements.stages(shooter);
+        com.mojang.logging.LogUtils.getLogger().warn(
+                "[supreme_skull] created stages={} bb={}x{} speed0={}",
+                stages, this.getBbWidth(), this.getBbHeight(), this.getDeltaMovement().length());
         if (stages > 0) {
             this.supreme$speed = this.getDeltaMovement().length() * (1.0D + SPEED_PER_STAGE * stages);
             this.refreshDimensions();
