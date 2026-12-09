@@ -785,11 +785,20 @@ public class PrismarineGolem extends AbstractGolemServant {
     }
 
     public boolean canStartThunder() {
+        LivingEntity target = this.getTarget();
+        if (target == null || !target.isAlive()) {
+            return false;
+        }
+        // 只在近战距离内起手（用户 2026-12-09）。距离口径照 MeleeAttackGoal.getAttackReachSqr：
+        // 自己碰撞箱宽 ×2 的平方 + 目标宽度。
+        double reach = this.getBbWidth() * 2.0F * this.getBbWidth() * 2.0F + target.getBbWidth();
+        if (this.distanceToSqr(target) > reach) {
+            return false;
+        }
         // 必须等平A 动画放完再起手，否则会打断平A（用户 2026-12-09）。
         // 抽中之后靠 thunderQueued 排队，空闲的第一时间就放，所以不会像之前那样撞不上。
         return this.isLightningEmpowered() && this.thunderCooldown <= 0 && !this.isThundering()
-                && !this.isCasting() && !this.isAttackAnimating()
-                && this.getTarget() != null && this.getTarget().isAlive();
+                && !this.isCasting() && !this.isAttackAnimating();
     }
 
     /** 抽中雷暴（照 AbstractWildMage.flushQueuedCast:807-817 的排队思路：抽中就记下，空闲立刻放）。 */
@@ -839,10 +848,11 @@ public class PrismarineGolem extends AbstractGolemServant {
             Vec3 hand = new Vec3(this.handFxX, this.handFxY, this.handFxZ);
             com.Polarice3.Goety.utils.ColorUtil handColor =
                     new com.Polarice3.Goety.utils.ColorUtil(0x6AB9AE);
-            for (int i = 0; i < 4; i++) {
+            // 巨像体型大，粒子数按体积放过（用户 2026-12-09「蓄力粒子太少了」）。
+            for (int i = 0; i < 14; i++) {
                 double theta = this.random.nextDouble() * Math.PI * 2.0D;
                 double phi = Math.acos(2.0D * this.random.nextDouble() - 1.0D);
-                double radius = 0.8D + this.random.nextDouble() * 1.4D;
+                double radius = 0.8D + this.random.nextDouble() * 2.4D;
                 this.level().addParticle(
                         new com.Polarice3.Goety.client.particles.GatherTrailParticleOption(handColor, hand),
                         hand.x + radius * Math.sin(phi) * Math.cos(theta),
@@ -850,14 +860,18 @@ public class PrismarineGolem extends AbstractGolemServant {
                         hand.z + radius * Math.sin(phi) * Math.sin(theta),
                         0.0D, 0.0D, 0.0D);
             }
-            this.level().addParticle(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
-                    hand.x + (this.random.nextDouble() - 0.5D) * 0.4D,
-                    hand.y + (this.random.nextDouble() - 0.5D) * 0.4D,
-                    hand.z + (this.random.nextDouble() - 0.5D) * 0.4D,
-                    0.0D, 0.0D, 0.0D);
-            if (tick % 10 == 0) {
+            for (int i = 0; i < 6; i++) {
+                this.level().addParticle(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
+                        hand.x + (this.random.nextDouble() - 0.5D) * 1.2D,
+                        hand.y + (this.random.nextDouble() - 0.5D) * 1.2D,
+                        hand.z + (this.random.nextDouble() - 0.5D) * 1.2D,
+                        (this.random.nextDouble() - 0.5D) * 0.2D,
+                        (this.random.nextDouble() - 0.5D) * 0.2D,
+                        (this.random.nextDouble() - 0.5D) * 0.2D);
+            }
+            if (tick % 5 == 0) {
                 this.level().addParticle(
-                        new com.Polarice3.Goety.client.particles.SmashParticleOption(handColor, 1.2F, 6),
+                        new com.Polarice3.Goety.client.particles.SmashParticleOption(handColor, 2.2F, 10),
                         hand.x, hand.y, hand.z, 0.0D, 0.0D, 0.0D);
             }
         }
@@ -950,6 +964,17 @@ public class PrismarineGolem extends AbstractGolemServant {
                 net.minecraft.sounds.SoundSource.HOSTILE,
                 this.getSoundVolume() * 1.4F, 0.55F);
         this.playSound(net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_THUNDER, 2.0F, 0.7F);
+        // 下砸位置补一道**无伤害**的原版闪电（用户 2026-12-09）：setVisualOnly(true) 就是
+        // 原版给「只放视觉、不伤害不点燃」准备的开关。
+        if (this.level() instanceof net.minecraft.server.level.ServerLevel server) {
+            net.minecraft.world.entity.LightningBolt bolt =
+                    net.minecraft.world.entity.EntityType.LIGHTNING_BOLT.create(server);
+            if (bolt != null) {
+                bolt.moveTo(cx, cy, cz);
+                bolt.setVisualOnly(true);
+                server.addFreshEntity(bolt);
+            }
+        }
         for (LivingEntity victim : this.level().getEntitiesOfClass(LivingEntity.class, box, this::canAttack)) {
             if (victim == this || this.isAlliedTo(victim)) {
                 continue;
