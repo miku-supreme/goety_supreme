@@ -119,22 +119,15 @@ public class PrismarineGolemModel<T extends cn.blockforge.generated.goetysupreme
         this.animate(entity.stompAnimationState, PrismarineGolemAnimation.STOMP, ageInTicks);
         this.animate(entity.roarAnimationState, PrismarineGolemAnimation.ROAR, ageInTicks);
         this.animate(entity.deathAnimationState, PrismarineGolemAnimation.DEATH, ageInTicks);
-        // 雷暴攻击：三段按 thunderTick 切（开始 19t → 蓄力 2.5s loop → 结束 32t）。
-        if (entity.isThundering()) {
-            int thunderTick = entity.getThunderTick();
-            if (thunderTick
-                    <= cn.blockforge.generated.goetysupreme.entity.PrismarineGolem.THUNDER_START_TICKS) {
-                this.animate(entity.thunderStartAnimationState,
-                        PrismarineGolemAnimation.THUNDER_START, ageInTicks);
-            } else if (thunderTick
-                    <= cn.blockforge.generated.goetysupreme.entity.PrismarineGolem.THUNDER_CHARGE_TICKS + 1) {
-                this.animate(entity.thunderChargeAnimationState,
-                        PrismarineGolemAnimation.THUNDER_CHARGE, ageInTicks);
-            } else {
-                this.animate(entity.thunderEndAnimationState,
-                        PrismarineGolemAnimation.THUNDER_END, ageInTicks);
-            }
-        }
+        // 雷暴攻击：照 SoarWingServant 的惯例——模型对**三个 state 全部 animate**，
+        // 谁 start 谁动（实体侧 startOnlyThunderAnimation 每 tick 只留一个）。
+        // 不要在模型里判断 isThundering()，否则任一端状态偏差都会导致整段动画不播。
+        this.animate(entity.thunderStartAnimationState,
+                PrismarineGolemAnimation.THUNDER_START, ageInTicks);
+        this.animate(entity.thunderChargeAnimationState,
+                PrismarineGolemAnimation.THUNDER_CHARGE, ageInTicks);
+        this.animate(entity.thunderEndAnimationState,
+                PrismarineGolemAnimation.THUNDER_END, ageInTicks);
     }
 
     @Override

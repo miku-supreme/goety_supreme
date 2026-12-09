@@ -710,6 +710,23 @@ public class PrismarineGolem extends AbstractGolemServant {
     public final AnimationState thunderChargeAnimationState = new AnimationState();
     public final AnimationState thunderEndAnimationState = new AnimationState();
 
+    /** 当前正在播的雷暴段（照 SoarWingServant.lastAnimState）。 */
+    private AnimationState lastThunderAnimState;
+
+    /** 切段：把其它两段停掉、只留目标那一段（照 SoarWingServant.startOnlyAnimation）。 */
+    private void startOnlyThunderAnimation(AnimationState target) {
+        if (this.thunderStartAnimationState != target) {
+            this.thunderStartAnimationState.stop();
+        }
+        if (this.thunderChargeAnimationState != target) {
+            this.thunderChargeAnimationState.stop();
+        }
+        if (this.thunderEndAnimationState != target) {
+            this.thunderEndAnimationState.stop();
+        }
+        target.startIfStopped(this.tickCount);
+    }
+
     // ---- 施法状态（照 SoarWingServant:114-118 / 282-289 的 DATA_CAST 模式） ----
 
     /**
@@ -760,8 +777,11 @@ public class PrismarineGolem extends AbstractGolemServant {
     }
 
     public boolean canStartThunder() {
+        // 不再要求 !isAttackAnimating()：近战动画 40/31 tick、攻击间隔又短，
+        // 实测 attackAnim 有 95% 的时间是 true，1/120 概率几乎永远撞不上（用户 2026-12-09 日志）。
+        // 起手后 setCast(CAST_THUNDER) 会让近战 goal 立刻让位，动画由 aiStep 强制停掉。
         return this.isLightningEmpowered() && this.thunderCooldown <= 0 && !this.isThundering()
-                && !this.isCasting() && !this.isAttackAnimating()
+                && !this.isCasting()
                 && this.getTarget() != null && this.getTarget().isAlive();
     }
 
@@ -948,7 +968,8 @@ public class PrismarineGolem extends AbstractGolemServant {
         this.tickPrismarineAttack();
         // 攻击/践踏动画播完必须 stop()：AnimationState 播完后不会自动结束，
         // animate() 会一直把最后一帧（腿外八）应用下去（用户 2026-12-08 实测）。
-        if (!this.isAttackAnimating()) {
+        // 雷暴期间也要强制停，否则起手那一瞬间残留的近战动画会和雷暴三段叠加。
+        if (!this.isAttackAnimating() || this.isThundering()) {
             if (this.attackAnimationState.isStarted()) {
                 this.attackAnimationState.stop();
             }
@@ -999,6 +1020,30 @@ public class PrismarineGolem extends AbstractGolemServant {
                 this.stayIdleAnimationState.startIfStopped(this.tickCount);
             } else {
                 this.stayIdleAnimationState.stop();
+            }
+            // 雷暴三段：完全照 SoarWingServant:686-694 的惯例——每 tick 只 start 该播的那一个，
+            // 其余全部 stop；模型里对三个 state 都 animate，谁 start 谁动。
+            AnimationState wantThunder = null;
+            if (this.isThundering()) {
+                int thunderTick = this.getThunderTick();
+                if (thunderTick <= THUNDER_START_TICKS) {
+                    wantThunder = this.thunderStartAnimationState;
+                } else if (thunderTick <= THUNDER_CHARGE_TICKS + 1) {
+                    wantThunder = this.thunderChargeAnimationState;
+                } else {
+                    wantThunder = this.thunderEndAnimationState;
+                }
+            }
+            if (wantThunder != null) {
+                if (wantThunder != this.lastThunderAnimState) {
+                    this.startOnlyThunderAnimation(wantThunder);
+                    this.lastThunderAnimState = wantThunder;
+                } else if (!wantThunder.isStarted()) {
+                    wantThunder.startIfStopped(this.tickCount);
+                }
+            } else if (this.lastThunderAnimState != null) {
+                this.lastThunderAnimState.stop();
+                this.lastThunderAnimState = null;
             }
         }
     }
