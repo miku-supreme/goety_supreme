@@ -1,6 +1,8 @@
 package cn.blockforge.generated.goetysupreme.model;
 
-import net.minecraft.client.model.HumanoidModel;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
@@ -14,18 +16,35 @@ import net.minecraft.world.entity.LivingEntity;
 import cn.blockforge.generated.goetysupreme.GeneratedMod;
 
 /**
- * 黑大帅头盔模型（用户 2026-12-09 提供的 bbmodel，脚本自动转换）。
+ * 黑大帅头盔模型（用户 2026-12-09 提供的 bbmodel，脚本自动转换，勿手改）。
  *
- * <p>坐标系：bbmodel 的 x/z 已是中心对齐，y 向上；Minecraft 的 y 向下，所以 y 取负。
+ * <p>坐标系：bbmodel 的 x/z 已是中心对齐、y 向上；Minecraft 的 y 向下，所以 y 取负。
  * UV 是标准 box 展开（bbmodel 里 box_uv = true），由 east 面反推 texOffs。
+ *
+ * <p>用 {@link EntityModel} 而不是 {@code HumanoidModel}：HeadModel 的构造器会取
+ * hat/body/right_arm/left_arm/right_leg/left_leg，这个头盔只有 head，缺了会在渲染器构造时
+ * 抛「Failed to create model for goety_supreme:wither_warlord_servant」把客户端打崩。
  */
-public final class WitherWarlordHelmetModel extends HumanoidModel<LivingEntity> {
+public final class WitherWarlordHelmetModel extends EntityModel<LivingEntity> {
 
     public static final ModelLayerLocation LAYER = new ModelLayerLocation(
             ResourceLocation.fromNamespaceAndPath(GeneratedMod.MOD_ID, "wither_warlord_helmet"), "main");
 
+    public final ModelPart head;
+
     public WitherWarlordHelmetModel(ModelPart root) {
-        super(root);
+        this.head = root.getChild("head");
+    }
+
+    @Override
+    public void setupAnim(LivingEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks,
+            float netHeadYaw, float headPitch) {
+    }
+
+    @Override
+    public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight,
+            int packedOverlay, float red, float green, float blue, float alpha) {
+        this.head.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
     }
 
     public static LayerDefinition createBodyLayer() {
