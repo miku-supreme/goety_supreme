@@ -208,11 +208,15 @@ public final class WitherWarlordModel<T extends AbstractWitherWarlord> extends H
         this.animate(entity.greatLeapAnimationState, WitherWarlordAnimations.GREAT_LEAP, ageInTicks);
         this.animate(entity.cataclysmAnimationState, WitherWarlordAnimations.CATACLYSM, ageInTicks);
         this.animate(entity.deathAnimationState, WitherWarlordAnimations.DEATH, ageInTicks);
+        // 头部跟随视角（旧模型 setupAnim 末尾有这两行，重置时漏了 → 头不跟着看）。
+        this.head.yRot = netHeadYaw * (float) (Math.PI / 180.0);
+        this.head.xRot = headPitch * (float) (Math.PI / 180.0);
         // 刀鞘可见性 + 对位（照重置前的旧模型 setupAnim 末尾）：
         // 拔刀后（isBladeDrawn）或拔刀动画播完 → 刀鞘隐藏；可见且不在拔刀 → 对到刀身上。
         boolean drawFinished = entity.isDrawAnimating()
                 && entity.drawAnimationState.getAccumulatedTime() >= 2167L;
-        this.sheath.visible = !entity.isBladeDrawn() && !drawFinished;
+        // 死亡时刀鞘一律隐藏（旧模型 deathTime > 0 分支里的写法）。
+        this.sheath.visible = entity.deathTime <= 0 && !entity.isBladeDrawn() && !drawFinished;
         if (this.sheath.visible && !entity.isDrawAnimating()) {
             this.alignSheathToBlade();
         }
