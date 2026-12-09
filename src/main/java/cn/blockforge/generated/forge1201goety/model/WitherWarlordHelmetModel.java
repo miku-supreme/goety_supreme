@@ -2,7 +2,7 @@ package cn.blockforge.generated.goetysupreme.model;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
@@ -25,26 +25,13 @@ import cn.blockforge.generated.goetysupreme.GeneratedMod;
  * hat/body/right_arm/left_arm/right_leg/left_leg，这个头盔只有 head，缺了会在渲染器构造时
  * 抛「Failed to create model for goety_supreme:wither_warlord_servant」把客户端打崩。
  */
-public final class WitherWarlordHelmetModel extends EntityModel<LivingEntity> {
+public final class WitherWarlordHelmetModel extends HumanoidModel<LivingEntity> {
 
     public static final ModelLayerLocation LAYER = new ModelLayerLocation(
             ResourceLocation.fromNamespaceAndPath(GeneratedMod.MOD_ID, "wither_warlord_helmet"), "main");
 
-    public final ModelPart head;
-
     public WitherWarlordHelmetModel(ModelPart root) {
-        this.head = root.getChild("head");
-    }
-
-    @Override
-    public void setupAnim(LivingEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks,
-            float netHeadYaw, float headPitch) {
-    }
-
-    @Override
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight,
-            int packedOverlay, float red, float green, float blue, float alpha) {
-        this.head.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
+        super(root);
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -63,6 +50,13 @@ public final class WitherWarlordHelmetModel extends EntityModel<LivingEntity> {
         MeshDefinition mesh = new MeshDefinition();
         PartDefinition root = mesh.getRoot();
         PartDefinition head = root.addOrReplaceChild("head", CubeListBuilder.create(), PartPose.ZERO);
+        // HumanoidModel 构造器会取这 6 个骨骼，缺一个就抛异常把客户端打崩；这里给空壳。
+        root.addOrReplaceChild("hat", CubeListBuilder.create(), PartPose.ZERO);
+        root.addOrReplaceChild("body", CubeListBuilder.create(), PartPose.ZERO);
+        root.addOrReplaceChild("right_arm", CubeListBuilder.create(), PartPose.ZERO);
+        root.addOrReplaceChild("left_arm", CubeListBuilder.create(), PartPose.ZERO);
+        root.addOrReplaceChild("right_leg", CubeListBuilder.create(), PartPose.ZERO);
+        root.addOrReplaceChild("left_leg", CubeListBuilder.create(), PartPose.ZERO);
         head.addOrReplaceChild("p0", CubeListBuilder.create().texOffs(0, 0).addBox(-4F, -11F, -4F, 8F, 11F, 8F, new CubeDeformation(0.1F)), PartPose.ZERO);
         head.addOrReplaceChild("p1", CubeListBuilder.create().texOffs(32, 16).addBox(0F, -2F, 0F, 2F, 2F, 1F, new CubeDeformation(0F)), PartPose.offsetAndRotation(0F, -5F, -5F, 0.0873F, 0.0873F, -0.7854F));
         head.addOrReplaceChild("p2", CubeListBuilder.create().texOffs(32, 16).addBox(0F, -2F, 0F, 2F, 2F, 1F, new CubeDeformation(0F)), PartPose.offsetAndRotation(0F, -8F, -4.5F, 0F, 0F, -0.7854F));
