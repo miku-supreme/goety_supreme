@@ -20,7 +20,7 @@ public final class WitherWarlordHelmetLayer<T extends AbstractWitherWarlord,
         M extends WitherWarlordModel<T>> extends RenderLayer<T, M> {
 
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(
-            GeneratedMod.MOD_ID, "textures/models/armor/wither_warlord_layer_1.png");
+            GeneratedMod.MOD_ID, "textures/entity/hat.png");
 
     private final WitherWarlordHelmetModel model;
 
