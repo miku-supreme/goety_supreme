@@ -1395,7 +1395,8 @@ public abstract class AbstractWitherWarlord extends Summoned
         return SoundEvents.WITHER_DEATH;
     }
 
-    private static final int DEATH_ANIMATION_TICKS = 42;
+    /** 死亡动画时长：新动画（用户 2026-12-09 版）是 3.5417s = 71 tick，原来按旧动画写 42。 */
+    private static final int DEATH_ANIMATION_TICKS = 71;
 
     @Override
     public void tickDeath() {

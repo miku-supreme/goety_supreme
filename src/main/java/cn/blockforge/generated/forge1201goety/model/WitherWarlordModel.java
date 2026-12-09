@@ -52,7 +52,15 @@ public final class WitherWarlordModel<T extends AbstractWitherWarlord> extends H
 
     private final ModelPart root;
 
-    private boolean helmetEnabled = true;    // 源骨骼：整体
+    private boolean helmetEnabled = true;
+
+    /**
+     * 刀鞘挂在「军刀」节点下，不补偿就会飘在身体旁边、并且跟着刀一起甩
+     * （用户 2026-12-09：刀鞘一直在身上，战斗时也有）。照旧模型的补偿量。
+     */
+    private static final float SHEATH_ON_BLADE_DX = -9.0F;
+
+    private final float sheathRestX;    // 源骨骼：整体
     private final ModelPart upperBody;
     // 源骨骼：上半身
     private final ModelPart head;
@@ -110,6 +118,12 @@ public final class WitherWarlordModel<T extends AbstractWitherWarlord> extends H
         this.pants = this.root.getChild("裤子");
         this.rightLeg = this.root.getChild("右腿");
         this.leftLeg = this.root.getChild("左腿");
+        this.sheathRestX = this.sheath.x;
+    }
+
+    /** 把刀鞘对到刀身上（照旧模型：刀鞘是刀的子树，不补偿就会跟着刀甩）。 */
+    private void alignSheathToBlade() {
+        this.sheath.x = this.sheathRestX + SHEATH_ON_BLADE_DX;
     }
 
     /** 按源骨骼名取部件（残影快照用，照旧模型的 part(String)）。 */
@@ -194,6 +208,14 @@ public final class WitherWarlordModel<T extends AbstractWitherWarlord> extends H
         this.animate(entity.greatLeapAnimationState, WitherWarlordAnimations.GREAT_LEAP, ageInTicks);
         this.animate(entity.cataclysmAnimationState, WitherWarlordAnimations.CATACLYSM, ageInTicks);
         this.animate(entity.deathAnimationState, WitherWarlordAnimations.DEATH, ageInTicks);
+        // 刀鞘可见性 + 对位（照重置前的旧模型 setupAnim 末尾）：
+        // 拔刀后（isBladeDrawn）或拔刀动画播完 → 刀鞘隐藏；可见且不在拔刀 → 对到刀身上。
+        boolean drawFinished = entity.isDrawAnimating()
+                && entity.drawAnimationState.getAccumulatedTime() >= 2167L;
+        this.sheath.visible = !entity.isBladeDrawn() && !drawFinished;
+        if (this.sheath.visible && !entity.isDrawAnimating()) {
+            this.alignSheathToBlade();
+        }
     }
 
     @Override
