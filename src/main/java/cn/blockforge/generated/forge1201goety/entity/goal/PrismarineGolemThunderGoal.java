@@ -24,19 +24,25 @@ public class PrismarineGolemThunderGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        if (!this.golem.canStartThunder()) {
+        // 这个 goal 只负责「抽签」：每 tick 1/120 抽中就把雷暴排进队列，
+        // 真正起手由 PrismarineGolem.aiStep 在平A 动画放完之后执行
+        // （照 AbstractWildMage.flushQueuedCast:807-817 的排队思路）。
+        if (!this.golem.isLightningEmpowered() || this.golem.thunderQueued
+                || this.golem.thunderCooldown > 0 || this.golem.isThundering()) {
             return false;
         }
-        return this.golem.getRandom().nextInt(PrismarineGolem.THUNDER_CHANCE) == 0;
+        if (this.golem.getRandom().nextInt(PrismarineGolem.THUNDER_CHANCE) == 0) {
+            this.golem.queueThunder();
+        }
+        return false;
     }
 
     @Override
     public void start() {
-        this.golem.startThunderAttack();
     }
 
     @Override
     public boolean canContinueToUse() {
-        return this.golem.isThundering();
+        return false;
     }
 }

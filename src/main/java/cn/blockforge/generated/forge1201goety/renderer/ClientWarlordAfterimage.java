@@ -47,12 +47,9 @@ public final class ClientWarlordAfterimage {
 
     private static final Map<Integer, Trail> TRAILS = new HashMap<>();
 
-    private static final List<String> PART_NAMES = List.of(
-            "all", "upper_body", "head", "netherite_helmet",
-            "right_arm", "right_arm_swing", "saber", "sheath", "right_shoulder",
-            "left_arm", "left_shoulder", "left_shoulder_cloth", "cape",
-            "pants", "right_leg", "left_leg",
-            "skirt_group", "skirt_left", "skirt_right");
+    /** 骨架名直接取新模型的源骨骼名（中文），旧模型的英文名在新模型里已经不存在。 */
+    private static final List<String> PART_NAMES =
+            java.util.Arrays.asList(cn.blockforge.generated.goetysupreme.model.WitherWarlordModel.PART_NAMES);
 
     private static final class Trail {
         final List<Pair<Vec3, ModelSnapshot>> snapshots = new ArrayList<>();

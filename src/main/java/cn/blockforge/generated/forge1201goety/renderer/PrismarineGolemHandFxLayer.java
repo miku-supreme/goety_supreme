@@ -24,8 +24,11 @@ import org.joml.Vector3f;
 public class PrismarineGolemHandFxLayer extends RenderLayer<PrismarineGolem,
         PrismarineGolemModel<PrismarineGolem>> {
 
-    /** 手臂根部到「手心」的偏移（像素，手臂模型长 20px，取中段）。 */
-    private static final float HAND_OFFSET_Y = 12.0F / 16.0F;
+    /**
+     * 手臂根部到「手心上方」的偏移（像素）。手臂模型长 20px，
+     * 用户口径（2026-12-09）：蓄力粒子要在**手上面**，不是嵌在手里面。
+     */
+    private static final float HAND_OFFSET_Y = 20.0F / 16.0F;
 
     public PrismarineGolemHandFxLayer(
             RenderLayerParent<PrismarineGolem, PrismarineGolemModel<PrismarineGolem>> parent) {

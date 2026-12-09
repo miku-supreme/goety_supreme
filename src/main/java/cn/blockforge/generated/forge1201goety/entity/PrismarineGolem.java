@@ -473,8 +473,10 @@ public class PrismarineGolem extends AbstractGolemServant {
             server.sendParticles(new com.Polarice3.Goety.client.particles.SmashParticleOption(
                             color, (float) radius * 0.9F, 10),
                     hitX, hitY + 0.05D, hitZ, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+            // 第 5 个参数是**绑定实体 id**，传正数会让风环跑到那个 id 的生物身上（用户 2026-12-09 实测
+            // 风旋位置变成附近别的敌对生物）。传 -1 表示不绑定（照 Goety PotionEvents:492 的写法）。
             com.Polarice3.Goety.utils.ServerParticleUtil.windShockwaveParticle(server, color,
-                    (float) radius, 0.0F, 12, new Vec3(hitX, hitY + 0.05D, hitZ));
+                    (float) radius, 0.0F, -1, new Vec3(hitX, hitY + 0.05D, hitZ));
             // 红石巨兽那种圆球扩散（SphereExplodeParticleOption），颜色换成海晶石青绿。
             server.sendParticles(new com.Polarice3.Goety.client.particles.SphereExplodeParticleOption(
                             0.42F, 0.73F, 0.68F, (float) radius, 1),
@@ -701,6 +703,8 @@ public class PrismarineGolem extends AbstractGolemServant {
     public static final float THUNDER_SMASH_MAX_HEALTH_PERCENT = 0.10F;
     /** 砸击半径（用户口径 5 格）。 */
     public static final double THUNDER_SMASH_RADIUS = 5.0D;
+    /** 砸下那一帧相对「蓄力结束」的偏移：用户口径 0.75 秒 = 15 tick。 */
+    public static final int THUNDER_SMASH_TICK = 15;
     /** 技能冷却（用户口径 10 秒）。 */
     public static final int THUNDER_COOLDOWN_TICKS = 200;
     /** 每 tick 使用概率 1/120（用户口径）。 */
@@ -748,6 +752,10 @@ public class PrismarineGolem extends AbstractGolemServant {
 
     public int thunderCooldown;
     private boolean thunderImpactDone;
+    /** 抽中了但还在忙（平A/别的施法），等空闲立刻起手。 */
+    public boolean thunderQueued;
+    /** 蓄力期间锁定的朝向，砸下那一下才允许转（用户 2026-12-09）。 */
+    private float thunderLockedYaw;
 
     public int getThunderTick() {
         return this.entityData.get(DATA_THUNDER_TICK);
@@ -777,12 +785,16 @@ public class PrismarineGolem extends AbstractGolemServant {
     }
 
     public boolean canStartThunder() {
-        // 不再要求 !isAttackAnimating()：近战动画 40/31 tick、攻击间隔又短，
-        // 实测 attackAnim 有 95% 的时间是 true，1/120 概率几乎永远撞不上（用户 2026-12-09 日志）。
-        // 起手后 setCast(CAST_THUNDER) 会让近战 goal 立刻让位，动画由 aiStep 强制停掉。
+        // 必须等平A 动画放完再起手，否则会打断平A（用户 2026-12-09）。
+        // 抽中之后靠 thunderQueued 排队，空闲的第一时间就放，所以不会像之前那样撞不上。
         return this.isLightningEmpowered() && this.thunderCooldown <= 0 && !this.isThundering()
-                && !this.isCasting()
+                && !this.isCasting() && !this.isAttackAnimating()
                 && this.getTarget() != null && this.getTarget().isAlive();
+    }
+
+    /** 抽中雷暴（照 AbstractWildMage.flushQueuedCast:807-817 的排队思路：抽中就记下，空闲立刻放）。 */
+    public void queueThunder() {
+        this.thunderQueued = true;
     }
 
     public void startThunderAttack() {
@@ -792,6 +804,9 @@ public class PrismarineGolem extends AbstractGolemServant {
         this.setThunderTick(0);
         this.setCast(CAST_THUNDER);
         this.thunderImpactDone = false;
+        this.thunderQueued = false;
+        // 蓄力期间朝向锁死（用户 2026-12-09：蓄力时视角不移动，砸下才动）。
+        this.thunderLockedYaw = this.getYRot();
         this.getNavigation().stop();
         Vec3 motion = this.getDeltaMovement();
         this.setDeltaMovement(0.0D, motion.y, 0.0D);
@@ -812,8 +827,9 @@ public class PrismarineGolem extends AbstractGolemServant {
             if (tick >= THUNDER_TRAP_START_TICK && tick <= THUNDER_CHARGE_TICKS) {
                 this.spawnThunderTrap();
             }
-            // 蓄力结束的那一 tick 重重砸下。
-            if (tick == THUNDER_CHARGE_TICKS + 1 && !this.thunderImpactDone) {
+            // 蓄力结束 + 12 tick 才真正砸下：动画「结束」段里 Waist 是在 0.625s（12 tick）
+            // 从 -11° 猛转到 +35°，砸下判定要对齐那一帧（用户 2026-12-09：时机和动画不符）。
+            if (tick == THUNDER_CHARGE_TICKS + 1 + THUNDER_SMASH_TICK && !this.thunderImpactDone) {
                 this.thunderImpactDone = true;
                 this.performThunderSmash();
             }
@@ -884,9 +900,13 @@ public class PrismarineGolem extends AbstractGolemServant {
 
     /** 砸下：攻击力 × 1.25 + 10 点雷电 + 10% 目标最大生命，半径 5 格。 */
     private void performThunderSmash() {
-        double cx = this.getX();
+        // 落点在身体前面 1 格（用户 2026-12-09），不是脚下。
+        Vec3 look = this.getLookAngle();
+        Vec3 flat = new Vec3(look.x, 0.0D, look.z);
+        flat = flat.lengthSqr() < 1.0E-6D ? new Vec3(0.0D, 0.0D, 1.0D) : flat.normalize();
+        double cx = this.getX() + flat.x * 1.0D;
         double cy = this.getY() + 1.0D;
-        double cz = this.getZ();
+        double cz = this.getZ() + flat.z * 1.0D;
         net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(
                 cx - THUNDER_SMASH_RADIUS, cy - 3.0D, cz - THUNDER_SMASH_RADIUS,
                 cx + THUNDER_SMASH_RADIUS, cy + 4.0D, cz + THUNDER_SMASH_RADIUS);
@@ -902,7 +922,7 @@ public class PrismarineGolem extends AbstractGolemServant {
                             color, (float) THUNDER_SMASH_RADIUS * 0.9F, 10),
                     cx, cy, cz, 1, 0.0D, 0.0D, 0.0D, 0.0D);
             com.Polarice3.Goety.utils.ServerParticleUtil.windShockwaveParticle(server, color,
-                    (float) THUNDER_SMASH_RADIUS, 0.0F, 14, new Vec3(cx, cy, cz));
+                    (float) THUNDER_SMASH_RADIUS, 0.0F, -1, new Vec3(cx, cy, cz));
             server.sendParticles(new com.Polarice3.Goety.client.particles.SphereExplodeParticleOption(
                             0.42F, 0.73F, 0.68F, (float) THUNDER_SMASH_RADIUS, 1),
                     cx, cy, cz, 1, 0.0D, 0.0D, 0.0D, 0.0D);
@@ -979,7 +999,13 @@ public class PrismarineGolem extends AbstractGolemServant {
         }
         this.tickThunderAttack();
         if (!this.level().isClientSide()) {
-            // 读条期间原地锁：每 tick 压掉导航和水平动量（用户口径：蓄力时站着）。
+            // 排队起手：goal 只负责按 1/120 抽签，真正起手放在这里——
+            // 抽中后一直等到平A 动画放完（canStartThunder 里的 !isAttackAnimating），
+            // 所以既不会打断平A，也不会像纯概率那样几乎撞不上（照 AbstractWildMage.flushQueuedCast）。
+            if (this.thunderQueued && this.canStartThunder()) {
+                this.startThunderAttack();
+            }
+            // 读条期间原地锁 + 朝向锁死；砸下那一 tick（thunderImpactDone）起解锁，允许转向目标。
             if (this.isThundering()) {
                 if (this.getNavigation().isInProgress()) {
                     this.getNavigation().stop();
@@ -987,6 +1013,15 @@ public class PrismarineGolem extends AbstractGolemServant {
                 Vec3 lockedMotion = this.getDeltaMovement();
                 if (Math.abs(lockedMotion.x) > 1.0E-3D || Math.abs(lockedMotion.z) > 1.0E-3D) {
                     this.setDeltaMovement(0.0D, lockedMotion.y, 0.0D);
+                }
+                if (!this.thunderImpactDone) {
+                    // 视角锁到「下砸动画开始」那一刻（用户 2026-12-09：下砸动画一开始就允许转向）。
+                    boolean smashStarted = this.getThunderTick() > THUNDER_CHARGE_TICKS + 1;
+                    if (!smashStarted) {
+                        this.setYRot(this.thunderLockedYaw);
+                        this.setYHeadRot(this.thunderLockedYaw);
+                        this.yBodyRot = this.thunderLockedYaw;
+                    }
                 }
             }
             this.tickLightningEmpowerment();
