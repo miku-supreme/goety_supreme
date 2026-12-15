@@ -162,11 +162,20 @@ final class PlayerMobServantStorage {
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET,
     };
 
+    private boolean isHeadBannerLocked() {
+        return mob.getItemBySlot(EquipmentSlot.HEAD).getItem()
+                instanceof net.minecraft.world.item.BannerItem;
+    }
+
     public void tryUpgradeGearFromStorage() {
         if (mob.level().isClientSide || mob.eatingBite) {
             return;
         }
         for (EquipmentSlot slot : ARMOR_SLOTS) {
+            if (slot == EquipmentSlot.HEAD && isHeadBannerLocked()) {
+                // 头上戴着旗帜时不允许背包里的头盔把它顶掉。
+                continue;
+            }
             int best = -1;
             double bestScore = 0.0D;
             for (int i = 0; i < mob.servantStorage.getContainerSize(); i++) {
@@ -228,6 +237,32 @@ final class PlayerMobServantStorage {
         if (mob.isUsingItem() && !held.isEmpty()) {
             return;
         }
+
+        LivingEntity target = mob.getTarget();
+        if (PlayerMobServant.isMeleeWeapon(held)
+                && target != null && target.isAlive()
+                && mob.isValidCombatTargetForGoal(target)
+                && mob.distanceToSqr(target) > 8.0D * 8.0D) {
+            int bestRanged = -1;
+            double bestRangedScore = Double.NEGATIVE_INFINITY;
+            for (int i = 0; i < mob.servantStorage.getContainerSize(); i++) {
+                ItemStack candidate = mob.servantStorage.getItem(i);
+                int candidateClass = PlayerMobServantGoals.PlayerMobPickupGoal.weaponClassOf(candidate);
+                if (candidateClass != 1 && candidateClass != 2 && candidateClass != 3) {
+                    continue;
+                }
+                double score = PlayerMobServantGoals.PlayerMobPickupGoal.weaponScore(candidate);
+                if (score > bestRangedScore) {
+                    bestRangedScore = score;
+                    bestRanged = i;
+                }
+            }
+            if (bestRanged >= 0) {
+                swapStorageWithEquipment(bestRanged, EquipmentSlot.MAINHAND);
+                return;
+            }
+        }
+
         int heldClass = PlayerMobServantGoals.PlayerMobPickupGoal.weaponClassOf(held);
         int best = -1;
         double bestScore = 0.0D;

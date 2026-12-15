@@ -142,7 +142,7 @@ final class PlayerMobWandCastBegin {
         if (aim != null && aim.isAlive()) {
             goal.snapLookAt(goal.mob, aim, goal.castingAimYawOffset);
         }
-        goal.castingSneakBranch = goal.shouldSneakCast(goal.castingFocus, goal.castingWand, goal.castingSpell);
+        goal.castingSneakBranch = goal.shouldSneakCast(entry, goal.castingFocus, goal.castingWand, goal.castingSpell);
         goal.castingInvasionCleanup = goal.isInvasionCleanupCast(goal.castingFocus, goal.castingSpell);
         goal.mob.setWandSneakCast(goal.castingSneakBranch);
         if (goal.castTotal <= 0) {

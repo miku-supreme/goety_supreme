@@ -11,6 +11,11 @@ public final class AllianceRingGuard {
     }
 
     public static Boolean safeAllianceAnswer(IOwned self, Entity entity) {
+        // Goety Owned.isAlliedTo 会把 null 实体原样传给原版 Entity.isAlliedTo，原版直接
+        // 调用 getTeam() 导致空指针（五头鲨等 Owned 系召唤物可触发）。null 不可能是盟友。
+        if (entity == null) {
+            return Boolean.FALSE;
+        }
         LivingEntity owner = self.getTrueOwner();
         if (owner == null || owner == (Object) self) {
             return null;

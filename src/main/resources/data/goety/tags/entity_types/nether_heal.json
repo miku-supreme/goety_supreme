@@ -68,6 +68,14 @@
     {
       "id": "goety_supreme:flying_fireball_servant",
       "required": false
+    },
+    {
+      "id": "goety_supreme:serpon_chariot_servant",
+      "required": false
+    },
+    {
+      "id": "goety_supreme:serpon_crossbow_turret_servant",
+      "required": false
     }
   ]
 }

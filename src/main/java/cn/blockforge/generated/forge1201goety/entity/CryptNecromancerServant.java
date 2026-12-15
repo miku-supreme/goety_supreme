@@ -88,6 +88,7 @@ public class CryptNecromancerServant extends AbstractCairnNecromancer {
 
     public CryptNecromancerServant(EntityType<? extends CryptNecromancerServant> type, Level level) {
         super(type, level);
+        setMaxUpStep(1.0F);
     }
 
     public static AttributeSupplier.Builder createAttributes() {

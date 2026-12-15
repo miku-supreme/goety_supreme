@@ -44,6 +44,7 @@ import cn.blockforge.generated.goetysupreme.entity.MutantZombieServant;
 import cn.blockforge.generated.goetysupreme.util.OwnerBoundLoot;
 import cn.blockforge.generated.goetysupreme.entity.RagingStarServant;
 import cn.blockforge.generated.goetysupreme.util.RagingStarSupport;
+import cn.blockforge.generated.goetysupreme.util.GoetyStaffGuard;
 import cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper;
 
 public class GoetyZombieServant extends ZombieServant implements RagingStarServant {
@@ -316,7 +317,7 @@ public class GoetyZombieServant extends ZombieServant implements RagingStarServa
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         ItemStack held = player.getItemInHand(hand);
         if (isRagingStarred() && getTrueOwner() == player && player.isShiftKeyDown()
-                && isOffhandWeapon(held)) {
+                && isOffhandWeapon(held) && !GoetyStaffGuard.isGoetyStaff(player.getOffhandItem())) {
             if (!level().isClientSide()) {
                 ItemStack previous = getItemBySlot(EquipmentSlot.OFFHAND);
                 setItemSlot(EquipmentSlot.OFFHAND, held.copyWithCount(1));

@@ -62,6 +62,8 @@
     "CataclysmCindariaServantPotencyMixin",
     "CataclysmEliteDraugrServantPotencyMixin",
     "GoetySummonSpellPotencyMixin",
+    "GoetySkeletonSpellWarlordCountMixin",
+    "GoetyRazorWindHellfireMixin",
     "CataclysmDraugrSoulArrowDamageMixin",
     "CataclysmProwlerMissileDamageMixin",
     "GoetyNecromancerIdleSummonMixin",
@@ -94,6 +96,8 @@
   ],
   "client": [
     "HauntedSkullProjectileRenderScaleMixin",
+    "CursedKnightLegacyArmorTextureMixin",
+    "CursedPaladinLegacyArmorTextureMixin",
     "GoetyPostBossMusicMixin",
     "HauntedArmorSpearPoseMixin",
     "HumanoidFellSpearPoseMixin",

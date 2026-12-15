@@ -7,6 +7,8 @@ public final class ResearchList {
 
     public static final Research BYGONE = new Research();
 
+    public static final Research TERMINUS = new Research();
+
     private ResearchList() {
     }
 }

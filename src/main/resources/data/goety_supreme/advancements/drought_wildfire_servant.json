@@ -1,0 +1,28 @@
+{
+  "parent": "goety_supreme:root",
+  "criteria": {
+    "summon_drought_wildfire_servant": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "jerotesvillage:drought_wildfire_shield"
+    },
+    "title": {
+      "translate": "advancements.goety_supreme.drought_wildfire_servant.title"
+    },
+    "description": {
+      "translate": "advancements.goety_supreme.drought_wildfire_servant.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "summon_drought_wildfire_servant"
+    ]
+  ]
+}

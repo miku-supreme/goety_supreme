@@ -55,6 +55,15 @@ public final class WitherWarlordHelmetItem extends ArmorItem implements ICurioIt
         return super.damageItem(stack, amount, entity, onBroken);
     }
 
+    /**
+     * 原始 JSON 的逐面 UV 烘焙在方块图集；护甲消费者必须绑定同一图集。
+     */
+    @Override
+    public String getArmorTexture(ItemStack stack, net.minecraft.world.entity.Entity entity,
+            EquipmentSlot slot, String type) {
+        return "minecraft:textures/atlas/blocks.png";
+    }
+
     @Override
     public void initializeClient(Consumer<IClientItemExtensions> consumer) {
         super.initializeClient(consumer);

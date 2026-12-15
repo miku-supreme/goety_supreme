@@ -594,20 +594,34 @@ public class Ifrit extends net.minecraft.world.entity.monster.Monster {
 
     /** 死亡粒子只放一次（原因见 tickDeath 上的注释）。 */
     private boolean deathParticlesDone;
+    private boolean infernalMaskDropped;
 
-    /**
-     * 死亡烟尘：64 圈向外扩散的浓烟与火焰，和 WitherWarlord.die 完全一样（粒子、数量、半径、速度都不改）。
-     *
-     * <p>【关键】亲王的 {@code actuallyHurt} 走 {@code SupremeBossHurt.hurt}，那里只 {@code setHealth(...)}，
-     * **不会调用 {@code die()}**（那是 {@code LivingEntity} 默认 {@code actuallyHurt} 才调的）。
-     * 真正会被调用的是 {@code tickDeath()}，所以死亡表现挂在这里，{@code die} 只作兜底。
-     */
+    /** 死亡动画时长（刻）：clips/ifrit.json 的 death 片段 len=64，照 AbstractWitherWarlord 的延长方式。 */
+    private static final int DEATH_ANIMATION_TICKS = 64;
+
+    /** 烟尘在死亡时播放一次，面具等到动画末刻才掉落。 */
     @Override
     public void tickDeath() {
         if (!this.level().isClientSide && !isClone()) {
             this.spawnDeathSmoke();
         }
-        super.tickDeath();
+        // 原版 LivingEntity.tickDeath 在 deathTime==20 就移除，clips/ifrit.json 的 death 长 64 刻；
+        // 照 AbstractWitherWarlord.tickDeath：等死亡动画播完再广播事件 60 并移除。IfritClone 继承本方法。
+        ++this.deathTime;
+        if (this.deathTime >= DEATH_ANIMATION_TICKS
+                && !this.level().isClientSide && !this.isRemoved()) {
+            this.dropInfernalMask();
+            this.level().broadcastEntityEvent(this, (byte) 60);
+            this.remove(Entity.RemovalReason.KILLED);
+        }
+    }
+
+    private void dropInfernalMask() {
+        if (this.isClone() || this.infernalMaskDropped) {
+            return;
+        }
+        this.infernalMaskDropped = true;
+        this.spawnAtLocation(new net.minecraft.world.item.ItemStack(GeneratedMod.INFERNAL_MASK.get()));
     }
 
     private void spawnDeathSmoke() {
@@ -639,7 +653,6 @@ public class Ifrit extends net.minecraft.world.entity.monster.Monster {
             this.spawnDeathSmoke();
             IfritGrandCurtain.endHook(this);
             IfritClones.poofAllClones(this);
-            this.spawnAtLocation(new net.minecraft.world.item.ItemStack(GeneratedMod.INFERNAL_MASK.get()));
         }
         super.die(cause);
     }
@@ -1129,4 +1142,3 @@ public class Ifrit extends net.minecraft.world.entity.monster.Monster {
         }
     }
 }
-

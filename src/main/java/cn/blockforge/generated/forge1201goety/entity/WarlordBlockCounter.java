@@ -95,6 +95,13 @@ import cn.blockforge.generated.goetysupreme.mixin.GoetyWarlordHellfirePillarMixi
 
 final class WarlordBlockCounter {
 
+    /**
+     * COUNTER_CHARGE 动画的关键帧：0~0.75s 是收刀/抬身蓄力，1.5s 前上半身只是 +45° 预备；
+     * 1.5s（30 tick）才是上半身、军刀、右腿真正前探突进的帧。
+     * 冲刺位移与首击都必须等这一帧，不能一触发就冲出去。
+     */
+    private static final int COUNTER_CHARGE_LUNGE_TICK = 30;
+
     private WarlordBlockCounter() {
     }
 
@@ -184,13 +191,13 @@ final class WarlordBlockCounter {
         warlord.dashHits = 0;
         warlord.faceTowards(target);
         warlord.getNavigation().stop();
-        Vec3 away = warlord.position().subtract(target.position());
-        Vec3 horizontal = new Vec3(away.x, 0.0D, away.z);
-        if (horizontal.lengthSqr() < 1.0E-6D) {
-            horizontal = new Vec3(0.0D, 0.0D, 1.0D);
-        }
-        horizontal = horizontal.normalize();
-        warlord.setDeltaMovement(horizontal.x * 0.35D, 0.42D, horizontal.z * 0.35D);
+        // 前摇期间不出冲速、不出起冲音效/粒子；等 1.5s 突进帧再冲。
+        warlord.setDeltaMovement(Vec3.ZERO);
+        warlord.fallDistance = 0.0F;
+    }
+
+    /** 原来放在 startBlockDash 里的起冲音效与烈焰/熔岩喷发，原样挪到 1.5s 突进帧播放。 */
+    private static void playDashLungeEffects(AbstractWitherWarlord warlord) {
         warlord.playSound(SoundEvents.WITHER_SHOOT, 2.0F, 0.6F);
         if (warlord.level() instanceof ServerLevel server) {
             server.sendParticles(ParticleTypes.FLAME,
@@ -209,6 +216,19 @@ final class WarlordBlockCounter {
             warlord.endSkill(80);
             return;
         }
+        warlord.dashTicks++;
+        if (warlord.dashHits == 0 && warlord.dashTicks < COUNTER_CHARGE_LUNGE_TICK) {
+            // 0~29 tick：蓄力前摇。原地定住、面向目标，只播 COUNTER_CHARGE 的收刀/抬身/抬腿动作；
+            // 不向前冲、不结算伤害、不产生冲刺粒子。
+            warlord.faceTowards(target);
+            warlord.lockInPlace();
+            warlord.setDeltaMovement(Vec3.ZERO);
+            warlord.fallDistance = 0.0F;
+            return;
+        }
+        if (warlord.dashHits == 0 && warlord.dashTicks == COUNTER_CHARGE_LUNGE_TICK) {
+            playDashLungeEffects(warlord);
+        }
         if (warlord.level() instanceof ServerLevel fire) {
             fire.sendParticles(ParticleTypes.FLAME,
                     warlord.getX(), warlord.getY(0.9D), warlord.getZ(), 10, 0.42D, 0.55D, 0.42D, 0.05D);
@@ -217,7 +237,6 @@ final class WarlordBlockCounter {
             fire.sendParticles(ParticleTypes.SMOKE,
                     warlord.getX(), warlord.getY(1.1D), warlord.getZ(), 5, 0.32D, 0.4D, 0.32D, 0.01D);
         }
-        warlord.dashTicks++;
         if (warlord.dashHits < AbstractWitherWarlord.BLOCK_MAX_HITS) {
             double dist = warlord.distanceTo(target);
             if (dist > AbstractWitherWarlord.BLOCK_DASH_REACH) {
@@ -231,9 +250,12 @@ final class WarlordBlockCounter {
                 }
                 warlord.fallDistance = 0.0F;
             } else if (warlord.dashHits == 0) {
+                // 目标提前进入 2.5 格也先停在原地等 1.5s 突进帧（30 tick），不能当帧就结算。
                 warlord.setDeltaMovement(Vec3.ZERO);
-                warlord.strikeDashTarget();
-                warlord.dashTicks = 0;
+                if (warlord.dashTicks >= COUNTER_CHARGE_LUNGE_TICK) {
+                    warlord.strikeDashTarget();
+                    warlord.dashTicks = 0;
+                }
             } else if (warlord.dashTicks >= AbstractWitherWarlord.BLOCK_DASH_HIT_GAP) {
                 warlord.strikeDashTarget();
             }

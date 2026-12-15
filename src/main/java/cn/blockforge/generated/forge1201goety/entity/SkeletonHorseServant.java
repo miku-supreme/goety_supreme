@@ -62,6 +62,24 @@ import cn.blockforge.generated.goetysupreme.mixin.GoetyMountReachMixin;
 public class SkeletonHorseServant extends Summoned
         implements PlayerRideable, PlayerRideableJumping {
 
+    /**
+     * 照 Goety 的仆从坐骑口径：{@code IServant.isAbleToRide} 的最后一条分支是
+     * {@code servant.canBeRidden(rider)}，默认返回 false，所以自家的其它仆从
+     * （比如玩家生物仆从）用命令聚晶点它时永远骑不上去。这里放开：同主人 / 玩家都可以骑。
+     */
+    @Override
+    public boolean canBeRidden(net.minecraft.world.entity.LivingEntity rider) {
+        if (this.getFirstPassenger() != null) {
+            return false;
+        }
+        if (rider instanceof net.minecraft.world.entity.player.Player) {
+            return true;
+        }
+        return rider instanceof com.Polarice3.Goety.api.entities.IOwned owned
+                && owned.getTrueOwner() != null
+                && owned.getTrueOwner() == this.getTrueOwner();
+    }
+
     @Override
     public int getSummonLimit(net.minecraft.world.entity.LivingEntity owner) {
         return cn.blockforge.generated.goetysupreme.util.ServantLimits.limitFor(this.getType());

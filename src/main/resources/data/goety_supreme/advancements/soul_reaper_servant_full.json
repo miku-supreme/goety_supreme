@@ -1,0 +1,28 @@
+{
+  "parent": "goety_supreme:soul_reaper_servant",
+  "criteria": {
+    "slay_wight_with_full_soul_reaper": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "goety:shadow_essence"
+    },
+    "title": {
+      "translate": "advancements.goety_supreme.soul_reaper_servant_full.title"
+    },
+    "description": {
+      "translate": "advancements.goety_supreme.soul_reaper_servant_full.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "slay_wight_with_full_soul_reaper"
+    ]
+  ]
+}

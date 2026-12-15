@@ -3,6 +3,8 @@ package cn.blockforge.generated.goetysupreme.entity;
 import cn.blockforge.generated.goetysupreme.config.GolemServantConfig;
 import cn.blockforge.generated.goetysupreme.entity.goal.PrismarineGolemAttackGoal;
 import cn.blockforge.generated.goetysupreme.entity.goal.PrismarineGolemRoarGoal;
+import cn.blockforge.generated.goetysupreme.GeneratedMod;
+import cn.blockforge.generated.goetysupreme.util.ServantFeedHeal;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -55,6 +57,10 @@ public class PrismarineGolem extends AbstractGolemServant {
     public static final float STOMP_DAMAGE_MULTIPLIER = 1.25F;
     /** 咆哮伤害 = 攻击力 × 40%。 */
     public static final float ROAR_DAMAGE_SCALE = 0.4F;
+    /** 咆哮伤害/音效从第几 tick 触发：咆哮动画 Head 在 0.9167s（≈18 tick）才甩下来「吼」，之前伤害会先于动作。 */
+    public static final int ROAR_DAMAGE_TICK = 18;
+    /** 用户确认：蓄力音效空间传播 48 格。 */
+    public static final double THUNDER_CHARGE_SOUND_RANGE = 48.0D;
     /** 脱战多久后重新发现敌人才允许咆哮（用户口径：10 秒）。 */
     public static final int ROAR_OUT_OF_COMBAT_TICKS = 200;
     /** 战斗态纹理切换：有目标就切。 */
@@ -62,9 +68,13 @@ public class PrismarineGolem extends AbstractGolemServant {
 
     private int attackVariant = ATTACK_VARIANT_SWEEP;
     private boolean attackImpactDone;
+    /** 主骑手挥手（左键）的上升沿检测，避免一次挥动触发多次攻击（用户 2026-12-10）。 */
+    private boolean lastRiderSwung;
     private int roarCooldown;
     private int outOfCombatTicks;
     private boolean roaredThisCombat;
+    /** 咆哮计时：-1 = 没在咆哮，0 起递增，到 ROAR_DAMAGE_TICK 触发伤害/音效。 */
+    private int roarTick = -1;
 
     /** 渲染/动画使用的状态。 */
     public final AnimationState idleAnimationState = new AnimationState();
@@ -73,6 +83,80 @@ public class PrismarineGolem extends AbstractGolemServant {
     public final AnimationState stompAnimationState = new AnimationState();
     public final AnimationState roarAnimationState = new AnimationState();
     public final AnimationState deathAnimationState = new AnimationState();
+    public final AnimationState activationAnimationState = new AnimationState();
+    /** 用户附件：激活 2.375 秒，向上取整到完整游戏刻；死亡 3.25 秒。 */
+    public static final int ACTIVATION_TICKS = (int) Math.ceil(2.375D * 20);
+    public static final int DEATH_TICKS = (int) (3.25D * 20);
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> DATA_ACTIVATION_TICKS =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(
+                    PrismarineGolem.class, net.minecraft.network.syncher.EntityDataSerializers.INT);
+
+    public boolean isActivating() {
+        return this.entityData.get(DATA_ACTIVATION_TICKS) > 0;
+    }
+
+    public int getActivationElapsedTicks() {
+        return ACTIVATION_TICKS - this.entityData.get(DATA_ACTIVATION_TICKS);
+    }
+
+    /** 只由建造入口调用；自然加载已有巨像不会重新苏醒。 */
+    public void beginActivation() {
+        this.entityData.set(DATA_ACTIVATION_TICKS, ACTIVATION_TICKS);
+        this.getNavigation().stop();
+    }
+
+    @Override
+    protected boolean isImmobile() {
+        return super.isImmobile() || this.isActivating();
+    }
+
+    private final class ActivationGoal extends net.minecraft.world.entity.ai.goal.Goal {
+        private ActivationGoal() {
+            // 照 MutantSnowGolemServant.SummoningGoal：只在苏醒期间占住动作控制。
+            this.setFlags(java.util.EnumSet.of(Flag.MOVE, Flag.LOOK, Flag.JUMP));
+        }
+        @Override public boolean canUse() { return PrismarineGolem.this.isActivating(); }
+        @Override public boolean canContinueToUse() { return this.canUse(); }
+        @Override public boolean requiresUpdateEveryTick() { return true; }
+        @Override public void tick() { PrismarineGolem.this.getNavigation().stop(); }
+    }
+
+    /** 有主巨像材料掉落；范围来自用户口径，不叠加抢夺。 */
+    @Override
+    public void dropCustomDeathLoot(net.minecraft.world.damagesource.DamageSource source,
+                                    int looting, boolean recentlyHit) {
+        super.dropCustomDeathLoot(source, looting, recentlyHit);
+        if (!this.level().isClientSide() && this.getOwnerId() != null) {
+            this.spawnAtLocation(new ItemStack(Items.PRISMARINE, 8 + this.random.nextInt(9)), 0.3F);
+            this.spawnAtLocation(new ItemStack(Items.PRISMARINE_BRICKS, 4 + this.random.nextInt(5)), 0.3F);
+            this.spawnAtLocation(new ItemStack(GeneratedMod.PRISMARINE_CORE.get()), 0.3F);
+        }
+    }
+
+    @Override
+    public void tickDeath() {
+        ++this.deathTime;
+        // 事件 60 已被巨像咆哮占用，使用原版死亡粒子事件 20。
+        if (this.deathTime >= DEATH_TICKS && !this.level().isClientSide() && !this.isRemoved()) {
+            if (this.getOwnerId() != null) {
+                ItemStack skull = new ItemStack(GeneratedMod.PRISMARINE_GOLEM_SKULL_ITEM.get());
+                LivingEntity owner = this.getTrueOwner();
+                cn.blockforge.generated.goetysupreme.item.PrismarineGolemSkullItem.setOwnerData(
+                        skull, this.getOwnerId(), owner == null ? "" : owner.getDisplayName().getString());
+                if (this.getCustomName() != null) {
+                    cn.blockforge.generated.goetysupreme.item.PrismarineGolemSkullItem.setCustomName(
+                            this.getCustomName().getString(), skull);
+                }
+                net.minecraft.world.entity.item.ItemEntity item = this.spawnAtLocation(skull);
+                if (item != null) {
+                    item.setExtendedLifetime();
+                }
+            }
+            this.level().broadcastEntityEvent(this, (byte) 20);
+            this.remove(net.minecraft.world.entity.Entity.RemovalReason.KILLED);
+        }
+    }
+
 
     public PrismarineGolem(EntityType<? extends PrismarineGolem> type, Level level) {
         super(type, level);
@@ -100,6 +184,7 @@ public class PrismarineGolem extends AbstractGolemServant {
     @Override
     public void registerGoals() {
         super.registerGoals();
+        this.goalSelector.addGoal(0, new ActivationGoal());
         // 和监狱傀儡一样：先摘掉基类的近战 goal，换成本工程自己的（动画命中帧驱动 AOE），
         // 否则会出现「加了 MeleeAttackGoal 就没动作」的老问题。
         this.goalSelector.removeAllGoals(
@@ -251,6 +336,7 @@ public class PrismarineGolem extends AbstractGolemServant {
     public void defineSynchedData() {
         super.defineSynchedData();
         this.entityData.define(DATA_COMBAT, false);
+        this.entityData.define(DATA_ACTIVATION_TICKS, 0);
         this.entityData.define(DATA_EMPOWERED, false);
         this.entityData.define(DATA_THUNDER_TICK, -1);
         this.entityData.define(DATA_CAST, CAST_NONE);
@@ -275,12 +361,40 @@ public class PrismarineGolem extends AbstractGolemServant {
 
     @Override
     public net.minecraft.world.InteractionResult mobInteract(Player player, net.minecraft.world.InteractionHand hand) {
+        ItemStack held = player.getItemInHand(hand);
+        // 主骑手空手右键（包括右键点到巨像自己身上）→ 充能雷暴（用户 2026-12-10）。
+        // 巨像体型 1.89 倍，骑在上面时视线很容易命中它自己，那种情况走不到 RightClickBlock/Item 事件，
+        // 必须在这里也接一次，否则「空手右键放雷暴」会时灵时不灵。
+        if (!this.level().isClientSide() && player == this.getControllingPassenger()
+                && player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty()
+                && this.tryRiderThunder()) {
+            return net.minecraft.world.InteractionResult.SUCCESS;
+        }
+        float heal = prismarineHealAmount(held);
+        // 海晶石士兵同款回血：海晶碎片 3 / 海晶石 15 / 海晶石砖 35（用户 2026-12-09）。
+        if (this.isAlive() && player == this.getTrueOwner() && heal > 0.0F
+                && ServantFeedHeal.feed(this, player, held, heal)) {
+            return net.minecraft.world.InteractionResult.sidedSuccess(this.level().isClientSide());
+        }
         if (!this.level().isClientSide() && !player.isSecondaryUseActive()
                 && this.getPassengers().size() < 2 && !player.isPassenger()) {
             player.startRiding(this);
             return net.minecraft.world.InteractionResult.sidedSuccess(this.level().isClientSide());
         }
         return super.mobInteract(player, hand);
+    }
+
+    private static float prismarineHealAmount(ItemStack held) {
+        if (held.is(Items.PRISMARINE_SHARD)) {
+            return 3.0F;
+        }
+        if (held.is(net.minecraft.world.level.block.Blocks.PRISMARINE.asItem())) {
+            return 15.0F;
+        }
+        if (held.is(net.minecraft.world.level.block.Blocks.PRISMARINE_BRICKS.asItem())) {
+            return 35.0F;
+        }
+        return 0.0F;
     }
 
     @Override
@@ -329,6 +443,10 @@ public class PrismarineGolem extends AbstractGolemServant {
     @Override
     public void travel(Vec3 travelVector) {
         if (!this.isAlive()) {
+            return;
+        }
+        if (this.isActivating()) {
+            super.travel(Vec3.ZERO);
             return;
         }
         LivingEntity rider = this.getControllingPassenger();
@@ -413,6 +531,7 @@ public class PrismarineGolem extends AbstractGolemServant {
 
     @Override
     public boolean doHurtTarget(net.minecraft.world.entity.Entity target) {
+        if (this.isActivating() || !this.isAlive()) return false;
         boolean stomp = this.random.nextFloat() < 0.5F;
         this.attackVariant = stomp ? ATTACK_VARIANT_STOMP : ATTACK_VARIANT_SWEEP;
         this.attackImpactDone = false;
@@ -423,6 +542,50 @@ public class PrismarineGolem extends AbstractGolemServant {
 
     public int getAttackVariant() {
         return this.attackVariant;
+    }
+
+    // ---- 骑手控制（用户 2026-12-10）：主骑手左键平A、右键充能雷暴 ----
+
+    /** 主骑手每挥一次手（左键）巨像就打一次；只认上升沿，一次挥动只触发一次。 */
+    private void tickRiderControl() {
+        net.minecraft.world.entity.LivingEntity rider = this.getControllingPassenger();
+        if (rider instanceof net.minecraft.world.entity.player.Player player) {
+            if (player.swinging && !this.lastRiderSwung) {
+                this.startRiderAttack();
+            }
+            this.lastRiderSwung = player.swinging;
+        } else {
+            this.lastRiderSwung = false;
+        }
+    }
+
+    /** 骑手左键平A：沿用 AI 的随机横扫/践踏，AOE 仍由 {@link #tickPrismarineAttack()} 按朝向前方结算。 */
+    public boolean startRiderAttack() {
+        if (!this.isAlive() || this.isActivating()
+                || this.isAttackAnimating() || this.isThundering() || this.isCasting()) {
+            return false;
+        }
+        boolean stomp = this.random.nextFloat() < 0.5F;
+        this.attackVariant = stomp ? ATTACK_VARIANT_STOMP : ATTACK_VARIANT_SWEEP;
+        this.attackImpactDone = false;
+        this.startAttack(stomp ? AbstractGolemServant.ATTACK_SMASH : AbstractGolemServant.ATTACK_SWEEP,
+                stomp ? ATTACK_STOMP_LENGTH : ATTACK_SWEEP_LENGTH);
+        return true;
+    }
+
+    /** 骑手右键雷暴的前置：保留「雷电强化」口径，但不要求已经有近战目标（骑手自己挑时机）。 */
+    public boolean canStartRiderThunder() {
+        return this.isAlive() && !this.isActivating() && this.isLightningEmpowered()
+                && this.thunderCooldown <= 0 && !this.isThundering()
+                && !this.isCasting() && !this.isAttackAnimating();
+    }
+
+    public boolean tryRiderThunder() {
+        if (!this.canStartRiderThunder()) {
+            return false;
+        }
+        this.startThunderAttack();
+        return true;
     }
 
     /** 由 aiStep 每 tick 调用：动画走到命中帧时结算 AOE。 */
@@ -481,22 +644,23 @@ public class PrismarineGolem extends AbstractGolemServant {
             server.sendParticles(new com.Polarice3.Goety.client.particles.SphereExplodeParticleOption(
                             0.42F, 0.73F, 0.68F, (float) radius, 1),
                     hitX, hitY + 0.05D, hitZ, 1, 0.0D, 0.0D, 0.0D, 0.0D);
-            // 践踏：溅起脚下方块（照 CoalGolem:1196-1208 的 tearGround 写法）。
+            // 复用现有 24 个采样和 FlungBlockEntity；不修改地形，不添加额外伤害。
             if (stomp) {
-                net.minecraft.world.level.block.state.BlockState state =
-                        server.getBlockState(net.minecraft.core.BlockPos.containing(hitX, hitY - 0.2D, hitZ));
-                if (state.isAir()) {
-                    state = server.getBlockState(
-                            net.minecraft.core.BlockPos.containing(hitX, hitY - 1.2D, hitZ));
-                }
-                if (!state.isAir()) {
-                    for (int i = 0; i < 24; i++) {
+                for (int i = 0; i < 24; i++) {
+                    double px = hitX + (this.random.nextDouble() - 0.5D) * radius * 2.0D;
+                    double pz = hitZ + (this.random.nextDouble() - 0.5D) * radius * 2.0D;
+                    double ground = this.stompGroundAt(px, pz, hitY);
+                    net.minecraft.core.BlockPos pos = net.minecraft.core.BlockPos.containing(px, ground - 0.15D, pz);
+                    net.minecraft.world.level.block.state.BlockState state = server.getBlockState(pos);
+                    if (!state.isAir() && !state.getCollisionShape(server, pos).isEmpty()) {
                         server.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
                                         net.minecraft.core.particles.ParticleTypes.BLOCK, state),
-                                hitX + (this.random.nextDouble() - 0.5D) * radius * 2.0D,
-                                hitY + 0.1D,
-                                hitZ + (this.random.nextDouble() - 0.5D) * radius * 2.0D,
-                                1, 0.0D, 0.25D, 0.0D, 0.15D);
+                                px, ground + 0.1D, pz, 1, 0, 0.25D, 0, 0.15D);
+                        // GoetyRedstoneMonstrosityRagingMixin.tickQuake：大体型方块初速和一半概率。
+                        if (this.random.nextInt(2) == 0) {
+                            server.addFreshEntity(new FlungBlockEntity(server, px, ground + 0.1D, pz,
+                                    state, 0.35F + this.random.nextFloat() * 0.4F));
+                        }
                     }
                 }
             }
@@ -560,10 +724,18 @@ public class PrismarineGolem extends AbstractGolemServant {
 
     /** 真正放咆哮。自动触发由 goal 的 canRoarNow 把关；R 键主动释放不受「一场一次」限制。 */
     public void performRoar() {
-        if (this.level().isClientSide()) {
+        if (this.level().isClientSide() || this.isActivating() || !this.isAlive()) {
+            return;
+        }
+        // R 键可以连发：冷却没走完、或上一次咆哮还在播，就直接吞掉。
+        // 以前 roarCooldown 只减不赋，永远等于 0，这里等于没有闸门（用户 2026-12-12 报的 R 键 bug）。
+        if (this.roarCooldown > 0 || this.roarTick >= 0) {
             return;
         }
         this.roaredThisCombat = true;
+        // 每次真正接受释放都记满 200 刻冷却，复用现成的 ROAR_OUT_OF_COMBAT_TICKS。
+        // 自动咆哮的「一场一次」仍由 roaredThisCombat + outOfCombatTicks 把关，两者同长，不会互相抢。
+        this.roarCooldown = ROAR_OUT_OF_COMBAT_TICKS;
         // 咆哮时原地不动（用户 2026-12-08）：停导航、清水平动量。
         this.getNavigation().stop();
         Vec3 motion = this.getDeltaMovement();
@@ -571,6 +743,14 @@ public class PrismarineGolem extends AbstractGolemServant {
         // 咆哮动画必须广播到客户端，否则客户端根本不知道要播（用户 2026-12-08 实测「没动作」）。
         this.roarAnimationState.start(this.tickCount);
         this.level().broadcastEntityEvent(this, (byte) ROAR_EVENT);
+        // 伤害/音效延迟到动画「吼」那一帧（ROAR_DAMAGE_TICK）才出，否则伤害先于动作（用户 2026-12-09）。
+        this.roarTick = 0;
+    }
+
+    /** 咆哮真正生效：伤害 + 咆哮音效 + 嘴部声纹，全部对齐动画「吼」的那一帧。 */
+    private void applyRoarEffects() {
+        // 咆哮音效（用户 2026-12-09 提供的音效）。
+        this.playSound(GeneratedMod.PRISMARINE_GOLEM_ROAR.get(), 2.0F, 1.0F);
         // 伤害：无视护甲的物理伤害，攻击力 × 40%
         float damage = (float) this.getAttributeValue(
                 net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) * ROAR_DAMAGE_SCALE;
@@ -605,6 +785,17 @@ public class PrismarineGolem extends AbstractGolemServant {
                 com.Polarice3.Goety.common.effects.GoetyEffects.RALLYING.get(), 200, 1), this);
         // 嘴部声纹：复用强化红石巨兽的 RoarWaveParticle
         PrismarineGolemRoarGoal.spawnRoarWave(this);
+    }
+
+    /** 照 CoalGolem.groundAt：向下最多检查 8 格，分别找每个采样点的地面。 */
+    private double stompGroundAt(double x, double z, double refY) {
+        net.minecraft.core.BlockPos.MutableBlockPos pos = new net.minecraft.core.BlockPos.MutableBlockPos();
+        pos.set(net.minecraft.util.Mth.floor(x), net.minecraft.util.Mth.floor(refY), net.minecraft.util.Mth.floor(z));
+        for (int i = 0; i < 8; i++) {
+            if (!this.level().getBlockState(pos).isAir()) return pos.getY() + 1.0D;
+            pos.move(0, -1, 0);
+        }
+        return refY;
     }
 
     // ---- 动画事件（子类自己接管时长） ----
@@ -780,6 +971,13 @@ public class PrismarineGolem extends AbstractGolemServant {
     public double handFxZ;
     public boolean handFxReady;
 
+    /** 客户端连续声源使用同一套同步技能时序，不再每秒接收一次播放包。 */
+    public boolean isChargingThunder() {
+        int tick = this.getThunderTick();
+        return this.isAlive() && !this.isActivating()
+                && tick >= THUNDER_START_TICKS && tick <= THUNDER_CHARGE_TICKS;
+    }
+
     public boolean isThundering() {
         return this.getThunderTick() >= 0;
     }
@@ -797,7 +995,8 @@ public class PrismarineGolem extends AbstractGolemServant {
         }
         // 必须等平A 动画放完再起手，否则会打断平A（用户 2026-12-09）。
         // 抽中之后靠 thunderQueued 排队，空闲的第一时间就放，所以不会像之前那样撞不上。
-        return this.isLightningEmpowered() && this.thunderCooldown <= 0 && !this.isThundering()
+        return this.isAlive() && !this.isActivating() && this.isLightningEmpowered()
+                && this.thunderCooldown <= 0 && !this.isThundering()
                 && !this.isCasting() && !this.isAttackAnimating();
     }
 
@@ -996,6 +1195,7 @@ public class PrismarineGolem extends AbstractGolemServant {
         super.addAdditionalSaveData(tag);
         tag.putBoolean("LightningEmpowered", this.isLightningEmpowered());
         tag.putInt("ThunderCooldown", this.thunderCooldown);
+        tag.putInt("ActivationTicks", this.entityData.get(DATA_ACTIVATION_TICKS));
     }
 
     @Override
@@ -1005,11 +1205,14 @@ public class PrismarineGolem extends AbstractGolemServant {
             this.setLightningEmpowered(tag.getBoolean("LightningEmpowered"));
         }
         this.thunderCooldown = tag.getInt("ThunderCooldown");
+        this.entityData.set(DATA_ACTIVATION_TICKS,
+                net.minecraft.util.Mth.clamp(tag.getInt("ActivationTicks"), 0, ACTIVATION_TICKS));
     }
 
     @Override
     public void aiStep() {
         super.aiStep();
+        if (this.isActivating() || !this.isAlive()) return;
         this.tickPrismarineAttack();
         // 攻击/践踏动画播完必须 stop()：AnimationState 播完后不会自动结束，
         // animate() 会一直把最后一帧（腿外八）应用下去（用户 2026-12-08 实测）。
@@ -1055,6 +1258,13 @@ public class PrismarineGolem extends AbstractGolemServant {
             }
         }
         if (!this.level().isClientSide()) {
+            // 咆哮计时：到 ROAR_DAMAGE_TICK 才真正造成伤害/音效，跟动画「吼」那一帧对齐。
+            if (this.roarTick >= 0) {
+                if (++this.roarTick == ROAR_DAMAGE_TICK) {
+                    this.applyRoarEffects();
+                    this.roarTick = -1;
+                }
+            }
             if (this.getTarget() == null || !this.getTarget().isAlive()) {
                 if (++this.outOfCombatTicks >= ROAR_OUT_OF_COMBAT_TICKS) {
                     this.roaredThisCombat = false;
@@ -1070,7 +1280,32 @@ public class PrismarineGolem extends AbstractGolemServant {
 
     @Override
     public void tick() {
+        if (this.isActivating()) {
+            this.getNavigation().stop();
+            Vec3 motion = this.getDeltaMovement();
+            this.setDeltaMovement(0, motion.y, 0);
+            if (this.level().isClientSide() && !this.activationAnimationState.isStarted()) {
+                int elapsed = ACTIVATION_TICKS - this.entityData.get(DATA_ACTIVATION_TICKS);
+                this.activationAnimationState.start(this.tickCount - elapsed);
+            }
+        } else {
+            this.activationAnimationState.stop();
+        }
         super.tick();
+        if (!this.level().isClientSide()) {
+            this.tickRiderControl();
+        }
+        if (!this.level().isClientSide() && this.isActivating()) {
+            this.entityData.set(DATA_ACTIVATION_TICKS, this.entityData.get(DATA_ACTIVATION_TICKS) - 1);
+        }
+        if (this.level().isClientSide()) {
+            if (this.isDeadOrDying()) {
+                this.deathAnimationState.startIfStopped(this.tickCount - this.deathTime);
+            } else {
+                this.deathAnimationState.stop();
+            }
+        }
+
         if (this.stayTransitionTick > 0) {
             --this.stayTransitionTick;
         }

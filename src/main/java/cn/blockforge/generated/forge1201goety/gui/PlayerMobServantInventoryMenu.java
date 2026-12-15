@@ -226,7 +226,15 @@ public final class PlayerMobServantInventoryMenu extends AbstractContainerMenu {
     }
 
     private static boolean isArmorForSlot(ItemStack stack, EquipmentSlot target) {
+        // 头盔栏额外允许放旗帜（玩家要求的「旗子戴头上」）。
+        if (target == EquipmentSlot.HEAD && isBanner(stack)) {
+            return true;
+        }
         return target == armorSlotFor(stack);
+    }
+
+    public static boolean isBanner(ItemStack stack) {
+        return !stack.isEmpty() && stack.getItem() instanceof net.minecraft.world.item.BannerItem;
     }
 
     private static boolean isArmor(ItemStack stack) {

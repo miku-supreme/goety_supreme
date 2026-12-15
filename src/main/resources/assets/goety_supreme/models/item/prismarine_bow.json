@@ -32,11 +32,11 @@
     },
     {
       "predicate": { "pulling": 1, "pull": 0.65 },
-      "model": "goety_supreme:item/prismarine_bow_pulling_1"
+      "model": "goety_supreme:item/prismarine_bow_pulling_2"
     },
     {
       "predicate": { "pulling": 1, "pull": 0.9 },
-      "model": "goety_supreme:item/prismarine_bow_pulling_2"
+      "model": "goety_supreme:item/prismarine_bow_pulling_1"
     }
   ]
 }

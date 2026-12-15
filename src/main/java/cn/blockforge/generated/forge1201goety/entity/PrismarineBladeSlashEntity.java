@@ -133,7 +133,8 @@ public class PrismarineBladeSlashEntity extends Projectile {
 
     @Override
     public EntityDimensions getDimensions(Pose pose) {
-        return EntityDimensions.fixed(BLADE_WIDTH, this.getRadius() * 2.0F);
+        float diameter = this.getRadius() * 2.0F;
+        return EntityDimensions.fixed(diameter, BLADE_WIDTH);
     }
 
     @Override

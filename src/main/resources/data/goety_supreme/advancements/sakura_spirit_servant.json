@@ -1,0 +1,28 @@
+{
+  "parent": "goety_supreme:root",
+  "criteria": {
+    "summon_sakura_spirit_servant": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "goety_supreme:sakura_guardian_focus"
+    },
+    "title": {
+      "translate": "advancements.goety_supreme.sakura_spirit_servant.title"
+    },
+    "description": {
+      "translate": "advancements.goety_supreme.sakura_spirit_servant.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "summon_sakura_spirit_servant"
+    ]
+  ]
+}

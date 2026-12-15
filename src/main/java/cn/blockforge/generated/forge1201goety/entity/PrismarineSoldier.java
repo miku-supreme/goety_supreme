@@ -4,7 +4,6 @@ import com.Polarice3.Goety.client.particles.ModParticleTypes;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.common.entities.ai.SummonTargetGoal;
 import com.Polarice3.Goety.common.entities.ally.Summoned;
-import com.Polarice3.Goety.utils.ItemHelper;
 import com.Polarice3.Goety.utils.WandUtil;
 import java.util.EnumSet;
 import java.util.UUID;
@@ -29,6 +28,7 @@ import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Equipable;
@@ -82,17 +82,14 @@ import cn.blockforge.generated.goetysupreme.config.PrismarineSoldierConfig;
 import cn.blockforge.generated.goetysupreme.model.PrismarineSoldierModel;
 import cn.blockforge.generated.goetysupreme.renderer.PrismarineSoldierRenderer;
 import cn.blockforge.generated.goetysupreme.util.RingServantGear;
+import cn.blockforge.generated.goetysupreme.util.GoetyStaffGuard;
 import cn.blockforge.generated.goetysupreme.util.ServantFaction;
 import cn.blockforge.generated.goetysupreme.util.ServantFeedHeal;
 import cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper;
 
 public class PrismarineSoldier extends Summoned implements RangedAttackMob {
 
-    private static final float MELEE_CHANCE = 0.5F;
-
     private static final float SWORD_CHANCE = 0.6F;
-
-    private static final float DUAL_WIELD_CHANCE = 0.8F;
 
     static final float BOW_ATTACK_RADIUS = 24.0F;
 
@@ -100,11 +97,16 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
 
     static final int BOW_GAP_TICKS = 20;
 
-    private static final int BOW_SHOT_TICKS = 15;
+    private static final int BOW_SHOT_TICKS = 22;
+
+    private static final int BOW_RELEASE_TICK = 14;
 
     static final int THUNDER_TICKS = 70;
 
     private static final double THUNDER_HOVER_HEIGHT = 6.0D;
+
+    /** 动画剩余该刻数时结束悬停，交给重力落地。 */
+    static final int THUNDER_RELEASE_TICK = 20;
 
     static final double THUNDER_JUMP_VELOCITY = 1.05D;
 
@@ -116,7 +118,7 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
 
     private static final int SINGLE_TICKS = 30;
 
-    private static final int HEAVY_TICKS = 35;
+    private static final int HEAVY_TICKS = 27;
 
     private static final int HEAVY_COOLDOWN = 300;
 
@@ -138,6 +140,12 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
 
     private static final double BLADE_SLASH_SPEED = 1.1D;
 
+    /** 与目标距离小于该值（2 格）时保持走路动作，不再切冲刺动作。 */
+    private static final double SPRINT_ANIMATION_MIN_DISTANCE = 2.0D;
+
+    /** 持弓士兵发现远处敌人时的接近速度倍率，与近战冲锋一致。 */
+    static final double BOW_APPROACH_SPEED = 1.2D;
+
     public static final int ATTACK_MELEE = 0;
     public static final int ATTACK_BOW = 1;
     public static final int ATTACK_THUNDER = 2;
@@ -152,6 +160,12 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
             SynchedEntityData.defineId(PrismarineSoldier.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_ATTACK_TICK =
             SynchedEntityData.defineId(PrismarineSoldier.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_ATTACK_SEQUENCE =
+            SynchedEntityData.defineId(PrismarineSoldier.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> DATA_CHARGING =
+            SynchedEntityData.defineId(PrismarineSoldier.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_SPRINT_ANIMATION =
+            SynchedEntityData.defineId(PrismarineSoldier.class, EntityDataSerializers.BOOLEAN);
 
     private static final EntityDataAccessor<Boolean> DATA_EMPOWERED =
             SynchedEntityData.defineId(PrismarineSoldier.class, EntityDataSerializers.BOOLEAN);
@@ -160,7 +174,7 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
     private int attackAnimationTicks;
     private int attackAnimationTick;
 
-    private static final int MELEE_TICKS = 35;
+    private static final int MELEE_TICKS = 30;
 
     private static final int MELEE_MAIN_HIT_TICK = 11;
 
@@ -181,6 +195,11 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
 
     @Nullable
     private LivingEntity pendingHeavyTarget;
+
+    @Nullable
+    private LivingEntity pendingBowTarget;
+
+    private float pendingBowVelocity = 1.0F;
 
     private float dualSwingTurnYaw;
 
@@ -235,6 +254,8 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
     private double thunderAnchorY;
 
     private boolean thunderHovering;
+
+    private boolean thunderDescentStarted;
 
     private int heavyCooldown;
 
@@ -353,6 +374,7 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
 
     public PrismarineSoldier(EntityType<? extends PrismarineSoldier> entityType, Level level) {
         super(entityType, level);
+        setMaxUpStep(1.0F);
         setHostile(false);
         this.xpReward = 5;
         for (EquipmentSlot slot : EquipmentSlot.values()) {
@@ -366,6 +388,9 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
         this.entityData.define(DATA_ATTACK_ANIMATION, -1);
         this.entityData.define(DATA_ATTACK_TICKS, 0);
         this.entityData.define(DATA_ATTACK_TICK, 0);
+        this.entityData.define(DATA_ATTACK_SEQUENCE, 0);
+        this.entityData.define(DATA_CHARGING, false);
+        this.entityData.define(DATA_SPRINT_ANIMATION, false);
         this.entityData.define(DATA_EMPOWERED, false);
     }
 
@@ -440,6 +465,11 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
             return null;
         }
         EquipmentSlot slot = player.isShiftKeyDown() ? EquipmentSlot.OFFHAND : prismarineSlotFor(held);
+        // 照 Goety 原版入口：副手法杖施法时，不赠送手部武器/弓/副手装备；护甲槽仍可给。
+        if (slot.getType() != EquipmentSlot.Type.ARMOR
+                && GoetyStaffGuard.isGoetyStaff(player.getOffhandItem())) {
+            return null;
+        }
         if (slot == EquipmentSlot.OFFHAND && this.holdsBow()) {
             return null;
         }
@@ -500,7 +530,8 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
     public void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new ThunderBowGoal(this));
-        this.goalSelector.addGoal(2, new WeaponMeleeGoal(this, 1.05D, true));
+        this.goalSelector.addGoal(2, new WeaponMeleeGoal(this, 1.2D, true));
+        this.goalSelector.addGoal(3, new PrismarineBowApproachGoal(this));
         this.goalSelector.addGoal(3, new PrismarineBowGoal(this));
         this.goalSelector.addGoal(4, new WaterAvoidingRandomStrollGoal(this, 1.0D));
         this.goalSelector.addGoal(5, new RandomSwimmingGoal(this, 1.0D, 10));
@@ -524,12 +555,14 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
         this.pendingOffHandTarget = null;
         this.pendingSingleTarget = null;
         this.pendingHeavyTarget = null;
+        this.pendingBowTarget = null;
         this.attackAnimation = animation;
         this.attackAnimationTicks = ticks;
         this.attackAnimationTick = ticks;
         this.entityData.set(DATA_ATTACK_ANIMATION, animation);
         this.entityData.set(DATA_ATTACK_TICKS, ticks);
         this.entityData.set(DATA_ATTACK_TICK, ticks);
+        this.entityData.set(DATA_ATTACK_SEQUENCE, this.entityData.get(DATA_ATTACK_SEQUENCE) + 1);
     }
 
     public void stopAttackAnimation() {
@@ -538,6 +571,8 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
         }
         this.attackAnimationTick = 0;
         this.attackAnimationTicks = 0;
+        this.pendingBowTarget = null;
+        this.pendingBowVelocity = 1.0F;
         this.entityData.set(DATA_ATTACK_TICK, 0);
         this.syncBlockSlowdown();
     }
@@ -558,10 +593,75 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
         return this.entityData.get(DATA_ATTACK_TICK);
     }
 
-    /** 重击（ATTACK_HEAVY）动画期间锁死移动与视角，动画结束后才继续正常移动。 */
+    public int getAttackAnimationSequence() {
+        return this.entityData.get(DATA_ATTACK_SEQUENCE);
+    }
+
+    public void setCharging(boolean charging) {
+        this.entityData.set(DATA_CHARGING, charging);
+    }
+
+    public boolean isCharging() {
+        return this.entityData.get(DATA_CHARGING);
+    }
+
+    /**
+     * 冲刺动画只在“确实在冲向远处目标”时播放：贴身 2 格以内、被击退或正在格挡时保持走路/待机动作，
+     * 否则近战挨打后会被原版击退位移误判成奔跑。
+     */
+    public boolean wantsSprintAnimation() {
+        return this.entityData.get(DATA_SPRINT_ANIMATION);
+    }
+
+    private void updateSprintAnimationState() {
+        LivingEntity target = this.getTarget();
+        boolean sprint = this.isCharging() && !this.isBlockActive() && !this.isUsingItem()
+                && target != null && target.isAlive()
+                && this.distanceToSqr(target) > SPRINT_ANIMATION_MIN_DISTANCE * SPRINT_ANIMATION_MIN_DISTANCE;
+        this.entityData.set(DATA_SPRINT_ANIMATION, sprint);
+    }
+
+    /**
+     * 拉弓/放箭/巴之雷期间持续朝当前目标转向。
+     * 普通 LookControl 只转头部，身体在站定时不会跟着目标走；这里把身体也平滑转过去，
+     * 避免目标横移后出现“头转了一点、身体和箭还朝旧方向”的脱锁。
+     */
+    private void faceCurrentTargetWhileRanged() {
+        if (this.level().isClientSide) {
+            return;
+        }
+        boolean ranged = (this.holdsBow() && this.isUsingItem())
+                || (this.isAttackAnimating() && (this.getAttackAnimation() == ATTACK_BOW
+                        || this.getAttackAnimation() == ATTACK_THUNDER));
+        if (!ranged) {
+            return;
+        }
+        LivingEntity target = this.getTarget();
+        if (target == null || !target.isAlive()) {
+            return;
+        }
+        double dx = target.getX() - this.getX();
+        double dz = target.getZ() - this.getZ();
+        if (dx * dx + dz * dz > 1.0E-4D) {
+            float wanted = (float) (Mth.atan2(dz, dx) * (180.0D / Math.PI)) - 90.0F;
+            float yaw = Mth.approachDegrees(this.getYRot(), wanted, 30.0F);
+            this.setYRot(yaw);
+            this.yBodyRot = yaw;
+        }
+        this.getLookControl().setLookAt(target, 30.0F, 30.0F);
+    }
+
+    /**
+     * 重击（ATTACK_HEAVY）在命中帧之前锁死移动与视角；命中后允许立刻恢复靠近，
+     * 避免下砸结束后还要原地等到 1.33 秒收招动画播完才重新追人（用户反馈卡顿约 1 秒）。
+     */
     @Override
     public void aiStep() {
-        boolean lock = this.isAttackAnimating() && this.getAttackAnimation() == ATTACK_HEAVY;
+        if (this.isCharging()) {
+            this.setSprinting(false);
+        }
+        boolean lock = this.isAttackAnimating() && this.getAttackAnimation() == ATTACK_HEAVY
+                && this.attackAnimationTick > HEAVY_TICKS - HEAVY_HIT_TICK;
         if (!lock) {
             super.aiStep();
             return;
@@ -598,6 +698,9 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
             this.entityData.set(DATA_ATTACK_TICK, this.attackAnimationTick);
             if (before > 0 && this.attackAnimationTick == 0) {
                 this.meleeCooldown = MELEE_ANIMATION_GAP;
+                if (this.attackAnimation == ATTACK_BLOCK) {
+                    this.performBlockCounterattack();
+                }
             }
         }
         if (this.meleeCooldown > 0) {
@@ -621,6 +724,8 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
             if (this.thunderCooldown > 0) {
                 this.thunderCooldown--;
             }
+            this.updateSprintAnimationState();
+            this.faceCurrentTargetWhileRanged();
             this.syncBlockSlowdown();
         }
     }
@@ -638,10 +743,13 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
     @Override
     public void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
         super.dropCustomDeathLoot(source, looting, recentlyHit);
-        if (this.getTrueOwner() == null) {
-            return;
+        // 用户口径（2026-12-12）：不再掉海晶核心，改成直接掉 1 个海晶灯 + 1~2 个海晶石砖，
+        // 而且不再走「飞向主人」的 FlyingItem，直接在原地生成掉落物。
+        this.spawnAtLocation(new ItemStack(net.minecraft.world.level.block.Blocks.SEA_LANTERN));
+        int bricks = 1 + this.random.nextInt(2);
+        for (int i = 0; i < bricks; i++) {
+            this.spawnAtLocation(new ItemStack(net.minecraft.world.level.block.Blocks.PRISMARINE_BRICKS));
         }
-        OwnerBoundLoot.deliver(this, new ItemStack(GeneratedMod.PRISMARINE_CORE.get()));
     }
 
     @Override
@@ -724,9 +832,21 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
 
     private void tickThunderHover() {
         if (this.attackAnimation == ATTACK_THUNDER && this.attackAnimationTick > 0) {
+            // 落地段：剩余 20 刻起一次性解除悬停并清掉初速，让重力自然把人放下来，
+            // 落地时刻正好对上动画 3.05s 的下蹲关键帧。
+            if (!this.thunderDescentStarted && this.attackAnimationTick <= THUNDER_RELEASE_TICK) {
+                this.thunderDescentStarted = true;
+                this.thunderHovering = false;
+                this.setNoGravity(false);
+                this.setDeltaMovement(this.getDeltaMovement().x(), 0.0D, this.getDeltaMovement().z());
+                this.resetFallDistance();
+                return;
+            }
             double gain = this.getY() - this.thunderAnchorY;
-            if (!this.thunderHovering
-                    && (gain >= THUNDER_HOVER_HEIGHT || this.getDeltaMovement().y() <= 0.02D)) {
+            // 开阔空气中沿用6格悬停高度；若流体阻力或上方方块使该高度不可达，
+            // 则在竖直上升自然结束的最高点悬停，避免整段雷击动画落空。
+            if (!this.thunderDescentStarted && !this.thunderHovering && !this.onGround()
+                    && (gain >= THUNDER_HOVER_HEIGHT || this.getDeltaMovement().y <= 0.0D)) {
                 this.thunderHovering = true;
                 this.strikeHoverLightning();
             }
@@ -743,6 +863,7 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
             this.setNoGravity(false);
             this.setDeltaMovement(this.getDeltaMovement().x(), -0.08D, this.getDeltaMovement().z());
         }
+        this.thunderDescentStarted = false;
     }
 
     private void strikeHoverLightning() {
@@ -761,19 +882,25 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
     public void startThunderJump() {
         this.thunderAnchorY = this.getY();
         this.thunderHovering = false;
+        this.thunderDescentStarted = false;
         this.setNoGravity(false);
     }
 
     public void cancelThunderHover() {
         this.thunderHovering = false;
+        this.thunderDescentStarted = false;
         this.setNoGravity(false);
     }
 
     private void tickAttackAnimation() {
-        if (this.attackAnimation == ATTACK_THUNDER) {
-            if (this.attackAnimationTick == 34 || this.attackAnimationTick == 28) {
+        if (this.attackAnimation == ATTACK_BOW) {
+            if (this.attackAnimationTick == BOW_SHOT_TICKS - BOW_RELEASE_TICK) {
+                this.releaseBowAttack();
+            }
+        } else if (this.attackAnimation == ATTACK_THUNDER) {
+            if (this.attackAnimationTick == 34 || this.attackAnimationTick == 33) {
                 this.fireThunderArrow(0.0D, false);
-            } else if (this.attackAnimationTick == 22) {
+            } else if (this.attackAnimationTick == 32) {
                 this.fireThunderArrow(0.0D, true);
             }
         } else if (this.attackAnimation == ATTACK_MELEE) {
@@ -791,6 +918,37 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
                 this.applyHeavyHit();
             }
         }
+    }
+
+    private void performBlockCounterattack() {
+        if (this.level().isClientSide) {
+            return;
+        }
+        float damage = (float) (this.getAttributeValue(Attributes.ATTACK_DAMAGE) * 0.25D);
+        float facing = this.yBodyRot * ((float) Math.PI / 180.0F);
+        double forwardX = -Mth.sin(facing);
+        double forwardZ = Mth.cos(facing);
+        for (LivingEntity victim : this.level().getEntitiesOfClass(LivingEntity.class,
+                this.getBoundingBox().inflate(1.0D), candidate -> candidate != this && candidate.isAlive()
+                        && !this.isAlliedTo(candidate) && this.canAttack(candidate))) {
+            if (victim.distanceToSqr(this) > 1.0D) {
+                continue;
+            }
+            double dx = victim.getX() - this.getX();
+            double dz = victim.getZ() - this.getZ();
+            double distance = Math.sqrt(dx * dx + dz * dz);
+            if (distance > 1.0E-4D && (dx * forwardX + dz * forwardZ) / distance < 0.5D) {
+                continue;
+            }
+            if (victim.hurt(this.damageSources().mobAttack(this), damage)) {
+                double directionX = distance > 1.0E-4D ? dx / distance : forwardX;
+                double directionZ = distance > 1.0E-4D ? dz / distance : forwardZ;
+                victim.knockback(2.0D, -directionX, -directionZ);
+                victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 20, 1), this);
+            }
+        }
+        this.level().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ANVIL_LAND,
+                SoundSource.HOSTILE, 0.8F, 0.85F);
     }
 
     private void tickLightningEmpowerment() {
@@ -954,7 +1112,7 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
                 + (float) (handSide * Math.toRadians(SWING_SIDE_DEGREES));
         double fwdX = -Mth.sin(facing);
         double fwdZ = Mth.cos(facing);
-        boolean hitAny = false;
+        boolean hitAny = primary != null && primary.isAlive();
         for (LivingEntity victim : this.level().getEntitiesOfClass(LivingEntity.class,
                 this.getBoundingBox().inflate(radius), candidate -> candidate != this && candidate != primary
                         && candidate.isAlive() && !this.isAlliedTo(candidate) && this.canAttack(candidate)
@@ -1003,10 +1161,7 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
     }
 
     private void damageMainHand() {
-        ItemStack hand = this.getMainHandItem();
-        if (!hand.isEmpty() && hand.isDamageableItem()) {
-            ItemHelper.hurtAndBreak(hand, 1, this);
-        }
+        // Prismarine soldier equipment is intentionally unbreakable.
     }
 
     private static double weaponPanelDamage(ItemStack stack) {
@@ -1048,7 +1203,22 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
 
     @Override
     public void performRangedAttack(LivingEntity target, float velocity) {
+        if (this.level().isClientSide || target == null || !target.isAlive()) {
+            return;
+        }
         this.startAttackAnimation(ATTACK_BOW, BOW_SHOT_TICKS);
+        this.pendingBowTarget = target;
+        this.pendingBowVelocity = velocity;
+    }
+
+    private void releaseBowAttack() {
+        LivingEntity target = this.pendingBowTarget;
+        float velocity = this.pendingBowVelocity;
+        this.pendingBowTarget = null;
+        this.pendingBowVelocity = 1.0F;
+        if (target == null || !target.isAlive() || !this.holdsBow()) {
+            return;
+        }
         boolean explosive = ++this.arrowShotCount % EXPLOSIVE_EVERY == 0;
         PrismarineArrowEntity arrow = new PrismarineArrowEntity(this.level(), this);
         arrow.setExplosive(explosive);
@@ -1160,28 +1330,24 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
     @Override
     public void populateDefaultEquipmentSlots(RandomSource random, DifficultyInstance difficulty) {
         ItemStack mainhand;
-        ItemStack offhand = ItemStack.EMPTY;
-        if (random.nextFloat() < MELEE_CHANCE) {
-            ItemStack first = meleeWeapon(random);
-            mainhand = first;
-            if (random.nextFloat() < DUAL_WIELD_CHANCE) {
-                ItemStack second = meleeWeapon(random);
-                if (second.is(GeneratedMod.PRISMARINE_SWORD.get()) && first.is(GeneratedMod.PRISMARINE_SWORD.get())) {
-                    second = new ItemStack(GeneratedMod.PRISMARINE_AXE.get());
-                } else if (second.is(GeneratedMod.PRISMARINE_AXE.get()) && first.is(GeneratedMod.PRISMARINE_AXE.get())) {
-                    second = new ItemStack(GeneratedMod.PRISMARINE_SWORD.get());
-                }
-                offhand = second;
+        ItemStack offhand;
+        if (random.nextBoolean()) {
+            mainhand = meleeWeapon(random);
+            offhand = meleeWeapon(random);
+            if (offhand.is(mainhand.getItem())) {
+                offhand = new ItemStack(mainhand.is(GeneratedMod.PRISMARINE_SWORD.get())
+                        ? GeneratedMod.PRISMARINE_AXE.get() : GeneratedMod.PRISMARINE_SWORD.get());
             }
         } else {
             mainhand = new ItemStack(GeneratedMod.PRISMARINE_BOW.get());
+            offhand = ItemStack.EMPTY;
         }
         this.setItemSlot(EquipmentSlot.MAINHAND, mainhand);
         this.setItemSlot(EquipmentSlot.OFFHAND, offhand);
         this.setItemSlot(EquipmentSlot.HEAD, new ItemStack(GeneratedMod.PRISMARINE_HELMET.get()));
         this.setItemSlot(EquipmentSlot.CHEST, new ItemStack(GeneratedMod.PRISMARINE_CHESTPLATE.get()));
-        this.setItemSlot(EquipmentSlot.LEGS, new ItemStack(GeneratedMod.PRISMARINE_LEGGINGS.get()));
-        this.setItemSlot(EquipmentSlot.FEET, new ItemStack(GeneratedMod.PRISMARINE_BOOTS.get()));
+        this.setItemSlot(EquipmentSlot.LEGS, ItemStack.EMPTY);
+        this.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
     }
 
     @Override
@@ -1191,12 +1357,23 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
         } else if (slot == EquipmentSlot.OFFHAND && !stack.isEmpty() && holdsBow()) {
             stack = ItemStack.EMPTY;
         }
+        if (!stack.isEmpty() && stack.isDamageableItem()) {
+            CompoundTag itemTag = stack.getOrCreateTag();
+            itemTag.putBoolean("Unbreakable", true);
+            itemTag.putInt("HideFlags", itemTag.getInt("HideFlags") | 4);
+        }
         super.setItemSlot(slot, stack);
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        this.setItemSlot(EquipmentSlot.MAINHAND, this.getMainHandItem());
+        this.setItemSlot(EquipmentSlot.OFFHAND, this.getOffhandItem());
+        this.setItemSlot(EquipmentSlot.HEAD, this.getItemBySlot(EquipmentSlot.HEAD));
+        this.setItemSlot(EquipmentSlot.CHEST, this.getItemBySlot(EquipmentSlot.CHEST));
+        this.setItemSlot(EquipmentSlot.LEGS, ItemStack.EMPTY);
+        this.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
         if (holdsBow() && !this.getOffhandItem().isEmpty()) {
             this.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
         }
@@ -1262,6 +1439,37 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
     @Override
     public void setTarget(LivingEntity target) {
         super.setTarget(target != null && this.canAttack(target) ? target : null);
+    }
+
+    /**
+     * 雷击落地阶段客户端不做 3 tick 位置插值，直接贴到服务端同步坐标。
+     * 否则 6 格高快速下落时，服务端已经落地出粒子，客户端模型还会按 3 tick 插值
+     * 多悬空约 1 格再掉下来。只在 THUNDER 后半段（下降/落地）启用，上升与悬停不受影响。
+     */
+    @Override
+    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps, boolean teleport) {
+        if (this.level().isClientSide
+                && this.getAttackAnimation() == ATTACK_THUNDER
+                && this.getAttackAnimationTick() > 0
+                && this.getAttackAnimationTick() <= THUNDER_RELEASE_TICK) {
+            this.setPos(x, y, z);
+            this.xo = x;
+            this.yo = y;
+            this.zo = z;
+            this.xOld = x;
+            this.yOld = y;
+            this.zOld = z;
+            this.setRot(yRot, xRot);
+            this.yRotO = yRot;
+            this.xRotO = xRot;
+            this.setYHeadRot(yRot);
+            this.yHeadRotO = yRot;
+            this.yBodyRot = yRot;
+            this.yBodyRotO = yRot;
+            this.lerpSteps = 0;
+            return;
+        }
+        super.lerpTo(x, y, z, yRot, xRot, steps, teleport);
     }
 
     @Override

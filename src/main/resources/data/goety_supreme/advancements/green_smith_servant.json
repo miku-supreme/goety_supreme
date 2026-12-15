@@ -1,0 +1,28 @@
+{
+  "parent": "goety_supreme:night_falls",
+  "criteria": {
+    "obtain_green_smith_servant": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "goety_supreme:green_smith_soul_jar"
+    },
+    "title": {
+      "translate": "advancements.goety_supreme.green_smith_servant.title"
+    },
+    "description": {
+      "translate": "advancements.goety_supreme.green_smith_servant.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "obtain_green_smith_servant"
+    ]
+  ]
+}

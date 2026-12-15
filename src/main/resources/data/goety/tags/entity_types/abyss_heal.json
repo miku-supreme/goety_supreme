@@ -32,6 +32,10 @@
     {
       "id": "goety_supreme:prismarine_soldier",
       "required": false
+    },
+    {
+      "id": "goety_supreme:prismarine_golem",
+      "required": false
     }
   ]
 }

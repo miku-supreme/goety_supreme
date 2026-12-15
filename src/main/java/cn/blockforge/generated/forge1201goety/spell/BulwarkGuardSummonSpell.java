@@ -111,7 +111,10 @@ public final class BulwarkGuardSummonSpell extends SupremeSummonSpell {
                 continue;
             }
             servant.setTrueOwner(caster);
-            double offset = i - (count - 1) / 2.0D;
+            // 用户口径（2026-12-13）：五只阵列相邻距离 +0.5 格（原来相邻 1.0 格 → 1.5 格）；
+            // 其它数量（没戴凋灵战盔时的 2 只）保持原来的 1.0 格间距不变。
+            double spacing = count == 5 ? 1.5D : 1.0D;
+            double offset = (i - (count - 1) / 2.0D) * spacing;
             Vec3 position = new Vec3(
                     base.x + 2.0D * direction.getStepX() + offset * direction.getStepZ(),
                     base.y,

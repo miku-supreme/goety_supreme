@@ -1,0 +1,28 @@
+{
+  "parent": "goety_supreme:root",
+  "criteria": {
+    "summon_doom_five_head_shark": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "goety_supreme:raging_shark_focus"
+    },
+    "title": {
+      "translate": "advancements.goety_supreme.doom_five_head_shark.title"
+    },
+    "description": {
+      "translate": "advancements.goety_supreme.doom_five_head_shark.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "summon_doom_five_head_shark"
+    ]
+  ]
+}

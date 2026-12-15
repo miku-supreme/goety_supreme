@@ -28,6 +28,10 @@
     {
       "id": "goety_supreme:nameless_wither",
       "required": false
+    },
+    {
+      "id": "goety_supreme:prismarine_golem",
+      "required": false
     }
   ]
 }

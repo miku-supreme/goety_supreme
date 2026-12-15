@@ -222,7 +222,8 @@ public class EndermanServant extends Summoned implements IServant, OwnableEntity
         this.targetSelector.addGoal(2, new ServantHurtByTargetGoal(this));
         this.targetSelector.addGoal(3, new SummonTargetGoal(this));
         this.targetSelector.addGoal(4, new NearestAttackableTargetGoal<>(this, Mob.class, 10, true, false,
-                candidate -> candidate instanceof Enemy && !isAlliedTo(candidate)));
+                candidate -> candidate instanceof Enemy && !isAlliedTo(candidate)
+                        && SummonTargetGoal.predicate(this).test(candidate)));
 
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new TeleportTowardsTargetGoal(this));

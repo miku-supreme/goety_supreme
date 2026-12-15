@@ -113,6 +113,7 @@ public abstract class AbstractJerotesServant extends Summoned implements IServan
 
     public AbstractJerotesServant(EntityType<? extends AbstractJerotesServant> entityType, Level level) {
         super(entityType, level);
+        setMaxUpStep(1.0F);
         setHostile(false);
     }
 
@@ -127,6 +128,21 @@ public abstract class AbstractJerotesServant extends Summoned implements IServan
     @Override
     public int getSummonLimit(LivingEntity owner) {
         return ServantLimits.limitFor(getType());
+    }
+
+    /**
+     * 骑乘高度。
+     *
+     * <p>1.20.1 的乘客位置只有一个公式（{@code Entity.positionRider}）：
+     * {@code 坐骑.getY() + 坐骑.getPassengersRidingOffset() + 骑手.getMyRidingOffset()}。
+     * {@code LivingEntity} 的默认 {@code getMyRidingOffset()} 是 0.0，而 Goety 给每个
+     * 人形仆从都覆盖了它——{@code ZombieServant:192-194} 是 {@code -0.45D}，
+     * {@code AbstractSkeletonServant:297-299} 是 {@code -0.6D}。我们的 J 村仆从一直没给，
+     * 所以骑上去整个高出一截（悬空）。这里照 Goety 僵尸仆从的值补上。
+     */
+    @Override
+    public double getMyRidingOffset() {
+        return this.isBaby() ? 0.0D : -0.45D;
     }
 
     private int spellBurstTicks;
@@ -359,6 +375,11 @@ public abstract class AbstractJerotesServant extends Summoned implements IServan
         }
         EquipmentSlot slot = equipmentSlotForGiving(held, allowRanged);
         if (slot == null) {
+            return null;
+        }
+        // 照 Goety 原版入口：副手法杖施法时，不赠送手部武器；护甲仍可给。
+        if (slot.getType() != EquipmentSlot.Type.ARMOR
+                && GoetyStaffGuard.isGoetyStaff(player.getOffhandItem())) {
             return null;
         }
         if (!level().isClientSide()) {
@@ -695,6 +716,16 @@ public abstract class AbstractJerotesServant extends Summoned implements IServan
                 return;
             }
         }
+        // 命令聚晶与敕令聚晶最终都走 IServant 的实体命令状态；在公共入口接管战车目标，
+        // 每个被下令的仆从独立校验空位/主人后上车，不动战车座位规则或弩台独占逻辑。
+        if (!level().isClientSide && !isPassenger()
+                && commandPosEntity instanceof SerponChariotServant chariot
+                && chariot.level() == level() && chariot.isAlive() && !chariot.isRemoved()
+                && chariot.canBeRidden(this) && isAbleToRide(chariot) && startRiding(chariot)) {
+            // 这条分支不再进入上游 commandMode，安全清除实体和方块目标，避免留下旧导航点。
+            setCommandPos(null);
+            return;
+        }
         super.commandMode();
     }
 
@@ -792,8 +823,26 @@ public abstract class AbstractJerotesServant extends Summoned implements IServan
     @Override
     public void setCommandPosEntity(LivingEntity entity) {
         commandPosEntity = entity;
-        commandPos = entity == null ? null : entity.blockPosition();
-        commandTick = entity == null ? 0 : Integer.MAX_VALUE;
+        if (entity != null) {
+            commandPos = entity.blockPosition();
+            commandTick = Integer.MAX_VALUE;
+            // 两种聚晶都通过 IServant 的实体命令入口下达目标。机器仆从没有可走到目标旁的导航，
+            // 收到战车目标时在服务端直接登车；战车自己的 canBeRidden 保留空座、主人和弩台限制。
+            if (!level().isClientSide && entity instanceof SerponChariotServant chariot
+                    && chariot.level() == level() && chariot.isAlive() && !chariot.isRemoved()
+                    && !isPassenger() && chariot.canBeRidden(this) && startRiding(chariot)) {
+                setCommandPos(null);
+                return;
+            }
+        } else {
+            // 只清「目标实体」，不要把命令点一起清空。
+            // 崩溃现场（crash-2026-12-12_13.29.18-server）：
+            // Goety 的 IServant.commandMode 在同一次调用里先 setCommandPosEntity(null)
+            // （骑上载具之后那一步），紧接着继续走到 getBlockState(getCommandPos())
+            // （IServant.java:637-638），commandPos 变 null 就直接 NPE。
+            // 命令点交给 updateCommand 按 commandTick 归零后清理。
+            commandTick = 0;
+        }
         setStaying(false);
     }
 

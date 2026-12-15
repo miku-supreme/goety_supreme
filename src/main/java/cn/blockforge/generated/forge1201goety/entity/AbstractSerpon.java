@@ -76,6 +76,7 @@ import cn.blockforge.generated.goetysupreme.compat.JerotesBreakRules;
 import cn.blockforge.generated.goetysupreme.compat.JerotesVillageCompat;
 import cn.blockforge.generated.goetysupreme.compat.JvillageNativeGoals;
 import cn.blockforge.generated.goetysupreme.util.RingServantGear;
+import cn.blockforge.generated.goetysupreme.util.GoetyStaffGuard;
 import cn.blockforge.generated.goetysupreme.entity.SerponColonialSoldier;
 import cn.blockforge.generated.goetysupreme.entity.SerponCombatExecuter;
 import cn.blockforge.generated.goetysupreme.util.ServantFeedHeal;
@@ -239,6 +240,35 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
 
     public int getSpellLevel() {
         return 1;
+    }
+
+    /**
+     * 照 J 村 SerponEntity#getAttackBoundingBox：骑乘时合并载具水平范围，再扩张水平
+     * sqrt(2.04)-0.6 与上下各 0.5 格。
+     */
+    public AABB getAttackBoundingBox() {
+        Entity vehicle = this.getVehicle();
+        AABB box = this.getBoundingBox();
+        if (vehicle != null) {
+            AABB vehicleBox = vehicle.getBoundingBox();
+            box = new AABB(Math.min(box.minX, vehicleBox.minX), box.minY,
+                    Math.min(box.minZ, vehicleBox.minZ),
+                    Math.max(box.maxX, vehicleBox.maxX), box.maxY,
+                    Math.max(box.maxZ, vehicleBox.maxZ));
+        }
+        double horizontal = Math.sqrt(2.04D) - 0.6D;
+        return box.inflate(horizontal, 0.0D, horizontal).inflate(0.5D, 0.5D, 0.5D);
+    }
+
+    public boolean isWithinSerponMeleeRange(LivingEntity target) {
+        return this.getAttackBoundingBox().intersects(target.getBoundingBox());
+    }
+
+    /** 中心距离仅用于寻路的停止范围；命中与否由上面的原版攻击箱严格决定。 */
+    public double meleeChaseReachSqr(LivingEntity target) {
+        double horizontal = Math.sqrt(this.getMeleeAttackRangeSqr(target));
+        double vertical = (this.getBbHeight() + target.getBbHeight()) * 0.5D + 0.5D;
+        return horizontal * horizontal + vertical * vertical;
     }
 
     public double meleeReachSqr(LivingEntity target) {
@@ -504,6 +534,15 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
         boolean shieldUp = !level().isClientSide() && isUsingItem()
                 && isJerotesItem(getUseItem(), "serpon_spiked_shield");
         boolean blocking = amount > 0.0F && shieldUp && shieldCanUse() && canBlockWithShield(source);
+        if (!level().isClientSide() && amount > 0.0F && !blocking && isUsingItem()
+                && getOffhandItem().isEmpty()
+                && getUseItem().getItem() == getMainHandItem().getItem()
+                && JerotesVillageCompat.isBlockableTwoHandedWeapon(getMainHandItem())
+                && canBlockWithShield(source) && !isSilent()) {
+            // 双手武器格挡：J 村核心的 TwoHandedUse 负责减伤；这里补上本地可用的格挡音，
+            // 避免只看到举刀姿势却听不到“当”的一声（例如火焰使徒拿使徒剑格挡）。
+            playSound(jerotesCoreSound("twohanded_block", SoundEvents.SHIELD_BLOCK), 1.0F, 1.0F);
+        }
         if (!blocking) {
             if (!level().isClientSide() && amount > 0.0F
                     && source.getDirectEntity() instanceof LivingEntity attacker) {
@@ -1030,6 +1069,12 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
         boolean anyArmor = slot != null && slot.getType() == EquipmentSlot.Type.ARMOR;
         boolean offhandAccepted = slot == EquipmentSlot.OFFHAND && acceptsEquipment(held);
         if (slot == null || !(mainHandWeapon || anyArmor || offhandAccepted)) {
+            return super.mobInteract(player, hand);
+        }
+        // 照 Goety 僵尸/骷髅仆从入口：副手拿着 Goety 法杖时右键是在施法，
+        // 不能把主手武器/副手装备顺手送给仆从；护甲仍按原逻辑可给。
+        if (slot.getType() != EquipmentSlot.Type.ARMOR
+                && GoetyStaffGuard.isGoetyStaff(player.getOffhandItem())) {
             return super.mobInteract(player, hand);
         }
         if (!level().isClientSide()) {

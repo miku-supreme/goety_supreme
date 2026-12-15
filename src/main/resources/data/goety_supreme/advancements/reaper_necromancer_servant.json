@@ -1,0 +1,28 @@
+{
+  "parent": "goety_supreme:wailing_echo",
+  "criteria": {
+    "obtain_reaper_servant": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "goety_supreme:broken_reaper_scythe"
+    },
+    "title": {
+      "translate": "advancements.goety_supreme.reaper_necromancer_servant.title"
+    },
+    "description": {
+      "translate": "advancements.goety_supreme.reaper_necromancer_servant.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "obtain_reaper_servant"
+    ]
+  ]
+}

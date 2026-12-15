@@ -1,0 +1,25 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "craftType": "adept_nether",
+  "activation_item": {"item": "jerotesvillage:serpon_crossbow_turret_part"},
+  "soulCost": 1,
+  "duration": 10,
+  "ingredients": [
+    {"item": "jerotesvillage:serpon_alloy_block"},
+    {"item": "jerotesvillage:serpon_alloy_block"},
+    {"item": "jerotesvillage:serpon_alloy_block"},
+    {"item": "jerotesvillage:serpon_alloy_block"},
+    {"item": "goety:ectoplasm"},
+    {"item": "goety:ectoplasm"},
+    {"item": "minecraft:crossbow"},
+    {"item": "jerotesvillage:serpon_alloy_ingot"}
+  ],
+  "result": {
+    "item": "jerotesvillage:serpon_crossbow_turret_item",
+    "nbt": "{GoetySupremeSerponMachine:1b}"
+  },
+  "conditions": [
+    {"type": "forge:mod_loaded", "modid": "jerotesvillage"}
+  ]
+}

@@ -1358,7 +1358,9 @@ public final class PlayerMobWandSpellGoal extends Goal {
 
     static double sneakRange(FocusEntry entry) { return PlayerMobWandFocusPicker.sneakRange(entry); }
 
-    boolean shouldSneakCast(ItemStack focus, ItemStack wand, ISpell spell) { return PlayerMobWandFocusPicker.shouldSneakCast(this, focus, wand, spell); }
+    boolean shouldSneakCast(FocusEntry entry, ItemStack focus, ItemStack wand, ISpell spell) {
+        return PlayerMobWandFocusPicker.shouldSneakCast(this, entry, focus, wand, spell);
+    }
 
     boolean invokerFangsSneakWorthwhile() { return PlayerMobWandFocusPicker.invokerFangsSneakWorthwhile(this); }
 

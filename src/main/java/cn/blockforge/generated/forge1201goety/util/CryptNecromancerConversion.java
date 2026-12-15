@@ -17,6 +17,8 @@ import cn.blockforge.generated.goetysupreme.util.CryptNecromancerConversion;
 import cn.blockforge.generated.goetysupreme.entity.CryptNecromancerServant;
 import cn.blockforge.generated.goetysupreme.util.ModEntityTypes;
 import cn.blockforge.generated.goetysupreme.api.NecromancerFocusHolder;
+import cn.blockforge.generated.goetysupreme.event.ServantAdvancementEvents;
+import net.minecraft.server.level.ServerPlayer;
 
 public final class CryptNecromancerConversion {
 
@@ -82,6 +84,11 @@ public final class CryptNecromancerConversion {
         crypt.applyOwner(player);
         if (!server.addFreshEntity(crypt)) {
             return false;
+        }
+        if (player instanceof ServerPlayer serverPlayer) {
+            ServantAdvancementEvents.award(serverPlayer,
+                    ResourceLocation.fromNamespaceAndPath("goety_supreme", "crypt_necromancer_servant"),
+                    "upgrade_crypt_necromancer");
         }
         self.discard();
         player.swing(InteractionHand.MAIN_HAND);

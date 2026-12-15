@@ -1,0 +1,28 @@
+{
+  "parent": "goety_supreme:root",
+  "criteria": {
+    "summon_nameless_wither": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "goety:nameless_crown"
+    },
+    "title": {
+      "translate": "advancements.goety_supreme.nameless_wither.title"
+    },
+    "description": {
+      "translate": "advancements.goety_supreme.nameless_wither.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "summon_nameless_wither"
+    ]
+  ]
+}

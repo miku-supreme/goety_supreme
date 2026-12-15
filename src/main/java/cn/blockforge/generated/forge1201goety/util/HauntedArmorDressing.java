@@ -31,15 +31,33 @@ public final class HauntedArmorDressing {
             BLADE_WEIGHT + SPEAR_WEIGHT + HAMMER_WEIGHT + AXE_WEIGHT
                     + BOW_WEIGHT + CROSSBOW_WEIGHT;
 
+    /**
+     * 旧版材质标记：旧贴图胄行聚晶（{@code haunted_armor_focus_alt}）召出来的缠魂甲胄，
+     * 它的整盔会带上这个 NBT，客户端 mixin 据此把盔甲贴图换成旧版。
+     * 只写在这只仆从自己的装备上，不影响别的召唤路径（收割者 / 绿豆 / 死法额外召唤）。
+     */
+    public static final String LEGACY_ARMOR_TAG = "LegacyArmorSkin";
+
     private HauntedArmorDressing() {
     }
 
     public static void dressAsCursedKnight(HauntedArmorServant servant, LivingEntity owner) {
-        dressAsCursedKnight(servant, owner, ItemStack.EMPTY);
+        dressAsCursedKnight(servant, owner, ItemStack.EMPTY, false);
     }
 
     public static void dressAsCursedKnight(HauntedArmorServant servant, LivingEntity owner,
             ItemStack wandStack) {
+        dressAsCursedKnight(servant, owner, wandStack, false);
+    }
+
+    /** 这一件是不是旧版盔甲外观（客户端 mixin 用）。 */
+    public static boolean isLegacyArmorSkin(ItemStack stack) {
+        return stack != null && !stack.isEmpty() && stack.hasTag()
+                && stack.getTag().getBoolean(LEGACY_ARMOR_TAG);
+    }
+
+    public static void dressAsCursedKnight(HauntedArmorServant servant, LivingEntity owner,
+            ItemStack wandStack, boolean legacySkin) {
         Player wearer = curioWearer(owner) instanceof Player player ? player : null;
         boolean direct = servant.getTrueOwner() instanceof Player;
         boolean immutable = wearer != null
@@ -48,15 +66,15 @@ public final class HauntedArmorDressing {
 
         boolean namelessSet = specialScope && wearer != null && CuriosFinder.hasNamelessSet(wearer);
         String armor = namelessSet ? "cursed_paladin_" : "cursed_knight_";
-        equip(servant, EquipmentSlot.HEAD, armor + "helmet");
-        equip(servant, EquipmentSlot.CHEST, armor + "chestplate");
-        equip(servant, EquipmentSlot.LEGS, armor + "leggings");
-        equip(servant, EquipmentSlot.FEET, armor + "boots");
+        equip(servant, EquipmentSlot.HEAD, armor + "helmet", legacySkin);
+        equip(servant, EquipmentSlot.CHEST, armor + "chestplate", legacySkin);
+        equip(servant, EquipmentSlot.LEGS, armor + "leggings", legacySkin);
+        equip(servant, EquipmentSlot.FEET, armor + "boots", legacySkin);
 
         if (RingServantGear.ringScopeApplies(servant)) {
             servant.setItemSlot(EquipmentSlot.MAINHAND, rollFallenWeapon(servant.getRandom()));
         } else {
-            equip(servant, EquipmentSlot.MAINHAND, "fell_blade");
+            equip(servant, EquipmentSlot.MAINHAND, "fell_blade", false);
         }
 
         boolean namelessStaff = specialScope && isNamelessStaff(wandStack);
@@ -111,11 +129,19 @@ public final class HauntedArmorDressing {
         return current;
     }
 
-    private static void equip(HauntedArmorServant servant, EquipmentSlot slot, String goetyPath) {
+    private static void equip(HauntedArmorServant servant, EquipmentSlot slot, String goetyPath,
+            boolean legacySkin) {
         Item item = goetyItem(goetyPath);
-        if (item != null) {
-            servant.setItemSlot(slot, new ItemStack(item));
+        if (item == null) {
+            return;
         }
+        ItemStack stack = new ItemStack(item);
+        if (legacySkin) {
+            // 只有旧贴图胄行聚晶召出来的这一只仆从的装备会带这个标记；
+            // 其它召唤路径（收割者 / 绿豆 / 死法额外召唤）走 2 参 / 3 参重载，永远是 false。
+            stack.getOrCreateTag().putBoolean(LEGACY_ARMOR_TAG, true);
+        }
+        servant.setItemSlot(slot, stack);
     }
 
     private static Item goetyItem(String path) {

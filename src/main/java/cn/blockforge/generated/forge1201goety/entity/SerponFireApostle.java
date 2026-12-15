@@ -197,12 +197,8 @@ public class SerponFireApostle extends AbstractSerpon implements EliteServant {
 
     @Override
     public void registerCombatGoals() {
-        this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.2D, true) {
-            @Override
-            public double getAttackReachSqr(LivingEntity target) {
-                return SerponFireApostle.this.meleeReachSqr(target);
-            }
-        });
+        this.goalSelector.addGoal(2, new cn.blockforge.generated.goetysupreme.ai.BoundingBoxMeleeAttackGoal(
+                this, 1.2D, true, this::getAttackBoundingBox, this::meleeChaseReachSqr));
     }
 
     @Override
@@ -212,6 +208,9 @@ public class SerponFireApostle extends AbstractSerpon implements EliteServant {
         equipJerotes(EquipmentSlot.LEGS, "fire_apostle_leggings");
         equipJerotes(EquipmentSlot.FEET, "fire_apostle_boots");
         equipJerotes(EquipmentSlot.MAINHAND, "fire_apostle_sword");
+        if (wearsRingDressedSerponArmor()) {
+            equipRingSerponArmor(EquipmentSlot.OFFHAND, "serpon_spiked_shield");
+        }
         for (EquipmentSlot slot : EquipmentSlot.values()) {
             setDropChance(slot, 0.0F);
         }
@@ -451,6 +450,22 @@ public class SerponFireApostle extends AbstractSerpon implements EliteServant {
         if (hitAny) {
             swing(net.minecraft.world.InteractionHand.MAIN_HAND);
             serponSweepParticles();
+        }
+        // 照 J 村 SerponFireApostleEntity#doHurtTarget 的「位移」段：
+        // 攻击 2（突击）命中后额外朝视线方向推一段 0.5 的位移；原来只搬了 aiStep 的
+        // 20..16 刻预加速，漏掉了这段命中后推进，所以仆从版看起来不会位移。
+        if (attackUse == 2) {
+            float yaw = getYRot();
+            float pitch = getXRot();
+            float dirX = -Mth.sin(yaw * 0.017453292F) * Mth.cos(pitch * 0.017453292F);
+            float dirY = -Mth.sin(pitch * 0.017453292F);
+            float dirZ = Mth.cos(yaw * 0.017453292F) * Mth.cos(pitch * 0.017453292F);
+            float length = Mth.sqrt(dirX * dirX + dirY * dirY + dirZ * dirZ);
+            if (length > 1.0E-4F) {
+                float push = 0.5F / length * 2.0F;
+                float dy = onGround() ? dirY * push : 0.0F;
+                setDeltaMovement(getDeltaMovement().add(dirX * push, dy, dirZ * push));
+            }
         }
     }
 

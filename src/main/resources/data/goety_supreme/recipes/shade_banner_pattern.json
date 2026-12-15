@@ -1,0 +1,17 @@
+{
+  "type": "goety_supreme:preserving_shapeless",
+  "ingredients": [
+    {
+      "item": "goety_supreme:soar_wing_fang"
+    },
+    {
+      "item": "minecraft:paper"
+    }
+  ],
+  "consume": {
+    "item": "minecraft:paper"
+  },
+  "result": {
+    "item": "goety_supreme:shade_banner_pattern"
+  }
+}

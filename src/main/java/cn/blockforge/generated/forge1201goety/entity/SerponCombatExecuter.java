@@ -719,12 +719,14 @@ public class SerponCombatExecuter extends AbstractSerpon {
 
     @Override
     public void registerCombatGoals() {
-        this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.2D, true) {
-            @Override
-            public double getAttackReachSqr(LivingEntity target) {
-                return SerponCombatExecuter.this.getMeleeAttackRangeSqr(target);
-            }
-        });
+        this.goalSelector.addGoal(2,
+                new cn.blockforge.generated.goetysupreme.ai.BoundingBoxMeleeAttackGoal(
+                        this, 1.2D, true, this::attackBox, target -> {
+                            double reach = Math.sqrt(this.getMeleeAttackRangeSqr(target));
+                            double vertical = (this.getBbHeight() + target.getBbHeight()) * 0.5D
+                                    + (this.getMainHandItem().isEmpty() ? 0.5D : 1.6D);
+                            return reach * reach + vertical * vertical;
+                        }));
     }
 
     @Override

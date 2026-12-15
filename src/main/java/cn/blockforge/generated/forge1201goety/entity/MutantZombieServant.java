@@ -869,6 +869,10 @@ public class MutantZombieServant extends AbstractMutantServant implements IServa
         if (!isAlive() || !isMeleeWeapon(held)) {
             return false;
         }
+        // 照 Goety 原版入口：副手法杖右键施法时不赠送武器；护甲仍可给。
+        if (GoetyStaffGuard.isGoetyStaff(player.getOffhandItem())) {
+            return false;
+        }
         EquipmentSlot slot = player.isShiftKeyDown() ? EquipmentSlot.OFFHAND : EquipmentSlot.MAINHAND;
         if (level().isClientSide()) {
             return true;

@@ -198,6 +198,10 @@ public final class ClientLayers {
                 cn.blockforge.generated.goetysupreme.client.model.PrismarineGolemModel::createBodyLayer);
 
         event.registerLayerDefinition(
+                cn.blockforge.generated.goetysupreme.client.model.PrismarineGolemSkullModel.LAYER_LOCATION,
+                cn.blockforge.generated.goetysupreme.client.model.PrismarineGolemSkullModel::createBodyLayer);
+
+        event.registerLayerDefinition(
                 PlayerMobServantModel.LAYER_3D,
                 () -> PlayerMobServantModel.create3DSkinLayer(false));
         event.registerLayerDefinition(
@@ -361,6 +365,25 @@ public final class ClientLayers {
         event.registerLayerDefinition(
                 cn.blockforge.generated.goetysupreme.model.CoalGolemModel.PRO_LAYER_LOCATION,
                 cn.blockforge.generated.goetysupreme.model.CoalGolemModel::createProBodyLayer);
+        // 海晶石套装的自定义穿戴模型（64×64 贴图，形制来自提供的 Blockbench 导出）
+        event.registerLayerDefinition(
+                cn.blockforge.generated.goetysupreme.model.PrismarineArmorModel.LAYER,
+                cn.blockforge.generated.goetysupreme.model.PrismarineArmorModel::createBodyLayer);
+        event.registerLayerDefinition(
+                cn.blockforge.generated.goetysupreme.model.PrismarineLeggingsModel.LAYER,
+                cn.blockforge.generated.goetysupreme.model.PrismarineLeggingsModel::createBodyLayer);
+        // 蛇龙战车 / 弩台（仆从版）：只在装了 J 村时注册（实体本身也在闸门后）
+        if (cn.blockforge.generated.goetysupreme.compat.JerotesVillageCompat.isJerotesVillageLoaded()) {
+            event.registerLayerDefinition(
+                    cn.blockforge.generated.goetysupreme.model.SerponChariotModel.LAYER,
+                    cn.blockforge.generated.goetysupreme.model.SerponChariotModel::createBodyLayer);
+            event.registerLayerDefinition(
+                    cn.blockforge.generated.goetysupreme.model.SerponCrossbowTurretModel.LAYER,
+                    cn.blockforge.generated.goetysupreme.model.SerponCrossbowTurretModel::createBodyLayer);
+            event.registerLayerDefinition(
+                    cn.blockforge.generated.goetysupreme.model.SerponCrossbowTurretArrowModel.LAYER,
+                    cn.blockforge.generated.goetysupreme.model.SerponCrossbowTurretArrowModel::createBodyLayer);
+        }
         if (MutantMonstersCompat.isLoaded()) {
             MutantMonstersCompatManager.registerLayerDefinitions(event);
         }

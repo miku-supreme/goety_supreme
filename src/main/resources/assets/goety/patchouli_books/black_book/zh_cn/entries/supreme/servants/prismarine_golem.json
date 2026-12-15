@@ -1,0 +1,109 @@
+{
+  "name": "海晶石巨像",
+  "icon": "goety_supreme:prismarine_core",
+  "category": "goety:supreme/servants",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在你成功让那深渊中沉睡的古老守卫复苏后，你意识到海洋之心的力量远比你想象的要更加强大。既然它能制造出来自海洋的古老傀儡战士或许也能唤醒某种更强大的造物——海晶石巨像就此诞生。"
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:prismarine_golem"
+    },
+    {
+      "type": "patchouli:multiblock",
+      "multiblock": {
+        "pattern": [
+          [
+            "____MDMDM____",
+            "___DPPPPPD___",
+            "__MPPPPPPPM__",
+            "_DPPPBBBPPPD_",
+            "MPPPBBBBBPPPM",
+            "DPPBBBLBBBPPD",
+            "MPPBBL0LBBPPM",
+            "DPPBBBLBBBPPD",
+            "MPPPBBBBBPPPM",
+            "_DPPPBBBPPPD_",
+            "__MPPPPPPPM__",
+            "___DPPPPPD___",
+            "____MDMDM____"
+          ],
+          [
+            "_____________",
+            "____MDMDM____",
+            "___DDMBMDD___",
+            "__DDBBBBBDD__",
+            "_MDBBDBDBBDM_",
+            "_DMBDDMDDBMD_",
+            "_MBBBMLMBBBM_",
+            "_DMBDDMDDBMD_",
+            "_MDBBDBDBBDM_",
+            "__DDBBBBBDD__",
+            "___DDMBMDD___",
+            "____MDMDM____",
+            "_____________"
+          ]
+        ],
+        "mapping": {
+          "M": "goety:diamond_mold_block",
+          "D": "minecraft:dark_prismarine",
+          "P": "minecraft:prismarine",
+          "B": "minecraft:prismarine_bricks",
+          "L": "minecraft:sea_lantern",
+          "0": "goety_supreme:prismarine_core"
+        }
+      },
+      "enable_visualize": true,
+      "text": "把$(l)海晶核心$()放在正中心，手持$(l)活力核心$()右键它即可唤醒。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "显然它的体型无法使用你提供的任何盔甲或武器，但它会用庞大的身形碾碎你的敌人。并且他似乎与海晶石守卫存在某种奥术层面联系，巨像统率着它们给予他们更强的力量和速度。$(br2)你可以右键给予海晶石巨像海晶石、海晶石砖、暗海晶石来修复他的身躯。"
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "goety_supreme:prismarine_golem_skull",
+      "title": "海晶石巨像头骨",
+      "text": "有主的海晶石巨像死亡后必定留下一个头骨。头骨可用来以更低的代价复活巨像，并保留原来的主人和自定义名字；即使由他人搭建复活阵，复活的巨像仍听命于原主。"
+    },
+    {
+      "type": "patchouli:multiblock",
+      "multiblock": {
+        "pattern": [
+          [
+            "___H___"
+          ],
+          [
+            "DPBLBPD"
+          ],
+          [
+            "PBL0LBP"
+          ],
+          [
+            "_PBLBP_"
+          ],
+          [
+            "_PPDPP_"
+          ]
+        ],
+        "mapping": {
+          "H": "goety_supreme:prismarine_golem_skull",
+          "D": "goety:diamond_mold_block",
+          "P": "minecraft:prismarine",
+          "B": "minecraft:prismarine_bricks",
+          "L": "minecraft:sea_lantern",
+          "0": "goety_supreme:prismarine_core"
+        }
+      },
+      "enable_visualize": true,
+      "text": "按图搭建五层结构，最后把$(l)海晶石巨像头骨$()放在顶部正中即可复活，并播放苏醒动作。复活会消耗图中的全部方块，包括三块钻石模具块。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "goety_supreme:prismarine_core"
+    }
+  ],
+  "sortnum": 164.5
+}

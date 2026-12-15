@@ -63,6 +63,9 @@ import cn.blockforge.generated.goetysupreme.util.Ifrit;
 import cn.blockforge.generated.goetysupreme.entity.IfritClone;
 import cn.blockforge.generated.goetysupreme.entity.IronGolemServant;
 import cn.blockforge.generated.goetysupreme.entity.IronTeethServant;
+import cn.blockforge.generated.goetysupreme.entity.SerponChariotServant;
+import cn.blockforge.generated.goetysupreme.entity.SerponCrossbowTurretServant;
+import cn.blockforge.generated.goetysupreme.entity.SerponCrossbowTurretArrowServantEntity;
 import cn.blockforge.generated.goetysupreme.compat.JerotesVillageCompatManager;
 import cn.blockforge.generated.goetysupreme.entity.LightningWormChainLightningEntity;
 import cn.blockforge.generated.goetysupreme.entity.LightningWormPartEntity;
@@ -334,9 +337,11 @@ public final class ModEntityTypes {
     public static final RegistryObject<EntityType<PrismarineSoldier>> PRISMARINE_SOLDIER =
             ENTITY_TYPES.register("prismarine_soldier", () -> EntityType.Builder
                     .<PrismarineSoldier>of(PrismarineSoldier::new, MobCategory.MISC)
-                    .sized(0.7F, 3.0F)
+                    // 本体缩放按模型原高 2.234375 格反推到 3.11 格（与碰撞箱一致）；
+                    // 能量壳在启用雷电强化时再略外扩。碰撞箱保持 3.11×0.74 不变。
+                    .sized(0.74F, 3.11F)
                     .clientTrackingRange(10)
-                    .updateInterval(2)
+                    .updateInterval(1)
                     .build("prismarine_soldier"));
 
     public static final RegistryObject<EntityType<WildMage>> WILD_MAGE =
@@ -1009,6 +1014,32 @@ public final class ModEntityTypes {
                     .immuneTo(net.minecraft.world.level.block.Blocks.POWDER_SNOW)
                     .clientTrackingRange(16)
                     .build("iron_teeth_servant"));
+
+    public static final RegistryObject<EntityType<SerponChariotServant>> SERPON_CHARIOT_SERVANT =
+            JEROTES_ENTITY_TYPES.register("serpon_chariot_servant", () -> EntityType.Builder
+                    .<SerponChariotServant>of(SerponChariotServant::new, MobCategory.CREATURE)
+                    .sized(2.4F, 1.5F)
+                    .fireImmune()
+                    .clientTrackingRange(32)
+                    .build("serpon_chariot_servant"));
+
+    public static final RegistryObject<EntityType<SerponCrossbowTurretServant>> SERPON_CROSSBOW_TURRET_SERVANT =
+            JEROTES_ENTITY_TYPES.register("serpon_crossbow_turret_servant", () -> EntityType.Builder
+                    .<SerponCrossbowTurretServant>of(SerponCrossbowTurretServant::new, MobCategory.CREATURE)
+                    .sized(1.99F, 1.99F)
+                    .fireImmune()
+                    .clientTrackingRange(32)
+                    .build("serpon_crossbow_turret_servant"));
+
+    public static final RegistryObject<EntityType<SerponCrossbowTurretArrowServantEntity>>
+            SERPON_CROSSBOW_TURRET_ARROW_SERVANT = JEROTES_ENTITY_TYPES.register(
+                    "serpon_crossbow_turret_arrow_servant", () -> EntityType.Builder
+                            .<SerponCrossbowTurretArrowServantEntity>of(
+                                    SerponCrossbowTurretArrowServantEntity::new, MobCategory.MISC)
+                            .sized(0.5F, 0.5F)
+                            .clientTrackingRange(4)
+                            .updateInterval(10)
+                            .build("serpon_crossbow_turret_arrow_servant"));
 
     public static final RegistryObject<EntityType<SkeletonHorseServant>> SKELETON_HORSE_SERVANT =
             ENTITY_TYPES.register("skeleton_horse_servant", () -> EntityType.Builder

@@ -1,0 +1,28 @@
+{
+  "parent": "goety_supreme:prismarine_revival",
+  "criteria": {
+    "build_prismarine_colossus": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "goety_supreme:prismarine_core"
+    },
+    "title": {
+      "translate": "advancements.goety_supreme.prismarine_colossus.title"
+    },
+    "description": {
+      "translate": "advancements.goety_supreme.prismarine_colossus.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "build_prismarine_colossus"
+    ]
+  ]
+}

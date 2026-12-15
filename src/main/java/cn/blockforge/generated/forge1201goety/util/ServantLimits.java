@@ -172,6 +172,12 @@ public final class ServantLimits {
             if (type == ModEntityTypes.IRON_TEETH_SERVANT.get()) {
                 return JerotesVillageServantConfig.CAP_IRON_TEETH.get();
             }
+            if (type == ModEntityTypes.SERPON_CHARIOT_SERVANT.get()) {
+                return JerotesVillageServantConfig.CAP_SERPON_CHARIOT.get();
+            }
+            if (type == ModEntityTypes.SERPON_CROSSBOW_TURRET_SERVANT.get()) {
+                return JerotesVillageServantConfig.CAP_SERPON_CROSSBOW_TURRET.get();
+            }
         }
         if (isType(cn.blockforge.generated.goetysupreme.util.ModEntityTypes.ABOMINABLE_SNOW_GOLEM_SERVANT, type)) {
             return ServantCapConfig.GIANT_SNOW_GOLEM.get();

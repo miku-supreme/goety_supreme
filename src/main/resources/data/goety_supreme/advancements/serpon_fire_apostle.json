@@ -1,0 +1,28 @@
+{
+  "parent": "goety_supreme:root",
+  "criteria": {
+    "summon_fire_apostle": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "jerotesvillage:fire_apostle_sword"
+    },
+    "title": {
+      "translate": "advancements.goety_supreme.serpon_fire_apostle.title"
+    },
+    "description": {
+      "translate": "advancements.goety_supreme.serpon_fire_apostle.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "summon_fire_apostle"
+    ]
+  ]
+}

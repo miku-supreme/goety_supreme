@@ -8,6 +8,7 @@ import com.Polarice3.Goety.common.entities.util.ModFallingBlock;
 import com.Polarice3.Goety.utils.ModDamageSource;
 import com.Polarice3.Goety.utils.ServerParticleUtil;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
 import javax.annotation.Nullable;
@@ -43,8 +44,8 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
-import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
@@ -67,6 +68,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.registries.ForgeRegistries;
 import cn.blockforge.generated.goetysupreme.config.SupremeMobsConfig;
+import cn.blockforge.generated.goetysupreme.ai.ServantWanderGoal;
 import cn.blockforge.generated.goetysupreme.entity.AbstractFrostGolemServant;
 import cn.blockforge.generated.goetysupreme.entity.AbstractGreenSmith;
 import cn.blockforge.generated.goetysupreme.entity.AbstractReaperNecromancer;
@@ -446,6 +448,7 @@ public abstract class AbstractWitherWarlord extends Summoned
 
     public AbstractWitherWarlord(EntityType<? extends AbstractWitherWarlord> entityType, Level level) {
         super(entityType, level);
+        setMaxUpStep(1.0F);
         this.xpReward = 500;
         this.setItemSlot(EquipmentSlot.HEAD, new ItemStack(GeneratedMod.WITHER_WARLORD_HELMET.get()));
         this.setDropChance(EquipmentSlot.HEAD, 0.0F);
@@ -487,10 +490,68 @@ public abstract class AbstractWitherWarlord extends Summoned
     @Override
     public void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        this.goalSelector.addGoal(2, new WarlordMeleeGoal(this, 1.0D));
-        this.goalSelector.addGoal(7, new WaterAvoidingRandomStrollGoal(this, 0.8D));
-        this.goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 16.0F));
-        this.goalSelector.addGoal(9, new RandomLookAroundGoal(this));
+        this.goalSelector.addGoal(2, new WarlordCombatGoal(this, 1.0D));
+        // 黑大帅仆从与本工程其他跟随仆从一致：游荡点取在主人周围，避免主人在 10 格内
+        // （Goety FollowOwnerGoal 未启动）时被原版随机漫步带远、再被拉回而反复扭身。
+        // 敌对 Warlord 保持原来的 WaterAvoidingRandomStrollGoal，不动它的闲逛行为。
+        if (this instanceof WitherWarlordServant) {
+            this.goalSelector.addGoal(7, new ServantWanderGoal(this, 0.8D, 0.001F,
+                    () -> !this.isActionLocked()));
+        } else {
+            this.goalSelector.addGoal(7, new WaterAvoidingRandomStrollGoal(this, 0.8D) {
+                @Override
+                public boolean canUse() {
+                    return !AbstractWitherWarlord.this.isActionLocked() && super.canUse();
+                }
+
+                @Override
+                public boolean canContinueToUse() {
+                    return !AbstractWitherWarlord.this.isActionLocked() && super.canContinueToUse();
+                }
+            });
+        }
+        // 照绿豆死法 / Scorchback / 灵魂收割者的门禁：有活目标或处于动作锁定时，
+        // 随机张望与“只看 16 格内玩家”的待机视线都不参与，避免远距离目标锁不到时抢头。
+        // 黑大帅仆从照 Goety ZombieServant 的近距注视：玩家在 16 格内时以 1.0 概率持续看玩家，
+        // 避免 5 格内 FollowOwnerGoal 未启动时在“看主人”和“随机张望”之间来回扭头。
+        float idleLookProbability = this instanceof WitherWarlordServant
+                ? 1.0F : LookAtPlayerGoal.DEFAULT_PROBABILITY;
+        this.goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 16.0F, idleLookProbability) {
+            @Override
+            public boolean canUse() {
+                return !AbstractWitherWarlord.this.hasLivingTarget()
+                        && !AbstractWitherWarlord.this.isActionLocked() && super.canUse();
+            }
+
+            @Override
+            public boolean canContinueToUse() {
+                return !AbstractWitherWarlord.this.hasLivingTarget()
+                        && !AbstractWitherWarlord.this.isActionLocked() && super.canContinueToUse();
+            }
+        });
+        this.goalSelector.addGoal(9, new RandomLookAroundGoal(this) {
+            @Override
+            public boolean canUse() {
+                return !AbstractWitherWarlord.this.hasLivingTarget()
+                        && !AbstractWitherWarlord.this.isActionLocked()
+                        && !AbstractWitherWarlord.this.isFollowingOwner() && super.canUse();
+            }
+
+            @Override
+            public boolean canContinueToUse() {
+                return !AbstractWitherWarlord.this.hasLivingTarget()
+                        && !AbstractWitherWarlord.this.isActionLocked()
+                        && !AbstractWitherWarlord.this.isFollowingOwner() && super.canContinueToUse();
+            }
+        });
+    }
+
+    private boolean hasLivingTarget() {
+        LivingEntity target = this.getTarget();
+        return target != null && target.isAlive()
+                && this.isWithinRestriction(target.blockPosition())
+                && !(target instanceof Player player
+                        && (player.isSpectator() || player.isCreative()));
     }
 
     @Override
@@ -676,6 +737,27 @@ public abstract class AbstractWitherWarlord extends Summoned
                 || this.isBlazingLocked() || this.getSkill() == SKILL_INTOLERABLE;
     }
 
+    /** 有主人且正在跟随：此时随机张望不参与；跟 Goety ZombieServant 的跟随注视口径一致。 */
+    private boolean isFollowingOwner() {
+        return this.getTrueOwner() != null && this.isFollowing();
+    }
+
+    /**
+     * 动作本身自带腿部关键帧的技能：保留 authored 腿部，不叠走路循环。
+     * 其余可移动技能（SLASH/ELITE/CHARGE/HELLFIRE_SLASH、Tantrum 的 CHARGE_CALL）由模型只叠左右腿。
+     * 命名与白名单口径照 {@code Ifrit.keepsAuthoredLegs()}。
+     */
+    public boolean keepsAuthoredLegs() {
+        if (this.isTantrumAnimating()) {
+            return false;
+        }
+        return switch (this.getSkill()) {
+            case SKILL_BACKSTEP, SKILL_INTOLERABLE, SKILL_BLAZING,
+                    SKILL_GREAT_LEAP, SKILL_CATACLYSM -> true;
+            default -> false;
+        };
+    }
+
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (isWarlordImmune(source)) {
@@ -788,6 +870,12 @@ public abstract class AbstractWitherWarlord extends Summoned
         super.tick();
         this.updateAnimationStates();
         WarlordSaberTrail.tick(this);
+    }
+
+    /** 用户口径：黑大帅走路音效使用下界合金盔甲的穿戴音效。 */
+    @Override
+    public void playStepSound(BlockPos pos, BlockState state) {
+        this.playSound(SoundEvents.ARMOR_EQUIP_NETHERITE, 1.0F, 1.0F);
     }
 
     @Override
@@ -904,6 +992,14 @@ public abstract class AbstractWitherWarlord extends Summoned
         if (this.getSkill() == SKILL_CATACLYSM) {
             this.getNavigation().stop();
             this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
+        }
+        // 动作锁定（拔刀/后撤/烈焰/格挡）期间近战 Goal 停用，必须由动作状态本身把
+        // 头部视线锁回当前目标，不能交给随机张望；目标丢失时自然保持原动作朝向。
+        if (this.isActionLocked()) {
+            LivingEntity lockedTarget = this.getTarget();
+            if (lockedTarget != null && lockedTarget.isAlive()) {
+                this.getLookControl().setLookAt(lockedTarget, 30.0F, 30.0F);
+            }
         }
         if (!this.hasCataclysmed() && this.getHealth() <= this.getMaxHealth() * 0.5F) {
             this.startCataclysm();
@@ -1651,46 +1747,70 @@ public abstract class AbstractWitherWarlord extends Summoned
         return WarlordEliteSummon.countOwnedElite(this, server, type);
     }
 
-    private static final class WarlordMeleeGoal extends MeleeAttackGoal {
+    /**
+     * 黑大帅的战斗追击/锁头 Goal。
+     *
+     * <p>不再继承原版 {@code MeleeAttackGoal}：原版 {@code canUse()} 先 createPath，远距离寻路
+     * 失败且目标不在近战距离时直接返回 false，导致黑大帅没有任何 Goal 把 LookControl 锁在
+     * 当前目标上，远距离只能落到 16 格 LookAtPlayer / RandomLookAround。这里照绿豆死法、
+     * 收割者死法的 CombatGoal：只看目标存活与是否动作锁定，不依赖寻路成功；寻路失败也继续
+     * 每刻看向目标并按原版 4~10 tick 节奏重试移动。近战伤害仍由 WarlordSkillScheduler 触发。
+     */
+    private static final class WarlordCombatGoal extends Goal {
         private final AbstractWitherWarlord warlord;
+        private final double speed;
+        private int ticksUntilNextPathRecalculation;
 
-        WarlordMeleeGoal(AbstractWitherWarlord warlord, double speed) {
-            super(warlord, speed, true);
+        WarlordCombatGoal(AbstractWitherWarlord warlord, double speed) {
             this.warlord = warlord;
+            this.speed = speed;
+            this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
         }
 
         @Override
         public boolean canUse() {
-            return !this.warlord.isActionLocked() && super.canUse();
+            return !this.warlord.isActionLocked() && this.warlord.hasLivingTarget();
         }
 
         @Override
         public boolean canContinueToUse() {
-            return !this.warlord.isActionLocked() && super.canContinueToUse();
+            return this.canUse();
         }
 
         @Override
-        public void checkAndPerformAttack(LivingEntity target, double distanceSqr) {
+        public void start() {
+            this.ticksUntilNextPathRecalculation = 0;
         }
 
         @Override
-        public double getAttackReachSqr(LivingEntity target) {
-            return MELEE_REACH * MELEE_REACH;
+        public void stop() {
+            this.warlord.getNavigation().stop();
+            this.ticksUntilNextPathRecalculation = 0;
         }
-
-        private boolean wasInReach;
 
         @Override
         public void tick() {
-            super.tick();
             LivingEntity target = this.warlord.getTarget();
-            boolean inReach = target != null
-                    && this.warlord.distanceToSqr(target) <= MELEE_REACH * MELEE_REACH;
-            // 只在刚进入近战范围那一次停路，避免每刻 stop → 下 tick 又重新寻路导致来回扭头
-            if (inReach && !this.wasInReach) {
-                this.warlord.getNavigation().stop();
+            if (target == null || !target.isAlive()) {
+                return;
             }
-            this.wasInReach = inReach;
+            // 无论路径是否创建成功，只要目标存在就持续锁头。
+            this.warlord.getLookControl().setLookAt(target, 30.0F, 30.0F);
+            double distSqr = this.warlord.distanceToSqr(target);
+            if (distSqr <= MELEE_REACH * MELEE_REACH) {
+                this.warlord.getNavigation().stop();
+                this.ticksUntilNextPathRecalculation = 0;
+                return;
+            }
+            if (this.ticksUntilNextPathRecalculation > 0) {
+                this.ticksUntilNextPathRecalculation--;
+            }
+            if (this.ticksUntilNextPathRecalculation <= 0) {
+                // 沿用原版 MeleeAttackGoal 的 4~10 tick 路径重算节奏，避免每 tick 重寻路。
+                this.ticksUntilNextPathRecalculation = 4 + this.warlord.getRandom().nextInt(7);
+                this.warlord.getNavigation().moveTo(target, this.speed);
+            }
         }
     }
+
 }

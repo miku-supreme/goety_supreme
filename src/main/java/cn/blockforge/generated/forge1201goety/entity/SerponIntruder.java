@@ -14,7 +14,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.level.Level;
 import cn.blockforge.generated.goetysupreme.config.JerotesVillageServantConfig;
 import cn.blockforge.generated.goetysupreme.entity.AbstractSerpon;
@@ -78,22 +77,10 @@ public class SerponIntruder extends AbstractSerpon implements EliteServant {
 
     @Override
     public void registerCombatGoals() {
-        this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.2D, true) {
-            @Override
-            public double getAttackReachSqr(LivingEntity target) {
-                return SerponIntruder.this.meleeReachSqr(target);
-            }
-        });
-    }
-
-    @Override
-    public double getMeleeAttackRangeSqr(LivingEntity target) {
-        return holdsLongWeapon() ? 9.0D : super.getMeleeAttackRangeSqr(target);
-    }
-
-    private boolean holdsLongWeapon() {
-        return FellSpearItem.isSpear(getMainHandItem())
-                || holdsJerotesItem("serpon_spear") || holdsJerotesItem("serpon_glaive");
+        // 原版 SerponEntity/JerotesMeleeAttackGoal 最终用 getAttackBoundingBox 与目标 AABB 相交；
+        // spear 只改变戳刺伤害/动作，不把普通近战命中扩到固定3格中心距离。
+        this.goalSelector.addGoal(2, new cn.blockforge.generated.goetysupreme.ai.BoundingBoxMeleeAttackGoal(
+                this, 1.2D, true, this::getAttackBoundingBox, this::meleeChaseReachSqr));
     }
 
     private boolean holdsSpear() {
@@ -147,6 +134,9 @@ public class SerponIntruder extends AbstractSerpon implements EliteServant {
             equipJerotes(EquipmentSlot.MAINHAND, "serpon_spear");
         } else {
             equipJerotes(EquipmentSlot.MAINHAND, "serpon_glaive");
+        }
+        if (wearsRingDressedSerponArmor()) {
+            equipRingSerponArmor(EquipmentSlot.OFFHAND, "serpon_spiked_shield");
         }
         for (EquipmentSlot slot : EquipmentSlot.values()) {
             setDropChance(slot, 0.0F);

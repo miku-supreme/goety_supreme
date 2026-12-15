@@ -36,11 +36,13 @@ public final class ClientWarlordSaberTrail {
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(
             GeneratedMod.MOD_ID, "textures/entity/warlord_saber_trail.png");
 
-    private static final float SABER_Y = -0.0544F;
+    private static final float SABER_X = 0.458F / 16.0F;
 
-    private static final float HILT_Z = -0.125F;
+    private static final float SABER_Y = 0.1272F / 16.0F;
 
-    private static final float TIP_Z = -1.4375F;
+    private static final float HILT_Z = -2.009F / 16.0F;
+
+    private static final float TIP_Z = -23.009F / 16.0F;
 
     private static final float V_TIP = 0.345F;
 
@@ -89,8 +91,8 @@ public final class ClientWarlordSaberTrail {
         Vector4f rootView = new Vector4f(0.0F, 0.0F, 0.0F, 1.0F).mul(poseStack.last().pose());
         model.applySaberTransform(poseStack);
         Matrix4f saber = poseStack.last().pose();
-        Vector4f hiltView = new Vector4f(0.0F, SABER_Y, HILT_Z, 1.0F).mul(saber);
-        Vector4f tipView = new Vector4f(0.0F, SABER_Y, TIP_Z, 1.0F).mul(saber);
+        Vector4f hiltView = new Vector4f(SABER_X, SABER_Y, HILT_Z, 1.0F).mul(saber);
+        Vector4f tipView = new Vector4f(SABER_X, SABER_Y, TIP_Z, 1.0F).mul(saber);
         poseStack.popPose();
         Vec3 entityPos = warlord.getPosition(partialTick);
         Vec3 hilt = toWorld(trail, hiltView, entityPos);

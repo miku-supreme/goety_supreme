@@ -1,0 +1,43 @@
+{
+  "parent": "goety_supreme:root",
+  "criteria": {
+    "get_child_king": {
+      "conditions": {
+        "entity": [
+          {
+            "condition": "minecraft:entity_properties",
+            "entity": "this",
+            "predicate": {
+              "type": "goety_supreme:haunt_necromancer_servant"
+            }
+          }
+        ]
+      },
+      "trigger": "minecraft:summoned_entity"
+    },
+    "bind_child_king": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "goety_supreme:mini_grave_soul_jar"
+    },
+    "title": {
+      "translate": "advancements.goety_supreme.child_king.title"
+    },
+    "description": {
+      "translate": "advancements.goety_supreme.child_king.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "get_child_king",
+      "bind_child_king"
+    ]
+  ]
+}

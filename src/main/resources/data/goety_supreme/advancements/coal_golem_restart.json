@@ -1,0 +1,28 @@
+{
+  "parent": "goety_supreme:root",
+  "criteria": {
+    "build_coal_golem": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "minecraft:coal_block"
+    },
+    "title": {
+      "translate": "advancements.goety_supreme.coal_golem_restart.title"
+    },
+    "description": {
+      "translate": "advancements.goety_supreme.coal_golem_restart.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "build_coal_golem"
+    ]
+  ]
+}

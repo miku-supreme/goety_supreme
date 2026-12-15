@@ -517,7 +517,8 @@ public abstract class AbstractWitherServantBase extends Summoned
     }
 
     protected boolean isMainHeadCandidate(LivingEntity candidate) {
-        return candidate instanceof Enemy && canAttack(candidate);
+        return candidate instanceof Enemy && canAttack(candidate)
+                && SummonTargetGoal.predicate(this).test(candidate);
     }
 
     protected void holdMainTarget() {
@@ -1148,7 +1149,9 @@ public abstract class AbstractWitherServantBase extends Summoned
 
     protected boolean isValidEnemy(@Nullable LivingEntity candidate, double rangeSqr) {
         return candidate != null && candidate != this && candidate.isAlive() && !candidate.isSpectator()
-                && canAttack(candidate) && distanceToSqr(candidate) <= rangeSqr;
+                && canAttack(candidate)
+                && (!(candidate instanceof Enemy) || SummonTargetGoal.predicate(this).test(candidate))
+                && distanceToSqr(candidate) <= rangeSqr;
     }
 
     protected boolean isSideHeadCandidate(@Nullable LivingEntity candidate, @Nullable LivingEntity mainTarget) {

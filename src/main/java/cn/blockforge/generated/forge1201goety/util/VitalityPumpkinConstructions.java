@@ -72,11 +72,6 @@ public final class VitalityPumpkinConstructions {
             summonFurnaceGolemServant(serverLevel, furnace, placer);
             return;
         }
-        BlockPattern.BlockPatternMatch prismarine = prismarineCorePattern().find(serverLevel, pumpkinPos);
-        if (prismarine != null) {
-            summonPrismarineSoldierServant(serverLevel, prismarine, placer);
-            return;
-        }
         BlockPattern.BlockPatternMatch ice = icePattern().find(serverLevel, pumpkinPos);
         if (ice != null) {
             summonIceGolemServant(serverLevel, ice, placer);
@@ -137,13 +132,29 @@ public final class VitalityPumpkinConstructions {
             prismarineCoreFull = BlockPatternBuilder.start()
                     .aisle("~^~", "#C#", "~#~")
                     .where('^', BlockInWorld.hasState(state -> state.getBlock() instanceof VitalityPumpkinHead))
-                    .where('C', BlockInWorld.hasState(state ->
-                            state.is(GeneratedMod.PRISMARINE_CORE_BLOCK.get())))
+                    .where('C', BlockInWorld.hasState(BlockStatePredicate.forBlock(Blocks.SEA_LANTERN)))
                     .where('#', BlockInWorld.hasState(BlockStatePredicate.forBlock(Blocks.PRISMARINE_BRICKS)))
                     .where('~', BlockInWorld.hasState(net.minecraft.world.level.block.state.BlockState::isAir))
                     .build();
         }
         return prismarineCoreFull;
+    }
+
+    /**
+     * 用户口径：海晶石士兵改成「海晶灯在中间，手持海洋之心右键海晶灯」激活。
+     * 点击位置是海晶灯（相对南瓜头在下方一格），所以用 {@code above()} 换成 pattern 原点。
+     */
+    public static boolean tryBuildPrismarineSoldier(Level level, BlockPos lampPos,
+            @javax.annotation.Nullable net.minecraft.world.entity.LivingEntity placer) {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return false;
+        }
+        BlockPattern.BlockPatternMatch match = prismarineCorePattern().find(serverLevel, lampPos.above());
+        if (match == null) {
+            return false;
+        }
+        summonPrismarineSoldierServant(serverLevel, match, placer);
+        return true;
     }
 
     private static BlockPattern icePattern() {

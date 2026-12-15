@@ -660,7 +660,7 @@ public class WitherServant extends AbstractWitherServantBase
             return true;
         }
         if (candidate instanceof Enemy) {
-            return true;
+            return SummonTargetGoal.predicate(this).test(candidate);
         }
         LivingEntity hatred = candidate instanceof Mob mob ? mob.getTarget() : null;
         return hatred == this || (hatred != null && isAlliedTo(hatred));

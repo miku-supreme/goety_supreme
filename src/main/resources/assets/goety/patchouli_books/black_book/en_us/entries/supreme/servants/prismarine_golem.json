@@ -1,0 +1,109 @@
+{
+  "name": "Prismarine Golem",
+  "icon": "goety_supreme:prismarine_core",
+  "category": "goety:supreme/servants",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "After you successfully reawakened the ancient guardian that slumbered in the abyss, you realised the power of the Heart of the Sea was far greater than you had ever imagined. Since it could fashion the ancient golem warriors of the ocean, perhaps it could also awaken some greater creation — and so the Prismarine Golem came to be."
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:prismarine_golem"
+    },
+    {
+      "type": "patchouli:multiblock",
+      "multiblock": {
+        "pattern": [
+          [
+            "____MDMDM____",
+            "___DPPPPPD___",
+            "__MPPPPPPPM__",
+            "_DPPPBBBPPPD_",
+            "MPPPBBBBBPPPM",
+            "DPPBBBLBBBPPD",
+            "MPPBBL0LBBPPM",
+            "DPPBBBLBBBPPD",
+            "MPPPBBBBBPPPM",
+            "_DPPPBBBPPPD_",
+            "__MPPPPPPPM__",
+            "___DPPPPPD___",
+            "____MDMDM____"
+          ],
+          [
+            "_____________",
+            "____MDMDM____",
+            "___DDMBMDD___",
+            "__DDBBBBBDD__",
+            "_MDBBDBDBBDM_",
+            "_DMBDDMDDBMD_",
+            "_MBBBMLMBBBM_",
+            "_DMBDDMDDBMD_",
+            "_MDBBDBDBBDM_",
+            "__DDBBBBBDD__",
+            "___DDMBMDD___",
+            "____MDMDM____",
+            "_____________"
+          ]
+        ],
+        "mapping": {
+          "M": "goety:diamond_mold_block",
+          "D": "minecraft:dark_prismarine",
+          "P": "minecraft:prismarine",
+          "B": "minecraft:prismarine_bricks",
+          "L": "minecraft:sea_lantern",
+          "0": "goety_supreme:prismarine_core"
+        }
+      },
+      "enable_visualize": true,
+      "text": "Place the $(l)Prismarine Core$() in the very centre, then right-click it while holding an $(l)Animation Core$() to awaken it."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Its size obviously prevents it from using any armour or weapon you might offer, but it will crush your enemies beneath its enormous bulk. It also seems to share some arcane bond with the Prismarine Guards, commanding them and granting them greater strength and speed.$(br2)You can right-click your Prismarine Golem with Prismarine, Prismarine Bricks or Dark Prismarine to repair its body."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "goety_supreme:prismarine_golem_skull",
+      "title": "Prismarine Golem Skull",
+      "text": "An owned Prismarine Golem always leaves a skull when it dies. The skull can revive the golem at a lower cost while preserving its original owner and custom name. Even if someone else builds the structure, the revived golem will still obey its original master."
+    },
+    {
+      "type": "patchouli:multiblock",
+      "multiblock": {
+        "pattern": [
+          [
+            "___H___"
+          ],
+          [
+            "DPBLBPD"
+          ],
+          [
+            "PBL0LBP"
+          ],
+          [
+            "_PBLBP_"
+          ],
+          [
+            "_PPDPP_"
+          ]
+        ],
+        "mapping": {
+          "H": "goety_supreme:prismarine_golem_skull",
+          "D": "goety:diamond_mold_block",
+          "P": "minecraft:prismarine",
+          "B": "minecraft:prismarine_bricks",
+          "L": "minecraft:sea_lantern",
+          "0": "goety_supreme:prismarine_core"
+        }
+      },
+      "enable_visualize": true,
+      "text": "Build the five layers as shown, then place the $(l)Prismarine Golem Skull$() at the top centre to revive the golem with its awakening animation. All blocks shown are consumed, including the three Diamond Mold Blocks."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "goety_supreme:prismarine_core"
+    }
+  ],
+  "sortnum": 164.5
+}

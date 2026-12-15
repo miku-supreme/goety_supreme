@@ -4,6 +4,10 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import cn.blockforge.generated.goetysupreme.GeneratedMod;
 import cn.blockforge.generated.goetysupreme.entity.AbstractWitherWarlord;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import net.minecraft.client.animation.AnimationChannel;
 import net.minecraft.client.model.HierarchicalModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
@@ -14,6 +18,8 @@ import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.animation.AnimationDefinition;
+import net.minecraft.world.entity.AnimationState;
 
 /**
  * 黑大帅模型（用户 2026-12-09 提供的全新版本，完全替换旧模型）。
@@ -47,9 +53,65 @@ public final class WitherWarlordModel<T extends AbstractWitherWarlord> extends H
             "裙甲左",
             "裤子",
             "右腿",
-            "左腿"
+            "左腿",
+            "右手"
     };
 
+    private final ModelPart hierarchyRoot;
+
+    // 来源：Git a585189 旧黑大帅的 4 tick 姿态混合。
+    // 与本工程盾卫一样按实体隔离、使用 ageInTicks，避免串姿态和受帧率影响。
+    private static final int TRANSITION_TICKS = 4;
+
+    private static final float WALK_THRESHOLD = 0.05F;
+    private static final Set<String> WALK_LEG_BONES = Set.of("右腿", "左腿");
+    private static final AnimationDefinition NORMAL_WALK_LEGS = legsOnly(WitherWarlordAnimations.NORMAL_WALK);
+    private static final AnimationDefinition COMBAT_WALK_LEGS = legsOnly(WitherWarlordAnimations.COMBAT_WALK);
+    private final java.util.Map<Object, TransitionState> transitions = new java.util.WeakHashMap<>();
+    private java.util.List<ModelPart> transitionParts;
+
+    private static final class TransitionState {
+        float[][] previousPose;
+        float[][] fromPose;
+        AnimationDefinition animation;
+        AnimationDefinition selectedAnimation;
+        float startAge;
+    }
+
+    private void animateSelected(Object entity, AnimationState state, AnimationDefinition animation, float age) {
+        this.transitions.computeIfAbsent(entity, key -> new TransitionState()).selectedAnimation = animation;
+        this.animate(state, animation, age);
+    }
+
+    private void applyTransition(Object entity, float age) {
+        if (this.transitionParts == null) {
+            this.transitionParts = this.hierarchyRoot.getAllParts().toList();
+        }
+        TransitionState state = this.transitions.computeIfAbsent(entity, key -> new TransitionState());
+        if (state.animation != state.selectedAnimation) {
+            state.animation = state.selectedAnimation;
+            state.fromPose = state.previousPose;
+            state.startAge = age;
+        }
+        float weight = net.minecraft.util.Mth.clamp((age - state.startAge) / TRANSITION_TICKS, 0, 1);
+        float[][] pose = new float[this.transitionParts.size()][6];
+        for (int i = 0; i < this.transitionParts.size(); i++) {
+            ModelPart part = this.transitionParts.get(i);
+            if (state.fromPose != null) {
+                float[] from = state.fromPose[i];
+                part.xRot = net.minecraft.util.Mth.lerp(weight, from[0], part.xRot);
+                part.yRot = net.minecraft.util.Mth.lerp(weight, from[1], part.yRot);
+                part.zRot = net.minecraft.util.Mth.lerp(weight, from[2], part.zRot);
+                part.x = net.minecraft.util.Mth.lerp(weight, from[3], part.x);
+                part.y = net.minecraft.util.Mth.lerp(weight, from[4], part.y);
+                part.z = net.minecraft.util.Mth.lerp(weight, from[5], part.z);
+            }
+            pose[i] = new float[]{part.xRot, part.yRot, part.zRot, part.x, part.y, part.z};
+        }
+        if (weight >= 1) state.fromPose = null;
+        // 不把下面额外叠加的视线角存进快照，否则会在过渡期间重复累加。
+        state.previousPose = pose;
+    }
     private final ModelPart root;
 
     private boolean helmetEnabled = true;
@@ -60,11 +122,13 @@ public final class WitherWarlordModel<T extends AbstractWitherWarlord> extends H
      */
     private static final float SHEATH_ON_BLADE_DX = -9.0F;
 
-    private final float sheathRestX;    // 源骨骼：整体
+    /** 刀鞘在「军刀」下的原始 x。来自 bbmodel：刀鞘 pivot - 军刀 pivot = -8.958，x 取反 = 8.958。 */
+    private static final float SHEATH_REST_X = 8.958F;
     private final ModelPart upperBody;
     // 源骨骼：上半身
     private final ModelPart head;
     // 源骨骼：head
+    private final ModelPart rightHand;
     private final ModelPart rightArm;
     // 源骨骼：右手除了肩甲
     private final ModelPart rightShoulder;
@@ -99,10 +163,12 @@ public final class WitherWarlordModel<T extends AbstractWitherWarlord> extends H
     // 源骨骼：左腿
 
     public WitherWarlordModel(ModelPart root) {
+        this.hierarchyRoot = root;
         this.root = root.getChild("整体");
         this.upperBody = this.root.getChild("上半身");
         this.head = this.root.getChild("上半身").getChild("head");
-        this.rightArm = this.root.getChild("上半身").getChild("右手").getChild("右手除了肩甲");
+        this.rightHand = this.upperBody.getChild("右手");
+        this.rightArm = this.rightHand.getChild("右手除了肩甲");
         this.rightShoulder = this.root.getChild("上半身").getChild("右手").getChild("右手肩甲");
         this.sabre = this.root.getChild("上半身").getChild("右手").getChild("右手除了肩甲").getChild("军刀");
         this.sheath = this.root.getChild("上半身").getChild("右手").getChild("右手除了肩甲").getChild("军刀").getChild("刀鞘");
@@ -118,12 +184,11 @@ public final class WitherWarlordModel<T extends AbstractWitherWarlord> extends H
         this.pants = this.root.getChild("裤子");
         this.rightLeg = this.root.getChild("右腿");
         this.leftLeg = this.root.getChild("左腿");
-        this.sheathRestX = this.sheath.x;
     }
 
     /** 把刀鞘对到刀身上（照旧模型：刀鞘是刀的子树，不补偿就会跟着刀甩）。 */
     private void alignSheathToBlade() {
-        this.sheath.x = this.sheathRestX + SHEATH_ON_BLADE_DX;
+        this.sheath.x = SHEATH_REST_X + SHEATH_ON_BLADE_DX;
     }
 
     /** 按源骨骼名取部件（残影快照用，照旧模型的 part(String)）。 */
@@ -157,6 +222,7 @@ public final class WitherWarlordModel<T extends AbstractWitherWarlord> extends H
             case 16 -> this.pants;
             case 17 -> this.rightLeg;
             case 18 -> this.leftLeg;
+            case 19 -> this.rightHand;
             default -> null;
         };
     }
@@ -172,6 +238,7 @@ public final class WitherWarlordModel<T extends AbstractWitherWarlord> extends H
     public void applySaberTransform(PoseStack poseStack) {
         this.root.translateAndRotate(poseStack);
         this.upperBody.translateAndRotate(poseStack);
+        this.rightHand.translateAndRotate(poseStack);
         this.rightArm.translateAndRotate(poseStack);
         this.sabre.translateAndRotate(poseStack);
     }
@@ -183,43 +250,146 @@ public final class WitherWarlordModel<T extends AbstractWitherWarlord> extends H
 
     @Override
     public ModelPart root() {
-        return this.root;
+        return this.hierarchyRoot;
     }
 
     @Override
     public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks,
             float netHeadYaw, float headPitch) {
         this.root.getAllParts().forEach(ModelPart::resetPose);
-        // 17 段动画全部 animate，靠实体侧 startOnly 决定谁在动（照 SoarWingServant 的惯例）。
-        this.animate(entity.combatWalkAnimationState, WitherWarlordAnimations.COMBAT_WALK, ageInTicks);
-        this.animate(entity.idleAnimationState, WitherWarlordAnimations.NORMAL_IDLE, ageInTicks);
-        this.animate(entity.combatIdleAnimationState, WitherWarlordAnimations.COMBAT_IDLE, ageInTicks);
-        this.animate(entity.slashAnimationState, WitherWarlordAnimations.SLASH, ageInTicks);
-        this.animate(entity.backstepAnimationState, WitherWarlordAnimations.BACKSTEP, ageInTicks);
-        this.animate(entity.drawAnimationState, WitherWarlordAnimations.DRAW, ageInTicks);
-        this.animate(entity.sheathAnimationState, WitherWarlordAnimations.SHEATH, ageInTicks);
-        this.animate(entity.blockStartAnimationState, WitherWarlordAnimations.BLOCK_START, ageInTicks);
-        this.animate(entity.blockLoopAnimationState, WitherWarlordAnimations.BLOCK_LOOP, ageInTicks);
-        this.animate(entity.blockEndAnimationState, WitherWarlordAnimations.BLOCK_END, ageInTicks);
-        this.animate(entity.counterChargeAnimationState, WitherWarlordAnimations.COUNTER_CHARGE, ageInTicks);
-        this.animate(entity.blazingAnimationState, WitherWarlordAnimations.BLAZING, ageInTicks);
-        this.animate(entity.chargeAnimationState, WitherWarlordAnimations.CHARGE_CALL, ageInTicks);
-        this.animate(entity.hellfireSlashAnimationState, WitherWarlordAnimations.HELLFIRE_SLASH, ageInTicks);
-        this.animate(entity.greatLeapAnimationState, WitherWarlordAnimations.GREAT_LEAP, ageInTicks);
-        this.animate(entity.cataclysmAnimationState, WitherWarlordAnimations.CATACLYSM, ageInTicks);
-        this.animate(entity.deathAnimationState, WitherWarlordAnimations.DEATH, ageInTicks);
-        // 头部跟随视角（旧模型 setupAnim 末尾有这两行，重置时漏了 → 头不跟着看）。
-        this.head.yRot = netHeadYaw * (float) (Math.PI / 180.0);
-        this.head.xRot = headPitch * (float) (Math.PI / 180.0);
-        // 刀鞘可见性 + 对位（照重置前的旧模型 setupAnim 末尾）：
-        // 拔刀后（isBladeDrawn）或拔刀动画播完 → 刀鞘隐藏；可见且不在拔刀 → 对到刀身上。
+        // **每次只播一段动画**（照换模型前那一版 setupAnim 的选择逻辑）。
+        // HierarchicalModel.animate 对 ModelPart 是 `+=`，一旦把 18 段全部 animate，
+        // 走路 + 待机 + 动作就会叠加到同一批骨骼上，整个模型被加成一坨。
+        if (entity.deathTime > 0) {
+            this.animateSelected(entity, entity.deathAnimationState, WitherWarlordAnimations.DEATH, ageInTicks);
+            this.sheath.visible = false;
+            this.applyTransition(entity, ageInTicks);
+            return;
+        }
+        boolean action = this.animateAction(entity, ageInTicks);
+        if (!action) {
+            if (entity.isDrawAnimating()) {
+                this.animateSelected(entity, entity.drawAnimationState, WitherWarlordAnimations.DRAW, ageInTicks);
+            } else if (entity.isSheathAnimating()) {
+                this.animateSelected(entity, entity.sheathAnimationState, WitherWarlordAnimations.SHEATH, ageInTicks);
+            } else if (limbSwingAmount > WALK_THRESHOLD) {
+                this.animateSelected(entity, entity.combatWalkAnimationState,
+                        (entity.isCombatStance() || entity.isBladeDrawn()) ? WitherWarlordAnimations.COMBAT_WALK
+                                : WitherWarlordAnimations.NORMAL_WALK,
+                        ageInTicks);
+            } else {
+                boolean combat = entity.isCombatStance() || entity.isBladeDrawn();
+                this.animateSelected(entity, combat ? entity.combatIdleAnimationState : entity.idleAnimationState,
+                        combat ? WitherWarlordAnimations.COMBAT_IDLE : WitherWarlordAnimations.NORMAL_IDLE,
+                        ageInTicks);
+            }
+        }
+        // 刀鞘可见性 + 对位
         boolean drawFinished = entity.isDrawAnimating()
                 && entity.drawAnimationState.getAccumulatedTime() >= 2167L;
-        // 死亡时刀鞘一律隐藏（旧模型 deathTime > 0 分支里的写法）。
         this.sheath.visible = entity.deathTime <= 0 && !entity.isBladeDrawn() && !drawFinished;
         if (this.sheath.visible && !entity.isDrawAnimating()) {
             this.alignSheathToBlade();
         }
+        if (action && entity.onGround() && !entity.keepsAuthoredLegs() && limbSwingAmount > WALK_THRESHOLD) {
+            // 沿用平时走路的时钟，只替换双腿。过渡快照也要记住实际迈步姿态。
+            this.leftLeg.resetPose();
+            this.rightLeg.resetPose();
+            this.animate(entity.combatWalkAnimationState,
+                    (entity.isCombatStance() || entity.isBladeDrawn()) ? COMBAT_WALK_LEGS : NORMAL_WALK_LEGS,
+                    ageInTicks);
+        }
+        this.applyTransition(entity, ageInTicks);
+        this.head.yRot += netHeadYaw * (float) (Math.PI / 180.0);
+        this.head.xRot += headPitch * (float) (Math.PI / 180.0);
+    }
+
+    /** 从已有走路定义中只保留左右腿通道，避免把上半身/整体叠第二遍。 */
+    private static AnimationDefinition legsOnly(AnimationDefinition source) {
+        AnimationDefinition.Builder builder = AnimationDefinition.Builder.withLength(source.lengthInSeconds());
+        if (source.looping()) {
+            builder.looping();
+        }
+        for (Map.Entry<String, List<AnimationChannel>> entry : source.boneAnimations().entrySet()) {
+            if (!WALK_LEG_BONES.contains(entry.getKey())) {
+                continue;
+            }
+            for (AnimationChannel channel : entry.getValue()) {
+                builder.addAnimation(entry.getKey(), channel);
+            }
+        }
+        return builder.build();
+    }
+
+    /** 按当前技能挑**一段**动作播；播完（非循环且超时）返回 false 让调用方回落到走路/待机。 */
+    private boolean animateAction(T entity, float ageInTicks) {
+        if (entity.isTantrumAnimating()) {
+            this.animateSelected(entity, entity.tantrumAnimationState, WitherWarlordAnimations.CHARGE_CALL, ageInTicks);
+            return true;
+        }
+        AnimationState state = null;
+        AnimationDefinition definition = null;
+        switch (entity.getSkill()) {
+            case AbstractWitherWarlord.SKILL_SLASH -> {
+                state = entity.slashAnimationState;
+                definition = WitherWarlordAnimations.SLASH;
+            }
+            case AbstractWitherWarlord.SKILL_BACKSTEP -> {
+                state = entity.backstepAnimationState;
+                definition = WitherWarlordAnimations.BACKSTEP;
+            }
+            case AbstractWitherWarlord.SKILL_INTOLERABLE -> {
+                switch (entity.getBlockPhase()) {
+                    case AbstractWitherWarlord.BLOCK_PHASE_DASH -> {
+                        state = entity.counterChargeAnimationState;
+                        definition = WitherWarlordAnimations.COUNTER_CHARGE;
+                    }
+                    case AbstractWitherWarlord.BLOCK_PHASE_END -> {
+                        state = entity.blockEndAnimationState;
+                        definition = WitherWarlordAnimations.BLOCK_END;
+                    }
+                    case AbstractWitherWarlord.BLOCK_PHASE_HOLD -> {
+                        state = entity.blockLoopAnimationState;
+                        definition = WitherWarlordAnimations.BLOCK_LOOP;
+                    }
+                    default -> {
+                        state = entity.blockStartAnimationState;
+                        definition = WitherWarlordAnimations.BLOCK_START;
+                    }
+                }
+            }
+            case AbstractWitherWarlord.SKILL_BLAZING -> {
+                state = entity.blazingAnimationState;
+                definition = WitherWarlordAnimations.BLAZING;
+            }
+            case AbstractWitherWarlord.SKILL_ELITE, AbstractWitherWarlord.SKILL_CHARGE -> {
+                state = entity.chargeAnimationState;
+                definition = WitherWarlordAnimations.CHARGE_CALL;
+            }
+            case AbstractWitherWarlord.SKILL_HELLFIRE_SLASH -> {
+                state = entity.hellfireSlashAnimationState;
+                definition = WitherWarlordAnimations.HELLFIRE_SLASH;
+            }
+            case AbstractWitherWarlord.SKILL_GREAT_LEAP -> {
+                state = entity.greatLeapAnimationState;
+                definition = WitherWarlordAnimations.GREAT_LEAP;
+            }
+            case AbstractWitherWarlord.SKILL_CATACLYSM -> {
+                state = entity.cataclysmAnimationState;
+                definition = WitherWarlordAnimations.CATACLYSM;
+            }
+            default -> {
+            }
+        }
+        if (state == null || definition == null) {
+            return false;
+        }
+        if (!definition.looping()
+                && state.getAccumulatedTime() > (long) (definition.lengthInSeconds() * 1000.0F)) {
+            return false;
+        }
+        this.animateSelected(entity, state, definition, ageInTicks);
+        return true;
     }
 
     @Override
@@ -238,9 +408,11 @@ public final class WitherWarlordModel<T extends AbstractWitherWarlord> extends H
 		.texOffs(64, 33).addBox(-4.0F, -10.0F, -2.0F, 8.0F, 12.0F, 4.0F, new CubeDeformation(0.05F))
 		.texOffs(95, 32).addBox(-4.0F, -2.2F, -2.0F, 8.0F, 4.0F, 4.0F, new CubeDeformation(0.2F)), PartPose.offset(0.0F, -13.0F, 0.0F));
 
-		PartDefinition cube_r1 = 上半身.addOrReplaceChild("cube_r1", CubeListBuilder.create().texOffs(22, 62).mirror().addBox(-1.0F, -7.0F, -1.0F, 3.0F, 7.0F, 0.0F, new CubeDeformation(0.0F)).mirror(false), PartPose.offsetAndRotation(-3.15F, -3.0F, -2.0F, 0.0F, -0.5236F, -0.2182F));
+		// 零厚度布片正反两面完全共面，entityCutoutNoCull 会双面都画而互相争深度；
+		// 居中加 0.03 模型单位厚度，保留原 UV/位置不变，只消除自身重叠闪烁。
+		PartDefinition cube_r1 = 上半身.addOrReplaceChild("cube_r1", CubeListBuilder.create().texOffs(22, 62).mirror().addBox(-1.0F, -7.0F, -1.015F, 3.0F, 7.0F, 0.03F, new CubeDeformation(0.0F)).mirror(false), PartPose.offsetAndRotation(-3.15F, -3.0F, -2.0F, 0.0F, -0.5236F, -0.2182F));
 
-		PartDefinition cube_r6 = 上半身.addOrReplaceChild("cube_r6", CubeListBuilder.create().texOffs(22, 62).addBox(-2.0F, -7.0F, -1.0F, 3.0F, 7.0F, 0.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(3.15F, -3.0F, -2.0F, 0.0F, 0.5236F, 0.2182F));
+		PartDefinition cube_r6 = 上半身.addOrReplaceChild("cube_r6", CubeListBuilder.create().texOffs(22, 62).addBox(-2.0F, -7.0F, -1.015F, 3.0F, 7.0F, 0.03F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(3.15F, -3.0F, -2.0F, 0.0F, 0.5236F, 0.2182F));
 
 		PartDefinition 右手 = 上半身.addOrReplaceChild("右手", CubeListBuilder.create(), PartPose.offsetAndRotation(-4.0F, -9.0F, 0.0F, 0.0F, 0.0F, 0.1309F));
 
@@ -253,8 +425,8 @@ public final class WitherWarlordModel<T extends AbstractWitherWarlord> extends H
 
 		PartDefinition 军刀 = 右手除了肩甲.addOrReplaceChild("军刀", CubeListBuilder.create().texOffs(23, 111).addBox(-1.042F, -1.8728F, -2.009F, 3.0F, 4.0F, 1.0F, new CubeDeformation(0.0F))
 		.texOffs(19, 98).addBox(-0.042F, -0.8728F, -1.009F, 1.0F, 2.0F, 7.0F, new CubeDeformation(0.0F))
-		.texOffs(0, 72).addBox(0.458F, -0.8728F, -22.009F, 0.0F, 2.0F, 20.0F, new CubeDeformation(0.0F))
-		.texOffs(15, 104).addBox(0.458F, -0.8728F, -23.009F, 0.0F, 1.0F, 1.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(-0.4743F, 10.4107F, 0.0F, -1.4548F, 1.4764F, -2.7394F));
+		.texOffs(0, 72).addBox(0.443F, -0.8728F, -22.009F, 0.03F, 2.0F, 20.0F, new CubeDeformation(0.0F))
+		.texOffs(15, 104).addBox(0.443F, -0.8728F, -23.009F, 0.03F, 1.0F, 1.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(-0.4743F, 10.4107F, 0.0F, -1.4548F, 1.4764F, -2.7394F));
 
 		PartDefinition 刀鞘 = 军刀.addOrReplaceChild("刀鞘", CubeListBuilder.create().texOffs(58, 96).addBox(0.0F, -1.0F, -25.0F, 1.0F, 2.0F, 22.0F, new CubeDeformation(0.2F)), PartPose.offset(8.958F, 0.1272F, 0.991F));
 
@@ -282,15 +454,15 @@ public final class WitherWarlordModel<T extends AbstractWitherWarlord> extends H
 
 		PartDefinition 绳子 = 左手肩甲.addOrReplaceChild("绳子", CubeListBuilder.create(), PartPose.offsetAndRotation(4.6149F, 4.647F, -1.25F, -0.131F, 0.0433F, -0.0057F));
 
-		PartDefinition cube_r9 = 绳子.addOrReplaceChild("cube_r9", CubeListBuilder.create().texOffs(28, 98).addBox(0.0F, -7.0F, -1.0F, 1.0F, 7.0F, 0.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(-1.5F, 0.0F, 0.2F, 0.0726F, -0.0603F, 2.5709F));
+		PartDefinition cube_r9 = 绳子.addOrReplaceChild("cube_r9", CubeListBuilder.create().texOffs(28, 98).addBox(0.0F, -7.0F, -1.015F, 1.0F, 7.0F, 0.03F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(-1.5F, 0.0F, 0.2F, 0.0726F, -0.0603F, 2.5709F));
 
-		PartDefinition cube_r10 = 绳子.addOrReplaceChild("cube_r10", CubeListBuilder.create().texOffs(28, 98).addBox(0.0F, -7.0F, -1.0F, 1.0F, 7.0F, 0.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(-1.0F, 0.0F, 0.25F, 0.0823F, -0.0201F, 2.3558F));
+		PartDefinition cube_r10 = 绳子.addOrReplaceChild("cube_r10", CubeListBuilder.create().texOffs(28, 98).addBox(0.0F, -7.0F, -1.015F, 1.0F, 7.0F, 0.03F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(-1.0F, 0.0F, 0.25F, 0.0823F, -0.0201F, 2.3558F));
 
 		PartDefinition cube_r4 = 左手肩甲.addOrReplaceChild("cube_r4", CubeListBuilder.create().texOffs(56, 40).mirror().addBox(-3.0F, -2.5F, -0.5F, 3.0F, 3.0F, 1.0F, new CubeDeformation(0.0F)).mirror(false), PartPose.offsetAndRotation(1.6149F, 2.647F, 3.75F, 0.0F, 0.0F, 0.4363F));
 
 		PartDefinition cube_r4_1_r1 = cube_r4.addOrReplaceChild("cube_r4_1_r1", CubeListBuilder.create().texOffs(56, 40).mirror().addBox(-1.5F, -1.5F, -7.0F, 3.0F, 3.0F, 1.0F, new CubeDeformation(0.0F)).mirror(false), PartPose.offsetAndRotation(-1.5F, -1.0F, -0.1F, 0.0F, 0.0F, 0.2182F));
 
-		PartDefinition cube_r11 = cube_r4.addOrReplaceChild("cube_r11", CubeListBuilder.create().texOffs(41, 86).addBox(-4.6322F, -5.1669F, 0.1526F, 8.0F, 8.0F, 0.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(3.5F, -0.9137F, -6.3074F, -3.0265F, -0.0923F, 2.2408F));
+		PartDefinition cube_r11 = cube_r4.addOrReplaceChild("cube_r11", CubeListBuilder.create().texOffs(41, 86).addBox(-4.6322F, -5.1669F, 0.1376F, 8.0F, 8.0F, 0.03F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(3.5F, -0.9137F, -6.3074F, -3.0265F, -0.0923F, 2.2408F));
 
 		PartDefinition cube_r5 = cube_r4.addOrReplaceChild("cube_r5", CubeListBuilder.create(), PartPose.offsetAndRotation(-1.0F, -1.0F, 0.0F, 0.0F, 0.0F, 0.4363F));
 
@@ -313,7 +485,7 @@ public final class WitherWarlordModel<T extends AbstractWitherWarlord> extends H
 
 		PartDefinition 裤子 = 整体.addOrReplaceChild("裤子", CubeListBuilder.create().texOffs(0, 0).addBox(-4.0F, -4.0F, 1.0F, 8.0F, 2.0F, 1.0F, new CubeDeformation(0.0F)), PartPose.offset(0.0F, -10.0F, 0.0F));
 
-		PartDefinition cube_r16 = 裤子.addOrReplaceChild("cube_r16", CubeListBuilder.create().texOffs(91, 86).addBox(-2.0F, -1.0F, -0.1F, 4.0F, 12.0F, 0.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(0.0F, -2.0F, -2.0F, -0.0436F, 0.0F, 0.0F));
+		PartDefinition cube_r16 = 裤子.addOrReplaceChild("cube_r16", CubeListBuilder.create().texOffs(91, 86).addBox(-2.0F, -1.0F, -0.115F, 4.0F, 12.0F, 0.03F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(0.0F, -2.0F, -2.0F, -0.0436F, 0.0F, 0.0F));
 
 		PartDefinition 右腿 = 整体.addOrReplaceChild("右腿", CubeListBuilder.create(), PartPose.offsetAndRotation(-2.0F, -11.0F, 0.0F, 0.0F, 0.0F, -0.0436F));
 

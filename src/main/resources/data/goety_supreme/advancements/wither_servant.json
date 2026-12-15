@@ -1,0 +1,28 @@
+{
+  "parent": "goety_supreme:root",
+  "criteria": {
+    "summon_wither_servant": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "goety_supreme:astral_wither_skull"
+    },
+    "title": {
+      "translate": "advancements.goety_supreme.wither_servant.title"
+    },
+    "description": {
+      "translate": "advancements.goety_supreme.wither_servant.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "summon_wither_servant"
+    ]
+  ]
+}

@@ -92,6 +92,12 @@ public final class JerotesVillageServantConfig {
 
     public static Section BITTER_COLD_WIND;
 
+    /** 蛇龙战车（仆从版）：数值照 J 村 SerponChariotEntity#createAttributes。 */
+    public static Section SERPON_CHARIOT;
+
+    /** 蛇龙弩台（仆从版）：数值照 J 村 SerponCrossbowTurretEntity#createAttributes。 */
+    public static Section SERPON_CROSSBOW_TURRET;
+
     public static ForgeConfigSpec.IntValue CAP_SEDIMENT_LORD;    public static ForgeConfigSpec.IntValue CAP_SEA_WAVE;
     public static ForgeConfigSpec.IntValue CAP_CORROSIVER;
     public static ForgeConfigSpec.IntValue CAP_LIGHTNING_WORM;
@@ -115,6 +121,8 @@ public final class JerotesVillageServantConfig {
     public static ForgeConfigSpec.IntValue CAP_SECOND_ROUNDER_ANIMATED_ARMOR;
     public static ForgeConfigSpec.IntValue CAP_FLYING_FIREBALL;
     public static ForgeConfigSpec.IntValue CAP_IRON_TEETH;
+    public static ForgeConfigSpec.IntValue CAP_SERPON_CHARIOT;
+    public static ForgeConfigSpec.IntValue CAP_SERPON_CROSSBOW_TURRET;
 
     public static void buildInto(ForgeConfigSpec.Builder builder) {
         builder.comment("Jerotes Village servants.")
@@ -187,6 +195,12 @@ public final class JerotesVillageServantConfig {
         BITTER_COLD_WIND = Section.build(builder, "bitter_cold_wind_servant",
                 0.38D, 26.0D, 3.6D, 4.0D, 0.0D, 0.0D);
 
+        SERPON_CHARIOT = Section.build(builder, "serpon_chariot_servant",
+                0.4D, 60.0D, 10.0D, 8.0D, 0.8D, 0.0D);
+
+        SERPON_CROSSBOW_TURRET = Section.build(builder, "serpon_crossbow_turret_servant",
+                0.0D, 50.0D, 10.0D, 5.0D, 1.0D, 0.0D);
+
         SERPON_WEAKNESS_IN_NON_HOT_BIOMES = builder
                 
                 .define("serpon_weakness_in_non_hot_biomes", true);
@@ -258,6 +272,8 @@ public final class JerotesVillageServantConfig {
         CAP_SECOND_ROUNDER_ANIMATED_ARMOR = builder.defineInRange("second_rounder_animated_armor_servant", 8, 1, Integer.MAX_VALUE);
         CAP_FLYING_FIREBALL = builder.defineInRange("flying_fireball_servant", 16, 1, Integer.MAX_VALUE);
         CAP_IRON_TEETH = builder.defineInRange("iron_teeth_servant", 8, 1, Integer.MAX_VALUE);
+        CAP_SERPON_CHARIOT = builder.defineInRange("serpon_chariot_servant", 4, 1, Integer.MAX_VALUE);
+        CAP_SERPON_CROSSBOW_TURRET = builder.defineInRange("serpon_crossbow_turret_servant", 8, 1, Integer.MAX_VALUE);
         builder.pop();
     }
 

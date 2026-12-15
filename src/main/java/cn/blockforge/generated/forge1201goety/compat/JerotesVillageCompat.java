@@ -1,7 +1,9 @@
 package cn.blockforge.generated.goetysupreme.compat;
 
 import java.io.InputStream;
+import java.lang.reflect.Method;
 import net.minecraftforge.fml.ModList;
+import net.minecraft.world.entity.Mob;
 import cn.blockforge.generated.goetysupreme.ai.JerotesAllyHelpGoal;
 import cn.blockforge.generated.goetysupreme.ai.SerponFlyingStrollGoal;
 import cn.blockforge.generated.goetysupreme.entity.AbstractJvillageInventoryServant;
@@ -81,6 +83,16 @@ public final class JerotesVillageCompat {
 
     private static Boolean thrownJavelinLoadable = null;
 
+    private static Method inventoryChangeMethod;
+
+    private static boolean inventoryChangeMethodResolved;
+
+    private static Class<?> itemTwoHandedType;
+
+    private static Class<?> itemPikeType;
+
+    private static boolean twoHandedTypesResolved;
+
     private JerotesVillageCompat() {
     }
 
@@ -98,6 +110,81 @@ public final class JerotesVillageCompat {
                     && probeClass(JVILLAGE_SERVANT_PROBE);
         }
         return jvillageServantLoadable;
+    }
+
+    /**
+     * 调用 J 村原生库存换装默认方法。反射解析放在实际调用后，且先检查模组与接口可用，
+     * 避免在 J 村未加载时解析其可选类型。
+     */
+    public static void changeInventory(Mob mob) {
+        if (mob == null || !isJerotesVillageLoaded() || !isJvillageServantLoadable()) {
+            return;
+        }
+        Method method = inventoryChangeMethod();
+        if (method == null || !method.getDeclaringClass().isInstance(mob)) {
+            return;
+        }
+        try {
+            method.invoke(mob, mob);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
+            com.mojang.logging.LogUtils.getLogger().warn(
+                    "[goety_supreme] 调用 J 村原生库存换装失败: {}", failure.toString());
+        }
+    }
+
+    private static synchronized Method inventoryChangeMethod() {
+        if (inventoryChangeMethodResolved) {
+            return inventoryChangeMethod;
+        }
+        inventoryChangeMethodResolved = true;
+        try {
+            Class<?> inventory = Class.forName(
+                    JEROTES_INVENTORY_INTERFACE, false, JerotesVillageCompat.class.getClassLoader());
+            inventoryChangeMethod = inventory.getMethod("changeInventory", Mob.class);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError absent) {
+            com.mojang.logging.LogUtils.getLogger().warn(
+                    "[goety_supreme] 读取 J 村原生库存换装入口失败: {}", absent.toString());
+        }
+        return inventoryChangeMethod;
+    }
+
+    /** 通过惰性反射复用 J 村双手物品接口与长枪排除规则。 */
+    public static boolean isBlockableTwoHandedWeapon(net.minecraft.world.item.ItemStack stack) {
+        if (stack == null || stack.isEmpty() || !isJerotesVillageLoaded()) {
+            return false;
+        }
+        resolveTwoHandedTypes();
+        if (itemTwoHandedType == null || !itemTwoHandedType.isInstance(stack.getItem())
+                || itemPikeType != null && itemPikeType.isInstance(stack.getItem())) {
+            return false;
+        }
+        try {
+            Object canBlock = itemTwoHandedType.getMethod("canBlock").invoke(stack.getItem());
+            return Boolean.TRUE.equals(canBlock);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
+            com.mojang.logging.LogUtils.getLogger().warn(
+                    "[goety_supreme] 读取 J 村双手武器格挡能力失败: {}", failure.toString());
+            return false;
+        }
+    }
+
+    private static synchronized void resolveTwoHandedTypes() {
+        if (twoHandedTypesResolved) {
+            return;
+        }
+        twoHandedTypesResolved = true;
+        ClassLoader loader = JerotesVillageCompat.class.getClassLoader();
+        try {
+            itemTwoHandedType = Class.forName(
+                    "com.jerotes.jerotes.item.Interface.ItemTwoHanded", false, loader);
+            itemPikeType = Class.forName(
+                    "com.jerotes.jerotes.item.Tool.ItemToolBasePike", false, loader);
+        } catch (ClassNotFoundException | RuntimeException | LinkageError absent) {
+            itemTwoHandedType = null;
+            itemPikeType = null;
+            com.mojang.logging.LogUtils.getLogger().warn(
+                    "[goety_supreme] 读取 J 村双手武器类型失败: {}", absent.toString());
+        }
     }
 
     public static boolean isJerotesSpearGoalLoadable() {

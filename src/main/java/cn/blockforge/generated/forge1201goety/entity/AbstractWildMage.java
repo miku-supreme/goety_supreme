@@ -300,6 +300,7 @@ public abstract class AbstractWildMage extends Summoned implements RangedAttackM
 
     public AbstractWildMage(EntityType<? extends AbstractWildMage> entityType, Level level) {
         super(entityType, level);
+        setMaxUpStep(1.0F);
         this.xpReward = 30;
         this.setPathfindingMalus(BlockPathTypes.WATER, 0.0F);
         this.setPathfindingMalus(BlockPathTypes.WATER_BORDER, 0.0F);

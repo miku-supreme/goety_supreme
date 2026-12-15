@@ -51,17 +51,16 @@ public class SerponRioter extends AbstractSerpon {
 
     @Override
     public void registerCombatGoals() {
-        this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.2D, true) {
-            @Override
-            public double getAttackReachSqr(LivingEntity target) {
-                return SerponRioter.this.meleeReachSqr(target);
-            }
-        });
+        this.goalSelector.addGoal(2, new cn.blockforge.generated.goetysupreme.ai.BoundingBoxMeleeAttackGoal(
+                this, 1.2D, true, this::getAttackBoundingBox, this::meleeChaseReachSqr));
     }
 
     @Override
     public void equipDefaultGear(RandomSource random) {
         equipJerotes(EquipmentSlot.MAINHAND, "serpon_axe");
+        if (wearsRingDressedSerponArmor()) {
+            equipRingSerponArmor(EquipmentSlot.OFFHAND, "serpon_spiked_shield");
+        }
         for (EquipmentSlot slot : EquipmentSlot.values()) {
             setDropChance(slot, 0.0F);
         }

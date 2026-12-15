@@ -50,6 +50,7 @@ import cn.blockforge.generated.goetysupreme.entity.AbstractSerpon;
 import cn.blockforge.generated.goetysupreme.spell.AnimatedIronSummonSpell;
 import cn.blockforge.generated.goetysupreme.compat.JerotesBreakRules;
 import cn.blockforge.generated.goetysupreme.util.RingServantGear;
+import cn.blockforge.generated.goetysupreme.util.GoetyStaffGuard;
 import cn.blockforge.generated.goetysupreme.util.RingSetBonuses;
 import cn.blockforge.generated.goetysupreme.entity.SecondRounderAnimatedArmorServant;
 import cn.blockforge.generated.goetysupreme.util.ServantArmorTrims;
@@ -341,6 +342,11 @@ public class SecondRounderAnimatedArmorServant extends AbstractJerotesServant {
         }
         EquipmentSlot slot = equipSlotFor(held);
         if (slot == null || !acceptsEquipment(held, slot)) {
+            return super.mobInteract(player, hand);
+        }
+        // 照 Goety 原版入口：副手法杖施法时，主手武器/副手盾不赠送；护甲仍可给。
+        if (slot.getType() != EquipmentSlot.Type.ARMOR
+                && GoetyStaffGuard.isGoetyStaff(player.getOffhandItem())) {
             return super.mobInteract(player, hand);
         }
         if (!level().isClientSide()) {

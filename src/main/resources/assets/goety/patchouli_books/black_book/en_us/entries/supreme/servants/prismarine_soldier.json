@@ -1,6 +1,6 @@
 {
   "name": "Prismarine Soldier",
-  "icon": "goety_supreme:prismarine_core",
+  "icon": "minecraft:sea_lantern",
   "category": "goety:supreme/servants",
   "pages": [
     {
@@ -33,21 +33,17 @@
         ],
         "mapping": {
           "^": "goety_supreme:vitality_carved_pumpkin",
-          "C": "goety_supreme:prismarine_core",
+          "C": "minecraft:sea_lantern",
           "#": "minecraft:prismarine_bricks",
           "0": "minecraft:prismarine_bricks"
         }
       },
       "enable_visualize": true,
-      "text": "Place a $(l)Vitality Pumpkin$() directly above the $(l)Prismarine Core$()."
+      "text": "Place a $(l)Vitality Pumpkin$() directly above the $(l)Sea Lantern$(), then right-click the $(l)Sea Lantern$() with a $(l)Heart of the Sea$() to awaken it.$(br)The Heart of the Sea is not consumed."
     },
     {
       "type": "patchouli:text",
       "text": "As a high-ranking guard it starts out with a full suit of armour and is armed with a bow, a sword or an axe; whichever weapon it carries, it can bring great force to bear and hew a path through the thorns on your road of black magic.$(br)You can right-click your Prismarine Soldier with Prismarine Shards, Prismarine or Prismarine Bricks to heal it."
-    },
-    {
-      "type": "patchouli:crafting",
-      "recipe": "goety_supreme:prismarine_core"
     }
   ],
   "sortnum": 164

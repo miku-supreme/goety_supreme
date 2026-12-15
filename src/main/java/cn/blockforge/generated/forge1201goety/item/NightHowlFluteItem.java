@@ -18,6 +18,7 @@ import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import cn.blockforge.generated.goetysupreme.entity.SoarWing;
+import cn.blockforge.generated.goetysupreme.GeneratedMod;
 import cn.blockforge.generated.goetysupreme.util.ModEntityTypes;
 
 /**
@@ -74,7 +75,7 @@ public class NightHowlFluteItem extends Item {
         }
         if (canSummonHere(server, player)) {
             Vec3 spawn = player.position().add(0.0D, SPAWN_HEIGHT, 0.0D);
-            server.playSound(null, player.blockPosition(), SoundEvents.PHANTOM_SWOOP,
+            server.playSound(null, player.blockPosition(), GeneratedMod.NIGHT_HOWL_FLUTE_SOUND.get(),
                     SoundSource.NEUTRAL, 16.0F, 0.7F);
             server.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,
                     spawn.x, spawn.y + 0.5D, spawn.z,

@@ -319,7 +319,8 @@ final class PlayerMobWandFocusPicker {
         };
     }
 
-    static boolean shouldSneakCast(PlayerMobWandSpellGoal goal, ItemStack focus, ItemStack wand, ISpell spell) {
+    static boolean shouldSneakCast(PlayerMobWandSpellGoal goal, FocusEntry entry,
+            ItemStack focus, ItemStack wand, ISpell spell) {
         if (focus == null || focus.isEmpty() || spell == null) {
             return false;
         }
@@ -337,6 +338,11 @@ final class PlayerMobWandFocusPicker {
             // 概率照 Barricade 现有的 getRandom().nextBoolean()（50%）
             return PlayerMobHaloSpells.haloNetherStaff(goal.mob, wand)
                     && goal.mob.getRandom().nextBoolean();
+        }
+        if ("QuakingSpell".equals(name)) {
+            // 地震聚晶潜行分支（四周地震波）只在生效半径内有当前目标时使用，
+            // 和霜冻新星等近距离聚晶同一套判定：复用 closeRangeForSneak + focusRadius。
+            return goal.closeRangeForSneak(PlayerMobWandCasting.focusRadius(goal.mob, entry));
         }
         if ("VoidRuneSpell".equals(name)) {
             return goal.closeRangeForSneak(goal.VOID_RUNE_SNEAK_RANGE);

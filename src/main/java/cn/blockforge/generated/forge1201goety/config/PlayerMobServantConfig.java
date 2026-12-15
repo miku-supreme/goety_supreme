@@ -41,9 +41,34 @@ public final class PlayerMobServantConfig {
             "Xueyuefeng", "Wu1wu2", "Uufggtydthd", "Zara_i", "TaoSu233", "Xian_ren2",
             "Rozaliya1", "Simulink__1", "Xin_tiris", "Qoocies", "Crystalskeleton9", "jakioverlord233",
             "Kingjade1", "laowang237", "toi_et_moi", "CLPOM", "1122xiaold", "Crystal", "Lynette",
+            "Elysifall", "Player_VI", "advcage", "T0346", "lll252");
+
+    /** 上一版默认名单（29 项，末位 T0346，还没有 lll252）。 */
+    private static final List<String> PREVIOUS_DEFAULT_MOB_NAMES = List.of(
+            "Slivewolf", "Mikumiku39super", "Player__7", "Sain_lin", "Melechlyon", "__kun__kun__",
+            "Xueyuefeng", "Wu1wu2", "Uufggtydthd", "Zara_i", "TaoSu233", "Xian_ren2",
+            "Rozaliya1", "Simulink__1", "Xin_tiris", "Qoocies", "Crystalskeleton9", "jakioverlord233",
+            "Kingjade1", "laowang237", "toi_et_moi", "CLPOM", "1122xiaold", "Crystal", "Lynette",
+            "Elysifall", "Player_VI", "advcage", "T0346");
+
+    /** 上上一版默认名单（28 项，末位 advcage，还没有 T0346 / lll252）。 */
+    private static final List<String> PREVIOUS2_DEFAULT_MOB_NAMES = List.of(
+            "Slivewolf", "Mikumiku39super", "Player__7", "Sain_lin", "Melechlyon", "__kun__kun__",
+            "Xueyuefeng", "Wu1wu2", "Uufggtydthd", "Zara_i", "TaoSu233", "Xian_ren2",
+            "Rozaliya1", "Simulink__1", "Xin_tiris", "Qoocies", "Crystalskeleton9", "jakioverlord233",
+            "Kingjade1", "laowang237", "toi_et_moi", "CLPOM", "1122xiaold", "Crystal", "Lynette",
+            "Elysifall", "Player_VI", "advcage");
+
+    /** 再上一版默认名单（26 项，末位 Elysifall，还没有 Player_VI / advcage / T0346）。 */
+    private static final List<String> PREVIOUS3_DEFAULT_MOB_NAMES = List.of(
+            "Slivewolf", "Mikumiku39super", "Player__7", "Sain_lin", "Melechlyon", "__kun__kun__",
+            "Xueyuefeng", "Wu1wu2", "Uufggtydthd", "Zara_i", "TaoSu233", "Xian_ren2",
+            "Rozaliya1", "Simulink__1", "Xin_tiris", "Qoocies", "Crystalskeleton9", "jakioverlord233",
+            "Kingjade1", "laowang237", "toi_et_moi", "CLPOM", "1122xiaold", "Crystal", "Lynette",
             "Elysifall");
 
-    private static final List<String> PREVIOUS_DEFAULT_MOB_NAMES = List.of(
+    /** 更早一版默认名单（25 项，末位 Lynette，还没有 Elysifall）。 */
+    private static final List<String> PREVIOUS4_DEFAULT_MOB_NAMES = List.of(
             "Slivewolf", "Mikumiku39super", "Player__7", "Sain_lin", "Melechlyon", "__kun__kun__",
             "Xueyuefeng", "Wu1wu2", "Uufggtydthd", "Zara_i", "TaoSu233", "Xian_ren2",
             "Rozaliya1", "Simulink__1", "Xin_tiris", "Qoocies", "Crystalskeleton9", "jakioverlord233",
@@ -409,6 +434,9 @@ public final class PlayerMobServantConfig {
         List<? extends String> current = MOB_NAMES.get();
         if (!matchesDefaultMobNames(current, LEGACY_DEFAULT_MOB_NAMES)
                 && !matchesDefaultMobNames(current, OLDER_DEFAULT_MOB_NAMES)
+                && !matchesDefaultMobNames(current, PREVIOUS4_DEFAULT_MOB_NAMES)
+                && !matchesDefaultMobNames(current, PREVIOUS3_DEFAULT_MOB_NAMES)
+                && !matchesDefaultMobNames(current, PREVIOUS2_DEFAULT_MOB_NAMES)
                 && !matchesDefaultMobNames(current, PREVIOUS_DEFAULT_MOB_NAMES)) {
             return;
         }

@@ -1,6 +1,6 @@
 {
   "name": "海晶石士兵",
-  "icon": "goety_supreme:prismarine_core",
+  "icon": "minecraft:sea_lantern",
   "category": "goety:supreme/servants",
   "pages": [
     {
@@ -33,21 +33,17 @@
         ],
         "mapping": {
           "^": "goety_supreme:vitality_carved_pumpkin",
-          "C": "goety_supreme:prismarine_core",
+          "C": "minecraft:sea_lantern",
           "#": "minecraft:prismarine_bricks",
           "0": "minecraft:prismarine_bricks"
         }
       },
       "enable_visualize": true,
-      "text": "把$(l)活力南瓜$()放在$(l)海晶核心$()正上方。"
+      "text": "把$(l)活力南瓜$()放在$(l)海晶灯$()正上方，再手持$(l)海洋之心$()右键$(l)海晶灯$()即可唤醒。$(br)海洋之心不会消耗。"
     },
     {
       "type": "patchouli:text",
       "text": "作为高级守卫的它初始便拥有全套盔甲，并且装备着弓或者剑或者斧头，无论使用哪种武器其都可以用出强大的力量，为你的黑魔法之路披荆斩棘。$(br)你可以右键给予海晶石士兵海晶碎片、海晶块或海晶砖来为它回血。"
-    },
-    {
-      "type": "patchouli:crafting",
-      "recipe": "goety_supreme:prismarine_core"
     }
   ],
   "sortnum": 164

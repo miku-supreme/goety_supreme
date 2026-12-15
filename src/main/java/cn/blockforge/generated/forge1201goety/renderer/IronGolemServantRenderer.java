@@ -13,7 +13,7 @@ import cn.blockforge.generated.goetysupreme.renderer.IronGolemServantRenderer;
 
 public final class IronGolemServantRenderer extends MobRenderer<IronGolemServant, IronGolemServantModel> {
     private static final ResourceLocation TEXTURE =
-            ResourceLocation.fromNamespaceAndPath("minecraft", "textures/entity/iron_golem/iron_golem.png");
+            ResourceLocation.fromNamespaceAndPath("goety_supreme", "textures/entity/iron_golem_servant.png");
 
     /** 「pro golem」形态的专属贴图。 */
     private static final ResourceLocation PRO_TEXTURE =

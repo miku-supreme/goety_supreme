@@ -73,6 +73,9 @@ import cn.blockforge.generated.goetysupreme.renderer.InvisibleRenderer;
 import cn.blockforge.generated.goetysupreme.renderer.IronGolemServantRenderer;
 import cn.blockforge.generated.goetysupreme.model.IronTeethServantModel;
 import cn.blockforge.generated.goetysupreme.renderer.IronTeethServantRenderer;
+import cn.blockforge.generated.goetysupreme.renderer.SerponChariotServantRenderer;
+import cn.blockforge.generated.goetysupreme.renderer.SerponCrossbowTurretServantRenderer;
+import cn.blockforge.generated.goetysupreme.renderer.SerponCrossbowTurretArrowServantRenderer;
 import cn.blockforge.generated.goetysupreme.renderer.JerotesShootRenderer;
 import cn.blockforge.generated.goetysupreme.compat.JerotesVillageCompat;
 import cn.blockforge.generated.goetysupreme.renderer.LightningBoltBeamRenderer;
@@ -210,6 +213,9 @@ public final class ClientRenderers {
         event.registerBlockEntityRenderer(
                 cn.blockforge.generated.goetysupreme.GeneratedMod.COAL_GOLEM_SKULL_BLOCK_ENTITY.get(),
                 cn.blockforge.generated.goetysupreme.renderer.CoalGolemSkullBlockEntityRenderer::new);
+        event.registerBlockEntityRenderer(
+                cn.blockforge.generated.goetysupreme.GeneratedMod.PRISMARINE_GOLEM_SKULL_BLOCK_ENTITY.get(),
+                cn.blockforge.generated.goetysupreme.renderer.PrismarineGolemSkullBlockEntityRenderer::new);
         // 青苹果宝箱：几何复用 Goety 的 ModBlockLayer.LOFTY_CHEST，只有贴图换色
         event.registerBlockEntityRenderer(
                 cn.blockforge.generated.goetysupreme.GeneratedMod.GREEN_SMITH_CHEST_BLOCK_ENTITY.get(),
@@ -430,6 +436,12 @@ public final class ClientRenderers {
                     FlyingFireballServantRenderer::new);
             event.registerEntityRenderer(ModEntityTypes.IRON_TEETH_SERVANT.get(),
                     IronTeethServantRenderer::new);
+            event.registerEntityRenderer(ModEntityTypes.SERPON_CHARIOT_SERVANT.get(),
+                    SerponChariotServantRenderer::new);
+            event.registerEntityRenderer(ModEntityTypes.SERPON_CROSSBOW_TURRET_SERVANT.get(),
+                    SerponCrossbowTurretServantRenderer::new);
+            event.registerEntityRenderer(ModEntityTypes.SERPON_CROSSBOW_TURRET_ARROW_SERVANT.get(),
+                    SerponCrossbowTurretArrowServantRenderer::new);
             event.registerEntityRenderer(ModEntityTypes.CORROSIVER_BREATH_SERVANT.get(),
                     context -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(context, 1.0F, true));
             event.registerEntityRenderer(ModEntityTypes.CORROSIVE_ICE_SPIKE_SERVANT.get(),

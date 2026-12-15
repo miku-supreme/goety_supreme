@@ -43,6 +43,12 @@ public final class PrismarineGolemRenderer
     }
 
     @Override
+    protected float getFlipDegrees(PrismarineGolem entity) {
+        // 倒地已包含在用户死亡关键帧中。
+        return 0.0F;
+    }
+
+    @Override
     public ResourceLocation getTextureLocation(PrismarineGolem entity) {
         return entity.isCombatTexture() ? COMBAT : NORMAL;
     }

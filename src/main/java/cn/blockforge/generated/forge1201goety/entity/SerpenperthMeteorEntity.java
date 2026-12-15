@@ -30,8 +30,9 @@ import cn.blockforge.generated.goetysupreme.entity.AbstractJerotesServant;
 import cn.blockforge.generated.goetysupreme.entity.FlungBlockEntity;
 import cn.blockforge.generated.goetysupreme.renderer.JerotesParticleFx;
 import cn.blockforge.generated.goetysupreme.entity.SerpenperthMeteorEntity;
+import cn.blockforge.generated.goetysupreme.util.ModExplosionOwner;
 
-public class SerpenperthMeteorEntity extends Entity {
+public class SerpenperthMeteorEntity extends Entity implements ModExplosionOwner {
 
     private static final EntityDataAccessor<Integer> DATA_LIFE =
             SynchedEntityData.defineId(SerpenperthMeteorEntity.class, EntityDataSerializers.INT);
@@ -123,6 +124,12 @@ public class SerpenperthMeteorEntity extends Entity {
             }
         }
         return this.owner;
+    }
+
+    @Override
+    @Nullable
+    public LivingEntity getExplosionOwner() {
+        return this.getOwner();
     }
 
     public int getLife() {

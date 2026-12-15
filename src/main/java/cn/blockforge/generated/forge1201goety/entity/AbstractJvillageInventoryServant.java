@@ -14,6 +14,8 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ShieldItem;
 import net.minecraft.world.level.Level;
 import cn.blockforge.generated.goetysupreme.entity.AbstractJerotesServant;
 import cn.blockforge.generated.goetysupreme.entity.AbstractJvillageInventoryServant;
@@ -32,6 +34,8 @@ public abstract class AbstractJvillageInventoryServant extends AbstractJerotesSe
     private final SimpleContainer servantInventory = new SimpleContainer(INVENTORY_COUNT);
 
     private boolean inventoryDropped;
+
+    private boolean coolingShieldStored;
 
     public AbstractJvillageInventoryServant(
             EntityType<? extends AbstractJvillageInventoryServant> entityType, Level level) {
@@ -53,6 +57,79 @@ public abstract class AbstractJvillageInventoryServant extends AbstractJerotesSe
     @Override
     public int inventoryCount() {
         return INVENTORY_COUNT;
+    }
+
+    @Override
+    public void tick() {
+        boolean shieldCoolingWithTwoHandedWeapon = !level().isClientSide()
+                && hasBlockableTwoHandedWeapon() && !shieldCanUseForThisServant();
+        if (shieldCoolingWithTwoHandedWeapon && getOffhandItem().getItem() instanceof ShieldItem) {
+            coolingShieldStored = storeCoolingShield() || coolingShieldStored;
+        }
+        super.tick();
+        if (level().isClientSide()) {
+            return;
+        }
+        // 只有本功能确实把冷却盾放入库存后才调用原生换装逻辑，避免扩展到其他 J 村仆从。
+        if (!coolingShieldStored || shieldCoolingWithTwoHandedWeapon) {
+            return;
+        }
+        if (!getOffhandItem().isEmpty()) {
+            return;
+        }
+        if (!hasCoolingShieldInInventory()) {
+            coolingShieldStored = false;
+            return;
+        }
+        if (!shieldCanUseForThisServant()) {
+            return;
+        }
+        cn.blockforge.generated.goetysupreme.compat.JerotesVillageCompat.changeInventory(this);
+        if (getOffhandItem().getItem() instanceof ShieldItem) {
+            coolingShieldStored = false;
+        }
+    }
+
+    private boolean hasBlockableTwoHandedWeapon() {
+        return cn.blockforge.generated.goetysupreme.compat.JerotesVillageCompat
+                .isBlockableTwoHandedWeapon(getMainHandItem());
+    }
+
+    private boolean shieldCanUseForThisServant() {
+        if (this instanceof AbstractSerpon serpon) {
+            return serpon.shieldCanUse();
+        }
+        if (this instanceof AbstractSedimentServant sediment) {
+            return sediment.shieldCanUse();
+        }
+        return true;
+    }
+
+    private boolean storeCoolingShield() {
+        for (int i = 0; i < inventoryCount(); ++i) {
+            if (mobInventory().getItem(i).isEmpty()) {
+                ItemStack shield = getOffhandItem();
+                if (!(shield.getItem() instanceof ShieldItem)) {
+                    return false;
+                }
+                if (isUsingItem()) {
+                    stopUsingItem();
+                }
+                setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+                mobInventory().setItem(i, shield);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean hasCoolingShieldInInventory() {
+        for (int i = 0; i < inventoryCount(); ++i) {
+            if (mobInventory().getItem(i).getItem() instanceof ShieldItem) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
@@ -102,6 +179,7 @@ public abstract class AbstractJvillageInventoryServant extends AbstractJerotesSe
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.put("ServantInventory", servantInventory.createTag());
+        tag.putBoolean("CoolingShieldStored", coolingShieldStored);
         tag.putBoolean("CanChangeInventory", isCanChangeInventory());
         tag.putBoolean("CanChangeMeleeOrRange", isCanChangeMeleeOrRange());
     }
@@ -112,6 +190,7 @@ public abstract class AbstractJvillageInventoryServant extends AbstractJerotesSe
         if (tag.contains("ServantInventory")) {
             servantInventory.fromTag(tag.getList("ServantInventory", Tag.TAG_COMPOUND));
         }
+        coolingShieldStored = tag.getBoolean("CoolingShieldStored");
         if (tag.contains("CanChangeInventory")) {
             setCanChangeInventory(tag.getBoolean("CanChangeInventory"));
         }

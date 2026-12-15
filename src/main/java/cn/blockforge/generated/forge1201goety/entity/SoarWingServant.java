@@ -302,6 +302,19 @@ public class SoarWingServant extends SoarWingBase
         this.setPhantomSize(1);
     }
 
+    /** 处决前给予仆从 60 刻的警告宽限；宽限期内沿用 Summoned 的原处决行为。 */
+    @Override
+    public void tryKill(Player player) {
+        if (this.level().isClientSide) {
+            return;
+        }
+        if (this.getKillChance() <= 0) {
+            this.warnKill(player);
+            return;
+        }
+        super.tryKill(player);
+    }
+
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes()
                 .add(Attributes.MAX_HEALTH, cn.blockforge.generated.goetysupreme.config.SoarWingServantConfig.MAX_HEALTH.get())

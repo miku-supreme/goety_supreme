@@ -1,13 +1,17 @@
 package cn.blockforge.generated.goetysupreme.model;
 
+import java.util.Map;
+import java.util.WeakHashMap;
+
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.animation.AnimationDefinition;
+import net.minecraft.client.animation.KeyframeAnimations;
 import net.minecraft.client.model.ArmedModel;
-import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.HierarchicalModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
@@ -15,513 +19,289 @@ import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
+import org.joml.Vector3f;
+
 import cn.blockforge.generated.goetysupreme.GeneratedMod;
 import cn.blockforge.generated.goetysupreme.entity.PrismarineSoldier;
-import cn.blockforge.generated.goetysupreme.model.PrismarineSoldierModel;
-import cn.blockforge.generated.goetysupreme.renderer.PrismarineSoldierRenderer;
 
-public final class PrismarineSoldierModel extends EntityModel<PrismarineSoldier> implements ArmedModel {
+/** Prismarine soldier model, ported from the supplied Blockbench model and animation set. */
+public final class PrismarineSoldierModel extends HierarchicalModel<PrismarineSoldier> implements ArmedModel {
     public static final ModelLayerLocation LAYER = new ModelLayerLocation(
             ResourceLocation.fromNamespaceAndPath(GeneratedMod.MOD_ID, "prismarine_soldier"), "main");
 
-    public static final float PALM_DROP = 21.0F / 16.0F;
+    private static final float TRANSITION_TICKS = 6.0F;
+    /** BLOCK_COUNTER 片段长 1.0s，留出混入时间后共 22 刻。 */
+    private static final float COUNTER_WINDOW_TICKS = 22.0F;
+    private static final Vector3f ANIMATION_CACHE = new Vector3f();
+    private static final Map<String, AnimationDefinition> CLIPS = Map.ofEntries(
+            Map.entry("idle", PrismarineSoldierAnimation.IDLE),
+            Map.entry("walk", PrismarineSoldierAnimation.WALK),
+            Map.entry("sprint_ranged", PrismarineSoldierAnimation.SPRINT_RANGED),
+            Map.entry("aim", PrismarineSoldierAnimation.AIM),
+            Map.entry("ranged", PrismarineSoldierAnimation.RANGED_ATTACK),
+            Map.entry("aim_release", PrismarineSoldierAnimation.AIM_RELEASE),
+            Map.entry("thunder", PrismarineSoldierAnimation.THUNDER),
+            Map.entry("sprint_melee", PrismarineSoldierAnimation.SPRINT_MELEE),
+            Map.entry("melee", PrismarineSoldierAnimation.MELEE_ATTACK),
+            Map.entry("heavy_slam", PrismarineHeavySlamAnimation.HEAVY_SLAM),
+            Map.entry("block_start", PrismarineSoldierAnimation.BLOCK_START),
+            Map.entry("block_hold", PrismarineSoldierAnimation.BLOCK_HOLD),
+            Map.entry("block_counter", PrismarineSoldierAnimation.BLOCK_COUNTER));
 
-    private static final int ROOT = 0, UPPER = 1, HEAD = 2, BODY = 3, RARM = 4, LARM = 5, RLEG = 6, LLEG = 7;
+    private final ModelPart root;
+    private final ModelPart waist;
+    private final ModelPart head;
+    private final ModelPart body;
+    private final ModelPart rightArm;
+    private final ModelPart leftArm;
+    private final ModelPart rightLeg;
+    private final ModelPart leftLeg;
+    private final Map<PrismarineSoldier, BlendState> blendStates = new WeakHashMap<>();
 
-    public static final int ARMOR_BONE_HEAD = HEAD;
-    public static final int ARMOR_BONE_BODY = BODY;
-    public static final int ARMOR_BONE_RIGHT_ARM = RARM;
-    public static final int ARMOR_BONE_LEFT_ARM = LARM;
-    public static final int ARMOR_BONE_RIGHT_LEG = RLEG;
-    public static final int ARMOR_BONE_LEFT_LEG = LLEG;
-
-    private static final float[][] BONE_BASE = {
-        {0.0F, 0.0F, 0.0F}, {0.0F, 1.0F, 0.0F},
-        {-2F, -24.0F, 1F}, {0F, -2.0F, 0F},
-        {-10F, -23.0F, 0F}, {10F, -23.0F, 0F},
-        {-4.0F, 1.0F, 0.0F}, {4.0F, 1.0F, 0.0F},
-    };
-    private static final int[] BONE_PARENT = {-1, 0, 1, 1, 1, 1, 0, 0};
-
-    private static final float[][] QUAD_0 = {
-    };
-    private static final float[][] QUAD_1 = {
-    };
-    private static final float[][] QUAD_2 = {
-    {10F, -16.0F, -7F, -6F, -16.0F, -7F, -6F, 0.0F, -7F, 10F, 0.0F, -7F, 0F, 0F, -1F, 0.25F, 0.125F, 0.125F, 0.125F, 0.125F, 0.25F, 0.25F, 0.25F, 0.8F},
-    {10F, -16.0F, 9F, 10F, -16.0F, -7F, 10F, 0.0F, -7F, 10F, 0.0F, 9F, 1F, 0F, 0F, 0.375F, 0.125F, 0.25F, 0.125F, 0.25F, 0.25F, 0.375F, 0.25F, 0.6F},
-    {-6F, -16.0F, 9F, 10F, -16.0F, 9F, 10F, 0.0F, 9F, -6F, 0.0F, 9F, 0F, 0F, 1F, 0.5F, 0.125F, 0.375F, 0.125F, 0.375F, 0.25F, 0.5F, 0.25F, 0.8F},
-    {-6F, -16.0F, -7F, -6F, -16.0F, 9F, -6F, 0.0F, 9F, -6F, 0.0F, -7F, -1F, 0F, 0F, 0.125F, 0.125F, 0.0F, 0.125F, 0.0F, 0.25F, 0.125F, 0.25F, 0.6F},
-    {-6F, -16.0F, -7F, 10F, -16.0F, -7F, 10F, -16.0F, 9F, -6F, -16.0F, 9F, 0F, 1F, 0F, 0.125F, 0.125F, 0.25F, 0.125F, 0.25F, 0.0F, 0.125F, 0.0F, 1.0F},
-    {-6F, 0.0F, 9F, 10F, 0.0F, 9F, 10F, 0.0F, -7F, -6F, 0.0F, -7F, 0F, -1F, 0F, 0.25F, 0.0F, 0.375F, 0.0F, 0.375F, 0.125F, 0.25F, 0.125F, 0.5F},
-    {10.5F, -12.5F, -8.0F, -6.0F, -12.5F, -8.0F, -6.0F, 4.0F, -8.0F, 10.5F, 4.0F, -8.0F, 0F, 0F, -1F, 0.75F, 0.125F, 0.625F, 0.125F, 0.625F, 0.25F, 0.75F, 0.25F, 0.8F},
-    {10.5F, -12.5F, 8.5F, 10.5F, -12.5F, -8.0F, 10.5F, 4.0F, -8.0F, 10.5F, 4.0F, 8.5F, 1F, 0F, 0F, 0.875F, 0.125F, 0.75F, 0.125F, 0.75F, 0.25F, 0.875F, 0.25F, 0.6F},
-    {-6.0F, -12.5F, 8.5F, 10.5F, -12.5F, 8.5F, 10.5F, 4.0F, 8.5F, -6.0F, 4.0F, 8.5F, 0F, 0F, 1F, 1.0F, 0.125F, 0.875F, 0.125F, 0.875F, 0.25F, 1.0F, 0.25F, 0.8F},
-    {-6.0F, -12.5F, -8.0F, -6.0F, -12.5F, 8.5F, -6.0F, 4.0F, 8.5F, -6.0F, 4.0F, -8.0F, -1F, 0F, 0F, 0.625F, 0.125F, 0.5F, 0.125F, 0.5F, 0.25F, 0.625F, 0.25F, 0.6F},
-    {-6.0F, -12.5F, -8.0F, 10.5F, -12.5F, -8.0F, 10.5F, -12.5F, 8.5F, -6.0F, -12.5F, 8.5F, 0F, 1F, 0F, 0.625F, 0.125F, 0.75F, 0.125F, 0.75F, 0.0F, 0.625F, 0.0F, 1.0F},
-    {-6.0F, 4.0F, 8.5F, 10.5F, 4.0F, 8.5F, 10.5F, 4.0F, -8.0F, -6.0F, 4.0F, -8.0F, 0F, -1F, 0F, 0.75F, 0.0F, 0.875F, 0.0F, 0.875F, 0.125F, 0.75F, 0.125F, 0.5F},
-    };
-    private static final float[][] QUAD_3 = {
-    {8F, -23.0F, -3F, -8F, -23.0F, -3F, -8F, 1.0F, -3F, 8F, 1.0F, -3F, 0F, 0F, -1F, 0.4375F, 0.3125F, 0.3125F, 0.3125F, 0.3125F, 0.5F, 0.4375F, 0.5F, 0.8F},
-    {8F, -23.0F, 5F, 8F, -23.0F, -3F, 8F, 1.0F, -3F, 8F, 1.0F, 5F, 1F, 0F, 0F, 0.5F, 0.3125F, 0.4375F, 0.3125F, 0.4375F, 0.5F, 0.5F, 0.5F, 0.6F},
-    {-8F, -23.0F, 5F, 8F, -23.0F, 5F, 8F, 1.0F, 5F, -8F, 1.0F, 5F, 0F, 0F, 1F, 0.625F, 0.3125F, 0.5F, 0.3125F, 0.5F, 0.5F, 0.625F, 0.5F, 0.8F},
-    {-8F, -23.0F, -3F, -8F, -23.0F, 5F, -8F, 1.0F, 5F, -8F, 1.0F, -3F, -1F, 0F, 0F, 0.3125F, 0.3125F, 0.25F, 0.3125F, 0.25F, 0.5F, 0.3125F, 0.5F, 0.6F},
-    {-8F, -23.0F, -3F, 8F, -23.0F, -3F, 8F, -23.0F, 5F, -8F, -23.0F, 5F, 0F, 1F, 0F, 0.3125F, 0.3125F, 0.4375F, 0.3125F, 0.4375F, 0.25F, 0.3125F, 0.25F, 1.0F},
-    {-8F, 1.0F, 5F, 8F, 1.0F, 5F, 8F, 1.0F, -3F, -8F, 1.0F, -3F, 0F, -1F, 0F, 0.4375F, 0.25F, 0.5625F, 0.25F, 0.5625F, 0.3125F, 0.4375F, 0.3125F, 0.5F},
-    {4.25F, -17.25F, -3.25F, -8.25F, -17.25F, -3.25F, -8.25F, 1.25F, -3.25F, 4.25F, 1.25F, -3.25F, 0F, 0F, -1F, 0.42188F, 0.5625F, 0.32812F, 0.5625F, 0.32812F, 0.70312F, 0.42188F, 0.70312F, 0.8F},
-    {4.25F, -17.25F, 3.25F, 4.25F, -17.25F, -3.25F, 4.25F, 1.25F, -3.25F, 4.25F, 1.25F, 3.25F, 1F, 0F, 0F, 0.46875F, 0.5625F, 0.42188F, 0.5625F, 0.42188F, 0.70312F, 0.46875F, 0.70312F, 0.6F},
-    {-8.25F, -17.25F, 3.25F, 4.25F, -17.25F, 3.25F, 4.25F, 1.25F, 3.25F, -8.25F, 1.25F, 3.25F, 0F, 0F, 1F, 0.5625F, 0.5625F, 0.46875F, 0.5625F, 0.46875F, 0.70312F, 0.5625F, 0.70312F, 0.8F},
-    {-8.25F, -17.25F, -3.25F, -8.25F, -17.25F, 3.25F, -8.25F, 1.25F, 3.25F, -8.25F, 1.25F, -3.25F, -1F, 0F, 0F, 0.32812F, 0.5625F, 0.28125F, 0.5625F, 0.28125F, 0.70312F, 0.32812F, 0.70312F, 0.6F},
-    {-8.25F, -17.25F, -3.25F, 4.25F, -17.25F, -3.25F, 4.25F, -17.25F, 3.25F, -8.25F, -17.25F, 3.25F, 0F, 1F, 0F, 0.32812F, 0.5625F, 0.42188F, 0.5625F, 0.42188F, 0.51562F, 0.32812F, 0.51562F, 1.0F},
-    {-8.25F, 1.25F, 3.25F, 4.25F, 1.25F, 3.25F, 4.25F, 1.25F, -3.25F, -8.25F, 1.25F, -3.25F, 0F, -1F, 0F, 0.42188F, 0.51562F, 0.51562F, 0.51562F, 0.51562F, 0.5625F, 0.42188F, 0.5625F, 0.5F},
-    };
-    private static final float[][] QUAD_4 = {
-    {2F, -2.0F, -3F, -6F, -2.0F, -3F, -6F, 22.0F, -3F, 2F, 22.0F, -3F, 0F, 0F, -1F, 0.75F, 0.3125F, 0.6875F, 0.3125F, 0.6875F, 0.5F, 0.75F, 0.5F, 0.8F},
-    {2F, -2.0F, 5F, 2F, -2.0F, -3F, 2F, 22.0F, -3F, 2F, 22.0F, 5F, 1F, 0F, 0F, 0.8125F, 0.3125F, 0.75F, 0.3125F, 0.75F, 0.5F, 0.8125F, 0.5F, 0.6F},
-    {-6F, -2.0F, 5F, 2F, -2.0F, 5F, 2F, 22.0F, 5F, -6F, 22.0F, 5F, 0F, 0F, 1F, 0.875F, 0.3125F, 0.8125F, 0.3125F, 0.8125F, 0.5F, 0.875F, 0.5F, 0.8F},
-    {-6F, -2.0F, -3F, -6F, -2.0F, 5F, -6F, 22.0F, 5F, -6F, 22.0F, -3F, -1F, 0F, 0F, 0.6875F, 0.3125F, 0.625F, 0.3125F, 0.625F, 0.5F, 0.6875F, 0.5F, 0.6F},
-    {-6F, -2.0F, -3F, 2F, -2.0F, -3F, 2F, -2.0F, 5F, -6F, -2.0F, 5F, 0F, 1F, 0F, 0.6875F, 0.3125F, 0.75F, 0.3125F, 0.75F, 0.25F, 0.6875F, 0.25F, 1.0F},
-    {-6F, 22.0F, 5F, 2F, 22.0F, 5F, 2F, 22.0F, -3F, -6F, 22.0F, -3F, 0F, -1F, 0F, 0.75F, 0.25F, 0.8125F, 0.25F, 0.8125F, 0.3125F, 0.75F, 0.3125F, 0.5F},
-    {2.25F, -3.25F, -4.25F, -8.25F, -3.25F, -4.25F, -8.25F, 21.25F, -4.25F, 2.25F, 21.25F, -4.25F, 0F, 0F, -1F, 0.75F, 0.57031F, 0.67188F, 0.57031F, 0.67188F, 0.75781F, 0.75F, 0.75781F, 0.8F},
-    {2.25F, -3.25F, 6.25F, 2.25F, -3.25F, -4.25F, 2.25F, 21.25F, -4.25F, 2.25F, 21.25F, 6.25F, 1F, 0F, 0F, 0.82812F, 0.57031F, 0.75F, 0.57031F, 0.75F, 0.75781F, 0.82812F, 0.75781F, 0.6F},
-    {-8.25F, -3.25F, 6.25F, 2.25F, -3.25F, 6.25F, 2.25F, 21.25F, 6.25F, -8.25F, 21.25F, 6.25F, 0F, 0F, 1F, 0.90625F, 0.57031F, 0.82812F, 0.57031F, 0.82812F, 0.75781F, 0.90625F, 0.75781F, 0.8F},
-    {-8.25F, -3.25F, -4.25F, -8.25F, -3.25F, 6.25F, -8.25F, 21.25F, 6.25F, -8.25F, 21.25F, -4.25F, -1F, 0F, 0F, 0.67188F, 0.57031F, 0.59375F, 0.57031F, 0.59375F, 0.75781F, 0.67188F, 0.75781F, 0.6F},
-    {-8.25F, -3.25F, -4.25F, 2.25F, -3.25F, -4.25F, 2.25F, -3.25F, 6.25F, -8.25F, -3.25F, 6.25F, 0F, 1F, 0F, 0.67188F, 0.57031F, 0.75F, 0.57031F, 0.75F, 0.49219F, 0.67188F, 0.49219F, 1.0F},
-    {-8.25F, 21.25F, 6.25F, 2.25F, 21.25F, 6.25F, 2.25F, 21.25F, -4.25F, -8.25F, 21.25F, -4.25F, 0F, -1F, 0F, 0.75F, 0.49219F, 0.82812F, 0.49219F, 0.82812F, 0.57031F, 0.75F, 0.57031F, 0.5F},
-    };
-    private static final float[][] QUAD_5 = {
-    {6F, -2.0F, -3F, -2F, -2.0F, -3F, -2F, 22.0F, -3F, 6F, 22.0F, -3F, 0F, 0F, -1F, 0.625F, 0.8125F, 0.5625F, 0.8125F, 0.5625F, 1.0F, 0.625F, 1.0F, 0.8F},
-    {6F, -2.0F, 5F, 6F, -2.0F, -3F, 6F, 22.0F, -3F, 6F, 22.0F, 5F, 1F, 0F, 0F, 0.6875F, 0.8125F, 0.625F, 0.8125F, 0.625F, 1.0F, 0.6875F, 1.0F, 0.6F},
-    {-2F, -2.0F, 5F, 6F, -2.0F, 5F, 6F, 22.0F, 5F, -2F, 22.0F, 5F, 0F, 0F, 1F, 0.75F, 0.8125F, 0.6875F, 0.8125F, 0.6875F, 1.0F, 0.75F, 1.0F, 0.8F},
-    {-2F, -2.0F, -3F, -2F, -2.0F, 5F, -2F, 22.0F, 5F, -2F, 22.0F, -3F, -1F, 0F, 0F, 0.5625F, 0.8125F, 0.5F, 0.8125F, 0.5F, 1.0F, 0.5625F, 1.0F, 0.6F},
-    {-2F, -2.0F, -3F, 6F, -2.0F, -3F, 6F, -2.0F, 5F, -2F, -2.0F, 5F, 0F, 1F, 0F, 0.5625F, 0.8125F, 0.625F, 0.8125F, 0.625F, 0.75F, 0.5625F, 0.75F, 1.0F},
-    {-2F, 22.0F, 5F, 6F, 22.0F, 5F, 6F, 22.0F, -3F, -2F, 22.0F, -3F, 0F, -1F, 0F, 0.625F, 0.75F, 0.6875F, 0.75F, 0.6875F, 0.8125F, 0.625F, 0.8125F, 0.5F},
-    };
-    private static final float[][] QUAD_6 = {
-    {4.15F, -1.0F, -3F, -3.85F, -1.0F, -3F, -3.85F, 23.0F, -3F, 4.15F, 23.0F, -3F, 0F, 0F, -1F, 0.375F, 0.8125F, 0.3125F, 0.8125F, 0.3125F, 1.0F, 0.375F, 1.0F, 0.8F},
-    {4.15F, -1.0F, 5F, 4.15F, -1.0F, -3F, 4.15F, 23.0F, -3F, 4.15F, 23.0F, 5F, 1F, 0F, 0F, 0.4375F, 0.8125F, 0.375F, 0.8125F, 0.375F, 1.0F, 0.4375F, 1.0F, 0.6F},
-    {-3.85F, -1.0F, 5F, 4.15F, -1.0F, 5F, 4.15F, 23.0F, 5F, -3.85F, 23.0F, 5F, 0F, 0F, 1F, 0.5F, 0.8125F, 0.4375F, 0.8125F, 0.4375F, 1.0F, 0.5F, 1.0F, 0.8F},
-    {-3.85F, -1.0F, -3F, -3.85F, -1.0F, 5F, -3.85F, 23.0F, 5F, -3.85F, 23.0F, -3F, -1F, 0F, 0F, 0.3125F, 0.8125F, 0.25F, 0.8125F, 0.25F, 1.0F, 0.3125F, 1.0F, 0.6F},
-    {-3.85F, -1.0F, -3F, 4.15F, -1.0F, -3F, 4.15F, -1.0F, 5F, -3.85F, -1.0F, 5F, 0F, 1F, 0F, 0.3125F, 0.8125F, 0.375F, 0.8125F, 0.375F, 0.75F, 0.3125F, 0.75F, 1.0F},
-    {-3.85F, 23.0F, 5F, 4.15F, 23.0F, 5F, 4.15F, 23.0F, -3F, -3.85F, 23.0F, -3F, 0F, -1F, 0F, 0.375F, 0.75F, 0.4375F, 0.75F, 0.4375F, 0.8125F, 0.375F, 0.8125F, 0.5F},
-    {4.4F, -1.25F, -3.25F, -4.1F, -1.25F, -3.25F, -4.1F, 23.25F, -3.25F, 4.4F, 23.25F, -3.25F, 0F, 0F, -1F, 0.125F, 0.8125F, 0.0625F, 0.8125F, 0.0625F, 1.0F, 0.125F, 1.0F, 0.8F},
-    {4.4F, -1.25F, 5.25F, 4.4F, -1.25F, -3.25F, 4.4F, 23.25F, -3.25F, 4.4F, 23.25F, 5.25F, 1F, 0F, 0F, 0.1875F, 0.8125F, 0.125F, 0.8125F, 0.125F, 1.0F, 0.1875F, 1.0F, 0.6F},
-    {-4.1F, -1.25F, 5.25F, 4.4F, -1.25F, 5.25F, 4.4F, 23.25F, 5.25F, -4.1F, 23.25F, 5.25F, 0F, 0F, 1F, 0.25F, 0.8125F, 0.1875F, 0.8125F, 0.1875F, 1.0F, 0.25F, 1.0F, 0.8F},
-    {-4.1F, -1.25F, -3.25F, -4.1F, -1.25F, 5.25F, -4.1F, 23.25F, 5.25F, -4.1F, 23.25F, -3.25F, -1F, 0F, 0F, 0.0625F, 0.8125F, 0.0F, 0.8125F, 0.0F, 1.0F, 0.0625F, 1.0F, 0.6F},
-    {-4.1F, -1.25F, -3.25F, 4.4F, -1.25F, -3.25F, 4.4F, -1.25F, 5.25F, -4.1F, -1.25F, 5.25F, 0F, 1F, 0F, 0.0625F, 0.8125F, 0.125F, 0.8125F, 0.125F, 0.75F, 0.0625F, 0.75F, 1.0F},
-    {-4.1F, 23.25F, 5.25F, 4.4F, 23.25F, 5.25F, 4.4F, 23.25F, -3.25F, -4.1F, 23.25F, -3.25F, 0F, -1F, 0F, 0.125F, 0.75F, 0.1875F, 0.75F, 0.1875F, 0.8125F, 0.125F, 0.8125F, 0.5F},
-    };
-    private static final float[][] QUAD_7 = {
-    {3.85F, -1.0F, -3F, -4.15F, -1.0F, -3F, -4.15F, 23.0F, -3F, 3.85F, 23.0F, -3F, 0F, 0F, -1F, 0.125F, 0.8125F, 0.0625F, 0.8125F, 0.0625F, 1.0F, 0.125F, 1.0F, 0.8F},
-    {3.85F, -1.0F, 5F, 3.85F, -1.0F, -3F, 3.85F, 23.0F, -3F, 3.85F, 23.0F, 5F, 1F, 0F, 0F, 0.1875F, 0.8125F, 0.125F, 0.8125F, 0.125F, 1.0F, 0.1875F, 1.0F, 0.6F},
-    {-4.15F, -1.0F, 5F, 3.85F, -1.0F, 5F, 3.85F, 23.0F, 5F, -4.15F, 23.0F, 5F, 0F, 0F, 1F, 0.25F, 0.8125F, 0.1875F, 0.8125F, 0.1875F, 1.0F, 0.25F, 1.0F, 0.8F},
-    {-4.15F, -1.0F, -3F, -4.15F, -1.0F, 5F, -4.15F, 23.0F, 5F, -4.15F, 23.0F, -3F, -1F, 0F, 0F, 0.0625F, 0.8125F, 0.0F, 0.8125F, 0.0F, 1.0F, 0.0625F, 1.0F, 0.6F},
-    {-4.15F, -1.0F, -3F, 3.85F, -1.0F, -3F, 3.85F, -1.0F, 5F, -4.15F, -1.0F, 5F, 0F, 1F, 0F, 0.0625F, 0.8125F, 0.125F, 0.8125F, 0.125F, 0.75F, 0.0625F, 0.75F, 1.0F},
-    {-4.15F, 23.0F, 5F, 3.85F, 23.0F, 5F, 3.85F, 23.0F, -3F, -4.15F, 23.0F, -3F, 0F, -1F, 0F, 0.125F, 0.75F, 0.1875F, 0.75F, 0.1875F, 0.8125F, 0.125F, 0.8125F, 0.5F},
-    {4.1F, -1.25F, -3.25F, -4.4F, -1.25F, -3.25F, -4.4F, 23.25F, -3.25F, 4.1F, 23.25F, -3.25F, 0F, 0F, -1F, 0.125F, 0.3125F, 0.0625F, 0.3125F, 0.0625F, 0.5F, 0.125F, 0.5F, 0.8F},
-    {4.1F, -1.25F, 5.25F, 4.1F, -1.25F, -3.25F, 4.1F, 23.25F, -3.25F, 4.1F, 23.25F, 5.25F, 1F, 0F, 0F, 0.1875F, 0.3125F, 0.125F, 0.3125F, 0.125F, 0.5F, 0.1875F, 0.5F, 0.6F},
-    {-4.4F, -1.25F, 5.25F, 4.1F, -1.25F, 5.25F, 4.1F, 23.25F, 5.25F, -4.4F, 23.25F, 5.25F, 0F, 0F, 1F, 0.25F, 0.3125F, 0.1875F, 0.3125F, 0.1875F, 0.5F, 0.25F, 0.5F, 0.8F},
-    {-4.4F, -1.25F, -3.25F, -4.4F, -1.25F, 5.25F, -4.4F, 23.25F, 5.25F, -4.4F, 23.25F, -3.25F, -1F, 0F, 0F, 0.0625F, 0.3125F, 0.0F, 0.3125F, 0.0F, 0.5F, 0.0625F, 0.5F, 0.6F},
-    {-4.4F, -1.25F, -3.25F, 4.1F, -1.25F, -3.25F, 4.1F, -1.25F, 5.25F, -4.4F, -1.25F, 5.25F, 0F, 1F, 0F, 0.0625F, 0.3125F, 0.125F, 0.3125F, 0.125F, 0.25F, 0.0625F, 0.25F, 1.0F},
-    {-4.4F, 23.25F, 5.25F, 4.1F, 23.25F, 5.25F, 4.1F, 23.25F, -3.25F, -4.4F, 23.25F, -3.25F, 0F, -1F, 0F, 0.125F, 0.25F, 0.1875F, 0.25F, 0.1875F, 0.3125F, 0.125F, 0.3125F, 0.5F},
-    };
-    private static final float[][][] QUADS = {QUAD_0, QUAD_1, QUAD_2, QUAD_3, QUAD_4, QUAD_5, QUAD_6, QUAD_7};
-
-    private record Track(int bone, boolean rotation, float[] keys) {}
-
-    private static final float[] CLIP_LENGTH = {3F, 2F, 1.75F, 2.5F, 2F, 2F, 3.5F, 1.5F, 1.75F, 3F};
-    private static final boolean[] CLIP_LOOP = {true, true, false, false, true, false, false, false, false, true};
-
-    public static final float BOW_DRAW_PHASE = 1.0F;
-
-    private static final float BOW_RELEASE_PHASE = 1.25F;
-
-    private static final float BLOCK_HOLD_PHASE = 0.6F;
-    private static final Track[][] CLIPS = {
-        {new Track(0, false, new float[]{0.0F, 0.0F, 0.2956F, 0.0F, 0.75F, 0.0F, 0.051F, 0.0F, 1.5F, 0.0F, -0.2956F, 0.0F, 2.25F, 0.0F, -0.051F, 0.0F, 3.0F, 0.0F, 0.2956F, 0.0F}),
-         new Track(2, true, new float[]{0.0F, -0.0F, 0.0F, -0.0F, 0.75F, -0.0F, -4.5F, -0.0F, 1.5F, -0.0F, 0.0F, -0.0F, 2.25F, -0.0F, 4.5F, -0.0F, 3.0F, -0.0F, 0.0F, -0.0F}),
-         new Track(4, true, new float[]{0.0F, -1.2422F, 0.0F, -0.0F, 0.75F, -1.8157F, 0.0F, -0.0F, 1.5F, 1.2422F, 0.0F, -0.0F, 2.25F, 1.8157F, 0.0F, -0.0F, 3.0F, -1.2422F, 0.0F, -0.0F}),
-         new Track(5, true, new float[]{0.0F, -1.3551F, 0.0F, -0.0F, 0.75F, -1.9808F, 0.0F, -0.0F, 1.5F, 1.3551F, 0.0F, -0.0F, 2.25F, 1.9808F, 0.0F, -0.0F, 3.0F, -1.3551F, 0.0F, -0.0F})},
-        {new Track(1, false, new float[]{0.0F, 0.0F, 2.0F, 0.0F, 0.25F, 0.0F, -0.0F, 0.0F, 0.70833F, 0.0F, -0.0F, 0.0F, 1.0F, 0.0F, 2.0F, 0.0F, 1.375F, 0.0F, -0.0F, 0.0F, 1.66667F, 0.0F, -0.0F, 0.0F, 2.0F, 0.0F, 2.0F, 0.0F}),
-         new Track(4, true, new float[]{0.0F, 13.1828F, 6.2049F, 6.5402F, 0.25F, 12.6044F, 7.3212F, 1.6321F, 0.70833F, 12.6044F, 7.3212F, 1.6321F, 1.0F, 13.1828F, 6.2049F, 6.5402F, 1.375F, 12.6044F, 7.3212F, 1.6321F, 1.66667F, 12.6044F, 7.3212F, 1.6321F, 2.0F, 13.1828F, 6.2049F, 6.5402F}),
-         new Track(5, true, new float[]{0.0F, 13.1828F, -6.2049F, -6.5402F, 0.25F, 12.6044F, -7.3212F, -1.6321F, 0.70833F, 12.6044F, -7.3212F, -1.6321F, 1.0F, 13.1828F, -6.2049F, -6.5402F, 1.375F, 12.6044F, -7.3212F, -1.6321F, 1.66667F, 12.6044F, -7.3212F, -1.6321F, 2.0F, 13.1828F, -6.2049F, -6.5402F}),
-         new Track(6, false, new float[]{0.0F, 0.0F, -0.0F, 4.0F, 0.5F, 0.0F, -3.0F, -2.0F, 1.0F, 0.0F, -0.0F, -4.0F, 1.95833F, 0.0F, -0.0F, 4.0F}),
-         new Track(7, false, new float[]{0.0F, 0.0F, -0.0F, -4.0F, 1.0F, 0.0F, -0.0F, 4.0F, 1.5F, 0.0F, -3.0F, -2.0F, 2.0F, 0.0F, -0.0F, -4.0F})},
-        {new Track(1, true, new float[]{0.0F, -0.0F, 0.0F, -0.0F, 0.20833F, 20.5138F, 24.8985F, 2.3273F, 0.5F, -1.9862F, 24.8985F, 2.3273F, 0.625F, 30.1509F, 1.2775F, -6.1088F, 0.75F, 20.1005F, -22.3435F, -14.545F, 1.0F, 20.1005F, -22.3435F, -14.545F, 1.125F, 28.8588F, -9.3169F, -5.6977F, 1.25F, 6.55F, 6.064F, 3.0582F, 1.5F, -1.9862F, 24.8985F, 2.3273F, 1.75F, -0.0F, 0.0F, -0.0F}),
-         new Track(4, true, new float[]{0.0F, 13.1828F, 6.2049F, 6.5402F, 0.20833F, 13.1828F, 6.2049F, 6.5402F, 0.5F, 30.301F, 6.2049F, 6.5402F, 0.75F, -70.6797F, -17.9912F, 38.8166F, 1.0F, -76.2904F, -26.7057F, 41.2776F, 1.125F, -19.2405F, -29.3073F, 43.6025F, 1.25F, -11.2904F, -26.7057F, 41.2776F, 1.5F, 30.301F, 6.2049F, 6.5402F, 1.75F, 13.1828F, 6.2049F, 6.5402F}),
-         new Track(5, true, new float[]{0.0F, 13.1828F, -6.2049F, -6.5402F, 0.20833F, 23.1828F, -6.2049F, -6.5402F, 0.5F, -95.9512F, 48.212F, -59.6691F, 0.625F, -46.4964F, 46.2773F, -65.7085F, 0.75F, -20.1171F, 28.6076F, -60.399F, 1.0F, 41.9899F, -3.0288F, -19.9894F, 1.25F, 24.4899F, -3.0288F, -19.9894F, 1.75F, 13.1828F, -6.2049F, -6.5402F}),
-         new Track(6, false, new float[]{0.0F, 0.0F, -0.0F, 0.0F, 0.25F, 0.0F, -3.0F, -3.0F, 0.5F, 0.0F, -0.0F, -6.0F, 1.5F, 0.0F, -0.0F, -6.0F, 1.625F, 0.0F, -3.0F, -3.0F, 1.75F, 0.0F, -0.0F, 0.0F})},
-        {new Track(1, true, new float[]{0.0F, -0.0F, 0.0F, -0.0F, 0.125F, -22.5F, 0.0F, -0.0F, 0.25F, -22.5F, 0.0F, -0.0F, 0.375F, 32.5F, 0.0F, -0.0F, 0.5F, 32.5F, 0.0F, -0.0F, 2.25F, 32.5F, 0.0F, -0.0F, 2.5F, -0.0F, 0.0F, -0.0F}),
-         new Track(1, false, new float[]{0.5F, 0.0F, -0.0F, 0.0F, 0.54167F, 1.0F, -0.0F, 0.0F, 0.625F, -1.0F, -0.0F, 0.0F, 0.70833F, 1.0F, -0.0F, 0.0F, 0.79167F, -1.0F, -0.0F, 0.0F, 0.875F, 1.0F, -0.0F, 0.0F, 0.95833F, -1.0F, -0.0F, 0.0F, 1.04167F, 1.0F, -0.0F, 0.0F, 1.125F, -1.0F, -0.0F, 0.0F, 1.20833F, 1.0F, -0.0F, 0.0F, 1.29167F, -1.0F, -0.0F, 0.0F, 1.375F, 1.0F, -0.0F, 0.0F, 1.45833F, -1.0F, -0.0F, 0.0F, 1.54167F, 1.0F, -0.0F, 0.0F, 1.625F, -1.0F, -0.0F, 0.0F}),
-         new Track(2, true, new float[]{0.0F, -0.0F, 0.0F, -0.0F, 0.25F, -27.5F, 0.0F, -0.0F, 1.5F, -27.5F, 0.0F, -0.0F, 1.83333F, 17.5F, 0.0F, -0.0F, 2.25F, -0.0F, 0.0F, -0.0F}),
-         new Track(4, true, new float[]{0.0F, 13.1828F, 6.2049F, 6.5402F, 0.125F, -109.8102F, -31.9308F, 19.1981F, 0.25F, -109.8102F, -31.9308F, 19.1981F, 0.375F, -74.4269F, 1.1875F, 58.0906F, 0.5F, -74.4269F, 1.1875F, 58.0906F, 1.625F, -74.4269F, 1.1875F, 58.0906F, 1.875F, 75.6828F, 6.2049F, 6.5402F, 2.5F, 13.1828F, 6.2049F, 6.5402F}),
-         new Track(5, true, new float[]{0.0F, 13.1828F, -6.2049F, -6.5402F, 0.125F, -109.8102F, 31.9308F, -19.1981F, 0.25F, -109.8102F, 31.9308F, -19.1981F, 0.375F, -66.4996F, 9.7885F, -76.8215F, 0.5F, -66.4996F, 9.7885F, -76.8215F, 1.625F, -66.4996F, 9.7885F, -76.8215F, 1.875F, 75.6828F, -6.2049F, -6.5402F, 2.5F, 13.1828F, -6.2049F, -6.5402F}),
-         new Track(6, false, new float[]{0.0F, 0.0F, -0.0F, 0.0F, 0.125F, 0.0F, -6.0F, -3.0F, 0.29167F, 0.0F, -6.0F, -3.0F, 0.41667F, 0.0F, -0.0F, -9.0F, 1.91667F, 0.0F, -0.0F, -9.0F, 2.5F, 0.0F, -0.0F, 0.0F})},
-        {new Track(1, true, new float[]{0.0F, 15.0F, 0.0F, -0.0F}),
-         new Track(1, false, new float[]{0.0F, 0.0F, 2.0F, 0.0F, 0.25F, 0.0F, -0.0F, 0.0F, 0.70833F, 0.0F, -0.0F, 0.0F, 1.0F, 0.0F, 2.0F, 0.0F, 1.375F, 0.0F, -0.0F, 0.0F, 1.66667F, 0.0F, -0.0F, 0.0F, 2.0F, 0.0F, 2.0F, 0.0F}),
-         new Track(2, true, new float[]{0.0F, -12.5F, 0.0F, -0.0F}),
-         new Track(4, true, new float[]{0.0F, -47.7815F, -56.0841F, -26.1373F, 0.5F, -52.7815F, -56.0841F, -26.1373F, 1.0F, -47.7815F, -56.0841F, -26.1373F, 1.5F, -52.7815F, -56.0841F, -26.1373F, 2.0F, -47.7815F, -56.0841F, -26.1373F}),
-         new Track(5, true, new float[]{0.0F, -74.8102F, 52.5604F, -73.2279F, 0.5F, -76.3049F, 47.7178F, -75.1729F, 1.0F, -74.8102F, 52.5604F, -73.2279F, 1.5F, -76.3049F, 47.7178F, -75.1729F, 2.0F, -74.8102F, 52.5604F, -73.2279F}),
-         new Track(6, false, new float[]{0.0F, 0.0F, -0.0F, 4.0F, 0.5F, 0.0F, -3.0F, -2.0F, 1.0F, 0.0F, -0.0F, -4.0F, 2.0F, 0.0F, -0.0F, 4.0F}),
-         new Track(7, false, new float[]{0.0F, 0.0F, -0.0F, -4.0F, 1.0F, 0.0F, -0.0F, 4.0F, 1.5F, 0.0F, -3.0F, -2.0F, 2.0F, 0.0F, -0.0F, -4.0F})},
-        {new Track(1, true, new float[]{0.0F, 15.0F, 0.0F, -0.0F, 1.0F, -0.0F, 0.0F, -0.0F, 1.25F, -0.0F, 0.0F, -0.0F, 1.75F, 15.0F, 0.0F, -0.0F}),
-         new Track(1, false, new float[]{0.0F, 0.0F, 2.0F, 0.0F, 1.25F, 0.0F, 2.0F, 0.0F, 1.33333F, 0.0F, 2.0F, 6.0F, 1.41667F, 0.0F, 2.0F, 0.0F, 1.75F, 0.0F, 2.0F, 0.0F}),
-         new Track(2, true, new float[]{0.0F, -15.0F, 0.0F, -0.0F, 1.0F, -0.0F, 0.0F, 17.5F, 1.16667F, -0.0F, 0.0F, 17.5F, 1.75F, -15.0F, 0.0F, -0.0F}),
-         new Track(4, true, new float[]{0.0F, -47.7815F, -56.0841F, -26.1373F, 1.0F, -51.9328F, -76.7076F, -51.1538F, 1.25F, -51.9328F, -76.7076F, -51.1538F, 1.33333F, 2.0335F, 25.1556F, 19.0481F, 1.75F, -47.7815F, -56.0841F, -26.1373F}),
-         new Track(5, true, new float[]{0.0F, -74.8103F, 52.5602F, -73.2283F, 1.0F, -80.8331F, 1.0259F, -85.2275F, 1.25F, -80.8331F, 1.0259F, -85.2275F, 1.75F, -74.8103F, 52.5602F, -73.2283F}),
-         new Track(6, false, new float[]{0.0F, 0.0F, -0.0F, 0.0F, 0.25F, 0.0F, -4.0F, 2.0F, 0.5F, 0.0F, -0.0F, 4.0F, 1.75F, 0.0F, -0.0F, 4.0F, 1.875F, 0.0F, -2.0F, 2.81F, 2.0F, 0.0F, -0.0F, 0.0F}),
-         new Track(7, false, new float[]{0.0F, 0.0F, -0.0F, 0.0F, 0.5F, 0.0F, -0.0F, 0.0F, 0.75F, 0.0F, -2.0F, -2.0F, 1.0F, 0.0F, -0.0F, -4.0F, 1.25F, 0.0F, -0.0F, -4.0F, 1.5F, 0.0F, -0.0F, -4.0F, 1.625F, 0.0F, -2.0F, -2.0F, 1.75F, 0.0F, -0.0F, 0.0F})},
-        {new Track(0, true, new float[]{0.0F, -0.0F, 0.0F, -0.0F, 1.25F, -0.0F, 0.0F, -0.0F, 1.5F, -0.0F, 90.0F, -0.0F, 2.0F, -0.0F, 90.0F, -0.0F, 2.45833F, -0.0F, 90.0F, -0.0F, 3.0F, -0.0F, 0.0F, -0.0F}),
-         new Track(1, true, new float[]{0.0F, 15.0F, 0.0F, -0.0F, 0.25F, 36.41F, 0.0F, -0.0F, 0.5F, 36.41F, 0.0F, -0.0F, 0.75F, -10.58F, 0.0F, -0.0F, 1.5F, -7.5F, 0.0F, -0.0F, 2.0F, -7.5F, 0.0F, -0.0F, 2.5F, -7.5F, 0.0F, -0.0F, 3.0F, 15.0F, 0.0F, -0.0F, 3.41667F, 15.0F, 0.0F, -0.0F}),
-         new Track(1, false, new float[]{0.0F, 0.0F, 2.0F, 0.0F, 0.25F, 0.0F, 5.0F, 0.0F, 0.5F, 0.0F, 5.0F, 0.0F, 0.75F, 0.0F, 1.0F, 0.0F, 3.0F, 0.0F, 7.0F, 0.0F, 3.41667F, 0.0F, 2.0F, 0.0F}),
-         new Track(2, true, new float[]{0.0F, -15.0F, 0.0F, -0.0F, 0.5F, -15.0F, 0.0F, -0.0F, 0.75F, 13.9083F, 5.0896F, -4.8919F, 1.25F, 13.9083F, 5.0896F, -4.8919F, 1.5F, -71.9827F, -74.2067F, 71.3236F, 2.0F, -71.9827F, -74.2067F, 71.3236F, 2.33333F, -71.9827F, -74.2067F, 71.3236F, 3.0F, -15.0F, 0.0F, -0.0F, 3.41667F, -15.0F, 0.0F, -0.0F}),
-         new Track(4, true, new float[]{0.0F, -47.7815F, -56.0841F, -26.1373F, 0.5F, -47.7815F, -56.0841F, -26.1373F, 0.75F, -173.3288F, -18.1894F, 55.8876F, 1.25F, -173.3288F, -18.1894F, 55.8876F, 1.5F, -3.6324F, -67.9328F, -75.2405F, 1.625F, -3.6324F, -67.9328F, -75.2405F, 2.0F, 42.781F, 15.909F, 35.3257F, 2.5F, 42.781F, 15.909F, 35.3257F, 3.0F, -47.7815F, -56.0841F, -26.1373F, 3.41667F, -47.7815F, -56.0841F, -26.1373F}),
-         new Track(4, false, new float[]{0.0F, 0.0F, -0.0F, 0.0F, 0.75F, 0.0F, -14.0F, 0.0F, 1.25F, 0.0F, -14.0F, 0.0F, 1.5F, 0.0F, -4.0F, 0.0F, 1.625F, -9.0F, -4.0F, 0.0F, 2.0F, 0.0F, -4.0F, 0.0F, 2.5F, 0.0F, -4.0F, 0.0F, 3.0F, 0.0F, -0.0F, 0.0F, 3.41667F, 0.0F, -0.0F, 0.0F}),
-         new Track(5, true, new float[]{0.0F, -74.8103F, 52.5602F, -73.2283F, 0.5F, -74.8103F, 52.5602F, -73.2283F, 0.75F, -73.2442F, -67.0383F, -103.5518F, 1.25F, -73.2442F, -67.0383F, -103.5518F, 1.5F, -51.4903F, -76.3833F, -31.7397F, 2.0F, -51.4903F, -76.3833F, -31.7397F, 2.5F, -51.4903F, -76.3833F, -31.7397F, 3.0F, -74.8103F, 52.5602F, -73.2283F, 3.41667F, -74.8103F, 52.5602F, -73.2283F}),
-         new Track(5, false, new float[]{0.0F, 0.0F, -0.0F, 0.0F, 0.75F, 0.0F, -14.0F, 0.0F, 1.25F, 0.0F, -14.0F, 0.0F, 1.5F, 0.0F, -2.0F, 0.0F, 2.0F, 0.0F, -2.0F, 0.0F, 2.5F, 0.0F, -2.0F, 0.0F, 3.0F, 0.0F, -0.0F, 0.0F, 3.41667F, 0.0F, -0.0F, 0.0F}),
-         new Track(6, true, new float[]{0.0F, -0.0F, 0.0F, -0.0F, 0.5F, -0.0F, 0.0F, -0.0F, 1.25F, -0.0F, 0.0F, -0.0F, 1.5F, -0.0F, 0.0F, -25.0F, 2.0F, -0.0F, 0.0F, -25.0F, 2.5F, -0.0F, 0.0F, -25.0F, 3.0F, -0.0F, 0.0F, -0.0F, 3.41667F, -0.0F, 0.0F, -0.0F}),
-         new Track(6, false, new float[]{0.0F, 0.0F, -0.0F, 0.0F, 0.125F, 0.0F, -4.0F, -2.81F, 0.25F, 0.0F, -0.0F, -5.0F, 0.375F, 0.0F, -0.0F, -5.0F, 0.5F, 0.0F, -0.0F, -5.0F, 1.25F, 0.0F, -6.0F, -5.0F, 1.5F, 0.0F, -0.0F, 0.0F, 2.0F, 0.0F, -0.0F, 0.0F, 2.5F, 0.0F, -0.0F, 0.0F, 3.0F, 0.0F, -0.0F, 0.0F, 3.41667F, 0.0F, -0.0F, 0.0F}),
-         new Track(7, true, new float[]{0.0F, -0.0F, 0.0F, -0.0F, 0.375F, -0.0F, 0.0F, -0.0F, 0.5F, -0.0F, 0.0F, -0.0F, 1.25F, -0.0F, 0.0F, -0.0F, 1.5F, -0.0F, 0.0F, -50.0F, 2.0F, -0.0F, 0.0F, -50.0F, 2.5F, -0.0F, 0.0F, -50.0F, 3.0F, -0.0F, 0.0F, -0.0F, 3.41667F, -0.0F, 0.0F, -0.0F}),
-         new Track(7, false, new float[]{0.0F, 0.0F, -0.0F, 0.0F, 0.375F, 0.0F, -0.0F, 0.0F, 0.5F, 0.0F, -0.0F, 0.0F, 1.25F, 0.0F, -6.0F, 0.0F, 2.0F, 0.0F, -6.0F, 0.0F, 2.5F, 0.0F, -6.0F, 0.0F, 3.0F, 0.0F, -0.0F, 0.0F, 3.41667F, 0.0F, -0.0F, 0.0F})},
-        {new Track(1, true, new float[]{0.0F, -0.0F, 0.0F, -0.0F, 0.20833F, 20.5138F, 24.8985F, 2.3273F, 0.5F, -17.6998F, 41.7293F, -3.4575F, 0.625F, 30.1509F, 1.2775F, -6.1088F, 0.75F, 20.1005F, -22.3435F, -14.545F, 1.0F, -0.0F, 0.0F, -0.0F}),
-         new Track(4, true, new float[]{0.0F, 13.1828F, 6.2049F, 6.5402F, 0.20833F, 13.1828F, 6.2049F, 6.5402F, 0.5F, 30.301F, 6.2049F, 6.5402F, 0.75F, 9.3203F, -17.9912F, 38.8166F, 1.0F, 13.1828F, 6.2049F, 6.5402F}),
-         new Track(5, true, new float[]{0.0F, 13.1828F, -6.2049F, -6.5402F, 0.20833F, 23.1828F, -6.2049F, -6.5402F, 0.5F, -95.9512F, 48.212F, -59.6691F, 0.625F, -46.4964F, 46.2773F, -65.7085F, 1.0F, -20.1171F, 28.6076F, -60.399F, 1.5F, 13.1828F, -6.2049F, -6.5402F}),
-         new Track(6, false, new float[]{0.0F, 0.0F, -0.0F, 0.0F, 0.125F, 0.0F, -3.0F, -3.0F, 0.25F, 0.0F, -0.0F, -6.0F, 1.0F, 0.0F, -0.0F, -6.0F, 1.25F, 0.0F, -3.0F, -3.0F, 1.5F, 0.0F, -0.0F, 0.0F})},
-        {new Track(1, true, new float[]{0.0F, -0.0F, 0.0F, -0.0F, 0.25F, -27.5F, 0.0F, -0.0F, 0.5F, -27.5F, 0.0F, -0.0F, 0.66667F, 97.5F, 0.0F, -0.0F, 1.0F, 97.5F, 0.0F, -0.0F, 1.75F, -0.0F, 0.0F, -0.0F}),
-         new Track(2, true, new float[]{0.0F, -0.0F, 0.0F, -0.0F, 0.75F, -45.0F, 0.0F, -0.0F, 1.0F, -45.0F, 0.0F, -0.0F, 1.75F, -0.0F, 0.0F, -0.0F}),
-         new Track(4, true, new float[]{0.0F, 13.1828F, 6.2049F, 6.5402F, 0.25F, -179.8596F, 6.4629F, 24.1465F, 0.5F, -179.8596F, 6.4629F, 24.1465F, 0.66667F, -140.4278F, -8.243F, 18.3711F, 1.0F, -140.4278F, -8.243F, 18.3711F, 1.75F, 13.1828F, 6.2049F, 6.5402F}),
-         new Track(5, true, new float[]{0.0F, 13.1828F, -6.2049F, -6.5402F, 0.25F, -175.0973F, -4.9614F, -24.0801F, 0.5F, -175.0973F, -4.9614F, -24.0801F, 0.66667F, -143.0495F, 8.0055F, -20.5059F, 1.0F, -143.0495F, 8.0055F, -20.5059F, 1.75F, -0.0F, 0.0F, -0.0F}),
-         new Track(6, false, new float[]{0.0F, 0.0F, -0.0F, 0.0F, 0.25F, 0.0F, -8.0F, 0.0F, 0.5F, 0.0F, -8.0F, 0.0F, 0.66667F, 0.0F, -0.0F, -10.0F, 1.0F, 0.0F, -0.0F, -10.0F, 1.75F, 0.0F, -0.0F, 0.0F})},
-        {new Track(1, true, new float[]{0.0F, 15.0F, 0.0F, -0.0F}),
-         new Track(1, false, new float[]{0.0F, 0.0F, 0.6F, 0.0F, 1.5F, 0.0F, 1.4F, 0.0F, 3.0F, 0.0F, 0.6F, 0.0F}),
-         new Track(4, true, new float[]{0.0F, -47.7815F, -56.0841F, -26.1373F, 1.5F, -50.2815F, -56.0841F, -26.1373F, 3.0F, -47.7815F, -56.0841F, -26.1373F}),
-         new Track(5, true, new float[]{0.0F, -74.8102F, 52.5604F, -73.2279F, 1.5F, -72.3102F, 52.5604F, -73.2279F, 3.0F, -74.8102F, 52.5604F, -73.2279F})},
-    };
-
-    private static final boolean[] CLIP_MIRROR = {false, false, true, false, true, true, false, true, false, true};
-
-    private static final Track[][] CLIPS_MIRRORED = mirrorClips(CLIPS);
-
-    private static Track[][] mirrorClips(Track[][] src) {
-        Track[][] out = new Track[src.length][];
-        for (int c = 0; c < src.length; c++) {
-            if (!CLIP_MIRROR[c]) {
-                out[c] = src[c];
-                continue;
-            }
-            Track[] dst = new Track[src[c].length];
-            for (int i = 0; i < src[c].length; i++) {
-                Track tr = src[c][i];
-                int bone = tr.bone();
-                if (tr.rotation()) {
-                    int swapped = bone == RARM ? LARM : (bone == LARM ? RARM : bone);
-                    dst[i] = new Track(swapped, true, flipYZ(tr.keys()));
-                } else {
-                    int swapped = bone == RLEG ? LLEG : (bone == LLEG ? RLEG : bone);
-                    dst[i] = new Track(swapped, false, flipX(tr.keys()));
-                }
-            }
-            out[c] = dst;
-        }
-        return out;
+    private static final class BlendState {
+        private String current = "idle";
+        private String previous = "idle";
+        private float transitionStarted;
+        private float clipStarted;
+        private float currentTime;
+        private float previousTime;
+        private float counterUntil;
+        private float releaseUntil;
+        private boolean wasUsingBow;
+        private boolean wasBowAttack;
+        private boolean wasBlocking;
+        private int attackSequence = -1;
+        private int attackAnimation = -1;
+        private int attackDurationTicks;
+        private float attackStartedAt;
     }
 
-    private static float[] flipYZ(float[] keys) {
-        float[] out = keys.clone();
-        for (int i = 0; i + 3 < out.length; i += 4) {
-            out[i + 2] = -out[i + 2];
-            out[i + 3] = -out[i + 3];
-        }
-        return out;
+    public PrismarineSoldierModel(ModelPart bakedRoot) {
+        this.root = bakedRoot.getChild("root");
+        this.waist = this.root.getChild("Waist");
+        this.head = this.waist.getChild("Head");
+        this.body = this.waist.getChild("Body");
+        this.rightArm = this.waist.getChild("Right Arm");
+        this.leftArm = this.waist.getChild("Left Arm");
+        this.rightLeg = this.root.getChild("Right Leg");
+        this.leftLeg = this.root.getChild("Left Leg");
     }
 
-    private static float[] flipX(float[] keys) {
-        float[] out = keys.clone();
-        for (int i = 0; i + 3 < out.length; i += 4) {
-            out[i + 1] = -out[i + 1];
-        }
-        return out;
+    @Override
+    public ModelPart root() {
+        return this.root;
     }
 
-    private final ModelPart[] parts = new ModelPart[8];
-
-    public PrismarineSoldierModel(ModelPart root) {
-        super();
-        parts[ROOT] = root;
-        parts[UPPER] = root.getChild("upper_body");
-        parts[HEAD] = parts[UPPER].getChild("head");
-        parts[BODY] = parts[UPPER].getChild("body");
-        parts[RARM] = parts[UPPER].getChild("right_arm");
-        parts[LARM] = parts[UPPER].getChild("left_arm");
-        parts[RLEG] = root.getChild("right_leg");
-        parts[LLEG] = root.getChild("left_leg");
-    }
-
-    /** 照用户给的 prismarine_soldier.java 原样：9 个骨骼、128x128 贴图、UV 一字未改。 */
     public static LayerDefinition createBodyLayer() {
         MeshDefinition mesh = new MeshDefinition();
-        PartDefinition root = mesh.getRoot();
-        PartDefinition upper = root.addOrReplaceChild("upper_body", CubeListBuilder.create(),
-                PartPose.offset(BONE_BASE[UPPER][0], BONE_BASE[UPPER][1], BONE_BASE[UPPER][2]));
-        addBone(upper, "head", HEAD);
-        addBone(upper, "body", BODY);
-        addBone(upper, "right_arm", RARM);
-        addBone(upper, "left_arm", LARM);
-        addBone(root, "right_leg", RLEG);
-        addBone(root, "left_leg", LLEG);
-        return LayerDefinition.create(mesh, 64, 64);
-    }
+        PartDefinition meshRoot = mesh.getRoot();
+        PartDefinition root = meshRoot.addOrReplaceChild("root", CubeListBuilder.create(),
+                PartPose.offset(0.0F, 24.0F, 0.0F));
+        PartDefinition waist = root.addOrReplaceChild("Waist", CubeListBuilder.create(),
+                PartPose.offset(0.0F, -12.0F, 0.0F));
 
-    private static void addBone(PartDefinition parent, String name, int idx) {
-        parent.addOrReplaceChild(name, CubeListBuilder.create(),
-                PartPose.offset(BONE_BASE[idx][0], BONE_BASE[idx][1], BONE_BASE[idx][2]));
-    }
+        PartDefinition head = waist.addOrReplaceChild("Head", CubeListBuilder.create()
+                        .texOffs(0, 0).addBox(-4.0F, -8.0F, -4.0F, 8.0F, 8.0F, 8.0F, new CubeDeformation(0.0F))
+                        .texOffs(0, 60).addBox(-4.0F, 0.0F, -4.0F, 8.0F, 4.0F, 0.0F, new CubeDeformation(0.0F)),
+                PartPose.offset(0.0F, -12.0F, 0.0F));
+        PartDefinition helmet = head.addOrReplaceChild("头盔", CubeListBuilder.create()
+                        .texOffs(32, 0).addBox(-4.0F, -8.0F, -4.0F, 8.0F, 8.0F, 8.0F,
+                                new CubeDeformation(0.25F))
+                        .texOffs(18, 53).addBox(-4.0F, -11.5F, -4.0F, 8.0F, 3.0F, 8.0F,
+                                new CubeDeformation(0.25F)),
+                PartPose.offset(0.0F, 0.0F, 0.0F));
+        helmet.addOrReplaceChild("Head_r1", CubeListBuilder.create().texOffs(0, 58)
+                        .addBox(-1.0F, -1.0F, 0.0F, 2.0F, 2.0F, 0.0F, new CubeDeformation(0.0F)),
+                PartPose.offsetAndRotation(0.0F, -9.5F, -4.3F, 0.0F, 0.0F, 0.7854F));
 
-    public ModelPart getArmPart(boolean right) {
-        return right ? parts[RARM] : parts[LARM];
-    }
+        PartDefinition body = waist.addOrReplaceChild("Body", CubeListBuilder.create()
+                        .texOffs(16, 16).addBox(-4.0F, -12.0F, -2.0F, 8.0F, 12.0F, 4.0F,
+                                new CubeDeformation(0.0F)),
+                PartPose.offset(0.0F, 0.0F, 0.0F));
+        body.addOrReplaceChild("胸甲", CubeListBuilder.create().texOffs(16, 32)
+                        .addBox(-4.0F, -12.0F, -2.0F, 8.0F, 12.0F, 4.0F, new CubeDeformation(0.25F)),
+                PartPose.offset(0.0F, 0.0F, 0.0F));
 
-    @Override
-    public void translateToHand(HumanoidArm arm, PoseStack poseStack) {
-        parts[ROOT].translateAndRotate(poseStack);
-        parts[UPPER].translateAndRotate(poseStack);
-        getArmPart(arm == HumanoidArm.RIGHT).translateAndRotate(poseStack);
-        poseStack.translate(0.0F, PALM_DROP, 0.0F);
-    }
-
-    @Override
-    public void renderToBuffer(PoseStack pose, VertexConsumer consumer, int light, int overlay, float r, float g, float b, float a) {
-        if (this.young) {
-            pose.pushPose();
-            pose.scale(0.5F, 0.5F, 0.5F);
-            pose.translate(0.0F, 24.0F / 16.0F, 0.0F);
-        }
-        renderPart(parts[ROOT], pose, consumer, light, overlay, r, g, b, a);
-        if (this.young) pose.popPose();
-    }
-
-    private void renderPart(ModelPart part, PoseStack pose, VertexConsumer consumer, int light, int overlay, float r, float g, float b, float a) {
-        if (!part.visible) return;
-        pose.pushPose();
-        part.translateAndRotate(pose);
-        int idx = indexOf(part);
-        if (idx >= 0) drawQuads(idx, pose, consumer, light, overlay, r, g, b, a);
-        for (int child : childrenOf(idx)) {
-            renderPart(parts[child], pose, consumer, light, overlay, r, g, b, a);
-        }
-        pose.popPose();
-    }
-
-    private int indexOf(ModelPart part) {
-        for (int i = 0; i < parts.length; i++) if (parts[i] == part) return i;
-        return -1;
-    }
-
-    private static int[] childrenOf(int idx) {
-        return switch (idx) {
-            case ROOT -> new int[]{UPPER, RLEG, LLEG};
-            case UPPER -> new int[]{HEAD, BODY, RARM, LARM};
-            default -> new int[0];
-        };
-    }
-
-    private void drawQuads(int idx, PoseStack pose, VertexConsumer consumer, int light, int overlay, float r, float g, float b, float a) {
-        if (idx >= QUADS.length) return;
-        Matrix4f m = pose.last().pose();
-        Matrix3f n = pose.last().normal();
-        for (float[] q : QUADS[idx]) {
-            float shade = q[23];
-            float sr = r * shade, sg = g * shade, sb = b * shade;
-            float nx = q[12], ny = q[13], nz = q[14];
-            emit(consumer, m, n, q, 0, 0, nx, ny, nz, light, overlay, sr, sg, sb, a);
-            emit(consumer, m, n, q, 1, 1, nx, ny, nz, light, overlay, sr, sg, sb, a);
-            emit(consumer, m, n, q, 2, 2, nx, ny, nz, light, overlay, sr, sg, sb, a);
-            emit(consumer, m, n, q, 3, 3, nx, ny, nz, light, overlay, sr, sg, sb, a);
-        }
-    }
-
-    private static final float INV16 = 1.0F / 16.0F;
-
-    private static void emit(VertexConsumer consumer, Matrix4f m, Matrix3f n, float[] q, int vi, int ui, float nx, float ny, float nz, int light, int overlay, float r, float g, float b, float a) {
-        consumer.vertex(m, q[vi * 3] * INV16, q[vi * 3 + 1] * INV16, q[vi * 3 + 2] * INV16)
-                .color(r, g, b, a)
-                .uv(q[15 + ui * 2], q[15 + ui * 2 + 1])
-                .overlayCoords(overlay)
-                .uv2(light)
-                .normal(n, nx, ny, nz)
-                .endVertex();
+        PartDefinition rightArm = waist.addOrReplaceChild("Right Arm", CubeListBuilder.create()
+                        .texOffs(40, 16).addBox(-3.0F, -2.0F, -2.0F, 4.0F, 12.0F, 4.0F,
+                                new CubeDeformation(0.0F)),
+                PartPose.offset(-5.0F, -10.0F, 0.0F));
+        rightArm.addOrReplaceChild("右臂护甲", CubeListBuilder.create()
+                        .texOffs(56, 16).addBox(-4.0F, -2.5F, -2.5F, 4.0F, 5.0F, 5.0F,
+                                new CubeDeformation(-0.02F))
+                        .texOffs(58, 26).addBox(-1.0F, -3.1F, -3.0F, 1.0F, 3.0F, 6.0F,
+                                new CubeDeformation(0.0F))
+                        .texOffs(74, 15).addBox(-2.0F, -1.1F, -3.0F, 1.0F, 4.0F, 6.0F,
+                                new CubeDeformation(0.0F))
+                        .texOffs(64, 8).addBox(-4.5F, 1.9F, -3.0F, 3.0F, 1.0F, 6.0F,
+                                new CubeDeformation(0.0F))
+                        .texOffs(64, 57).addBox(-1.5F, 9.0F, -2.5F, 2.0F, 2.0F, 5.0F,
+                                new CubeDeformation(0.0F))
+                        .texOffs(50, 53).addBox(-3.5F, 5.0F, -2.5F, 2.0F, 6.0F, 5.0F,
+                                new CubeDeformation(0.0F)),
+                PartPose.offset(0.0F, 0.0F, 0.0F));
+        waist.addOrReplaceChild("Left Arm", CubeListBuilder.create()
+                        .texOffs(40, 16).mirror().addBox(-1.0F, -2.0F, -2.0F, 4.0F, 12.0F, 4.0F,
+                                new CubeDeformation(0.0F)).mirror(false),
+                PartPose.offset(5.0F, -10.0F, 0.0F));
+        root.addOrReplaceChild("Right Leg", CubeListBuilder.create()
+                        .texOffs(0, 16).addBox(-2.0F, 0.0F, -2.0F, 4.0F, 12.0F, 4.0F,
+                                new CubeDeformation(0.0F)),
+                PartPose.offset(-2.0F, -12.0F, 0.0F));
+        root.addOrReplaceChild("Left Leg", CubeListBuilder.create()
+                        .texOffs(0, 16).mirror().addBox(-2.0F, 0.0F, -2.0F, 4.0F, 12.0F, 4.0F,
+                                new CubeDeformation(0.0F)).mirror(false),
+                PartPose.offset(2.0F, -12.0F, 0.0F));
+        return LayerDefinition.create(mesh, 128, 64);
     }
 
     @Override
-    public void setupAnim(PrismarineSoldier entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-        resetToRestPose();
-        if (entity.isInWater() && !entity.isAttackAnimating()) {
-            applyClip(1, (limbSwing % 13.0F) / 13.0F * 2.0F); // 游泳用近战走路
-        } else if (entity.holdsBow() && entity.isUsingItem() && !entity.isAttackAnimating()) {
-            float charge = Mth.clamp(entity.getTicksUsingItem() / (float) PrismarineSoldier.BOW_DRAW_TICKS, 0.0F, 1.0F);
-            applyClip(5, charge * BOW_DRAW_PHASE);
-        } else {
-            int clip = pickClip(entity, limbSwingAmount);
-            if (clip >= 0) applyClip(clip, phaseFor(clip, entity, limbSwing, limbSwingAmount, ageInTicks));
-            if (entity.isAttackAnimating() && limbSwingAmount > 0.01F) {
-                applyWalkLegs(entity.holdsBow() ? 4 : 1, limbSwing);
+    public void setupAnim(PrismarineSoldier entity, float limbSwing, float limbSwingAmount,
+            float ageInTicks, float netHeadYaw, float headPitch) {
+        BlendState state = this.blendStates.computeIfAbsent(entity, ignored -> new BlendState());
+        float now = ageInTicks;
+        String desired = this.chooseClip(entity, limbSwingAmount, now, state);
+        if (!desired.equals(state.current)) {
+            state.previous = state.current;
+            state.previousTime = state.currentTime;
+            state.current = desired;
+            state.transitionStarted = now;
+            state.clipStarted = now;
+        }
+        state.currentTime = this.clipTime(state.current, entity, now, state);
+
+        this.root.getAllParts().forEach(ModelPart::resetPose);
+        // THUNDER 的根骨骼 Y 关键帧是模型自带的小跳；实体本身已经用物理跳跃把整只士兵
+        // 抬到 6 格，这里再叠加会出现“跳两次/落地后又往下掉一截”。动画期间根骨骼的
+        // 竖直位移改由实体位置负责，其余骨骼动画照常播放。
+        float restRootY = this.root.y;
+        float blend = Mth.clamp((now - state.transitionStarted) / TRANSITION_TICKS, 0.0F, 1.0F);
+        blend = blend * blend * (3.0F - 2.0F * blend);
+        if (blend < 1.0F) {
+            // 淡出期间继续推进旧片段，避免攻击起手前的走路/冲刺姿势被冻结成一帧。
+            float previousTime = state.previousTime + Math.max(0.0F, now - state.transitionStarted) / 20.0F;
+            this.applyClip(state.previous, previousTime, 1.0F - blend);
+        }
+        this.applyClip(state.current, state.currentTime, blend);
+        if ("thunder".equals(state.current) || "thunder".equals(state.previous)) {
+            this.root.y = restRootY;
+        }
+        this.head.yRot += (float) Math.toRadians(netHeadYaw);
+        this.head.xRot += (float) Math.toRadians(headPitch);
+    }
+
+    private String chooseClip(PrismarineSoldier entity, float movement, float now, BlendState state) {
+        boolean usingBow = entity.holdsBow() && entity.isUsingItem();
+        boolean bowAttack = entity.isAttackAnimating()
+                && entity.getAttackAnimation() == PrismarineSoldier.ATTACK_BOW;
+        boolean blocking = entity.isBlockActive();
+        if (state.wasUsingBow && !usingBow) {
+            state.releaseUntil = now + 10.0F;
+        }
+        if (state.wasBowAttack && !bowAttack) {
+            state.releaseUntil = now + 10.0F;
+        }
+        if (state.wasBlocking && !blocking) {
+            state.counterUntil = now + COUNTER_WINDOW_TICKS;
+        }
+        state.wasUsingBow = usingBow;
+        state.wasBowAttack = bowAttack;
+        state.wasBlocking = blocking;
+
+        int sequence = entity.getAttackAnimationSequence();
+        if (sequence != state.attackSequence) {
+            state.attackSequence = sequence;
+            state.attackAnimation = entity.getAttackAnimation();
+            state.attackDurationTicks = Math.max(entity.getAttackAnimationTicks(), 1);
+            state.attackStartedAt = now;
+        }
+        boolean localAttackActive = state.attackSequence >= 0
+                && now - state.attackStartedAt < state.attackDurationTicks;
+        if (state.attackSequence >= 0 && (entity.isAttackAnimating() || localAttackActive)) {
+            int animation = state.attackAnimation;
+            float elapsed = Math.max(0.0F, now - state.attackStartedAt) / 20.0F;
+            if (animation == PrismarineSoldier.ATTACK_BLOCK) {
+                return elapsed < PrismarineSoldierAnimation.BLOCK_START.lengthInSeconds()
+                        ? "block_start" : "block_hold";
             }
-        }
-        this.parts[HEAD].yRot = (float) Math.toRadians(netHeadYaw * 0.5D);
-        this.parts[HEAD].xRot = (float) Math.toRadians(headPitch * 0.5D);
-    }
-
-    private static int pickClip(PrismarineSoldier e, float moving) {
-        if (e.isAttackAnimating()) {
-            return switch (e.getAttackAnimation()) {
-                case PrismarineSoldier.ATTACK_BOW -> 5;
-                case PrismarineSoldier.ATTACK_THUNDER -> 6;
-                case PrismarineSoldier.ATTACK_SINGLE -> 7;
-                case PrismarineSoldier.ATTACK_HEAVY -> 8;
-                case PrismarineSoldier.ATTACK_BLOCK -> 3;
-                default -> 2;
+            return switch (animation) {
+                case PrismarineSoldier.ATTACK_BOW -> "ranged";
+                case PrismarineSoldier.ATTACK_THUNDER -> "thunder";
+                case PrismarineSoldier.ATTACK_HEAVY -> "heavy_slam";
+                case PrismarineSoldier.ATTACK_SINGLE, PrismarineSoldier.ATTACK_MELEE -> "melee";
+                default -> "melee";
             };
         }
-        boolean bow = e.holdsBow();
-        if (moving > 0.01F) return bow ? 4 : 1;
-        return bow ? 9 : 0;
-    }
-
-    private static float phaseFor(int clip, PrismarineSoldier e, float swing, float amount, float age) {
-        float length = CLIP_LENGTH[clip];
-        boolean loop = CLIP_LOOP[clip];
-        if (!loop && clip >= 2 && clip <= 8) {
-            int tick = e.getAttackAnimationTicks() - e.getAttackAnimationTick();
-            float sec = tick / 20.0F;
-            if (clip == 5) {
-                return Mth.clamp(BOW_RELEASE_PHASE + sec, 0.0F, length);
+        if (usingBow) {
+            return "aim";
+        }
+        if (now < state.counterUntil) {
+            return "block_counter";
+        }
+        if (now < state.releaseUntil) {
+            return "aim_release";
+        }
+        // 部分情况下 walkAnimation 的幅度会被压低到阈值以下，但实体确实在位移；
+        // 只要当前有水平速度就仍播放走路/冲刺腿动画，避免“平移滑行”。
+        boolean moving = movement > 0.01F
+                || entity.getDeltaMovement().horizontalDistanceSqr() > 0.0025D;
+        if (moving) {
+            // 冲刺片段只在“确实在跑向远处目标”时播放；贴身缠斗或被击退时退回走路动作。
+            boolean sprint = entity.wantsSprintAnimation();
+            if (entity.holdsBow()) {
+                return sprint ? "sprint_ranged" : "walk";
             }
-            if (clip == 3) {
-                float total = Math.max(1, e.getAttackAnimationTicks()) / 20.0F;
-                float holdEnd = total - (length - BLOCK_HOLD_PHASE);
-                if (sec <= BLOCK_HOLD_PHASE) {
-                    return sec;
-                }
-                if (sec < holdEnd) {
-                    return BLOCK_HOLD_PHASE;
-                }
-                return Mth.clamp(BLOCK_HOLD_PHASE + (sec - holdEnd), BLOCK_HOLD_PHASE, length);
+            return sprint ? "sprint_melee" : "walk";
+        }
+        return "idle";
+    }
+
+    private boolean isAttackClip(String name) {
+        // block_counter 是格挡结束后的独立收招片段，不算攻击片段：
+        // 否则它会沿用格挡开始时刻的计时，被永远钉在动画末帧（反击动作“丢失”）。
+        return name.equals("ranged") || name.equals("thunder") || name.equals("melee")
+                || name.equals("heavy_slam")
+                || name.equals("block_start") || name.equals("block_hold");
+    }
+
+    private float clipTime(String name, PrismarineSoldier entity, float now, BlendState state) {
+        if (name.equals("aim") || name.equals("aim_release")) {
+            // 拉弓/收弓都是以“本次使用武器”的起点计时；不能用实体全局 age，
+            // 否则超过 0.5 秒片段长度后会落回前段关键帧，看上去像拉满又回到第 0 帧。
+            if (name.equals("aim") && "ranged".equals(state.previous)) {
+                // 上一发已经放完、目标仍在射程内：继续停在拉满姿态，别从 AIM 第 0 帧
+                // （垂弓待机）重新抬手，否则连射看起来就是“射一箭、放下弓、再射”。
+                return PrismarineSoldierAnimation.AIM.lengthInSeconds();
             }
-            return Mth.clamp(sec, 0.0F, length);
+            return Math.max(0.0F, now - state.clipStarted) / 20.0F;
         }
-        if (clip == 1 || clip == 4) {
-            float stride = 13.0F;
-            float phase = swing % stride;
-            if (phase < 0.0F) phase += stride;
-            return phase * length / stride;
+        if (name.equals("block_counter") || name.equals("sprint_melee") || name.equals("sprint_ranged")) {
+            // 反击与冲刺片段从自身 0 秒姿态起步，避免从走路中段直接切入造成腿部跳变。
+            return Math.max(0.0F, now - state.clipStarted) / 20.0F;
         }
-        return (age % (length * 20.0F)) / (length * 20.0F) * length;
-    }
-
-    private void applyClip(int clip, float t) {
-        for (Track tr : CLIPS_MIRRORED[clip]) applyTrack(tr, t, CLIP_LOOP[clip]);
-    }
-
-    private void applyWalkLegs(int walkClip, float swing) {
-        float length = CLIP_LENGTH[walkClip];
-        float stride = 13.0F;
-        float phase = swing % stride;
-        if (phase < 0.0F) {
-            phase += stride;
-        }
-        float t = phase * length / stride;
-        for (Track tr : CLIPS_MIRRORED[walkClip]) {
-            if (!tr.rotation() && (tr.bone() == RLEG || tr.bone() == LLEG)) {
-                applyTrack(tr, t, CLIP_LOOP[walkClip]);
+        if (this.isAttackClip(name)) {
+            if (state.attackSequence >= 0) {
+                return Math.max(0.0F, now - state.attackStartedAt) / 20.0F;
             }
+            return Math.max(0.0F, (now - state.clipStarted) / 20.0F);
+        }
+        return now / 20.0F;
+    }
+
+    private void applyClip(String name, float timeSeconds, float weight) {
+        AnimationDefinition definition = CLIPS.get(name);
+        if (definition != null && weight > 0.0F) {
+            float time = definition.looping() ? timeSeconds
+                    : Mth.clamp(timeSeconds, 0.0F, definition.lengthInSeconds());
+            KeyframeAnimations.animate(this, definition, Math.max(0L, (long) (time * 1000.0F)),
+                    weight, ANIMATION_CACHE);
         }
     }
 
-    private void applyTrack(Track tr, float t, boolean loop) {
-        int idx = tr.bone();
-        float[] v = sampleTrack(tr, t, loop);
-        ModelPart part = parts[idx];
-        if (tr.rotation()) {
-            part.xRot = (float) Math.toRadians(v[0]);
-            part.yRot = (float) Math.toRadians(v[1]);
-            part.zRot = (float) Math.toRadians(v[2]);
-        } else {
-            part.x = BONE_BASE[idx][0] + v[0];
-            part.y = BONE_BASE[idx][1] + v[1];
-            part.z = BONE_BASE[idx][2] + v[2];
-        }
-    }
-
-    private void resetToRestPose() {
-        for (int i = 0; i < parts.length; i++) {
-            parts[i].x = BONE_BASE[i][0];
-            parts[i].y = BONE_BASE[i][1];
-            parts[i].z = BONE_BASE[i][2];
-            parts[i].xRot = parts[i].yRot = parts[i].zRot = 0.0F;
-        }
-    }
-
-    private static float[] sampleTrack(Track tr, float t, boolean loop) {
-        float[] k = tr.keys();
-        int n = k.length / 4;
-        if (n == 0 || t <= k[0]) return vec(k, 0);
-        if (t >= k[(n - 1) * 4]) return vec(k, n - 1);
-        int i = 0;
-        while (i < n - 2 && k[(i + 1) * 4] <= t) i++;
-        float t0 = k[i * 4], t1 = k[(i + 1) * 4];
-        float u = Mth.clamp((t - t0) / (t1 - t0), 0.0F, 1.0F);
-        float u2 = u * u, u3 = u2 * u;
-        float[] p0 = vec(k, i > 0 ? i - 1 : i);
-        float[] p1 = vec(k, i);
-        float[] p2 = vec(k, i + 1);
-        float[] p3 = vec(k, i + 2 < n ? i + 2 : (loop ? 1 : i + 1));
-        float[] out = new float[3];
-        for (int a = 0; a < 3; a++) {
-            float v0 = p0[a], v1 = p1[a], v2 = p2[a], v3 = p3[a];
-            out[a] = 0.5F * ((2.0F * v1) + (-v0 + v2) * u
-                    + (2.0F * v0 - 5.0F * v1 + 4.0F * v2 - v3) * u2
-                    + (-v0 + 3.0F * v1 - 3.0F * v2 + v3) * u3);
-        }
-        return out;
-    }
-
-    private static float[] vec(float[] k, int i) {
-        return new float[]{k[i * 4 + 1], k[i * 4 + 2], k[i * 4 + 3]};
-    }
-
-    public ModelPart part(int bone) { return parts[bone]; }
-
-    public void applyPoseToArmor(HumanoidModel<?> armor) {
-        this.copyBoneRotation(armor.head, HEAD);
-        this.copyBoneRotation(armor.body, BODY);
-        this.copyBoneRotation(armor.rightArm, RARM);
-        this.copyBoneRotation(armor.leftArm, LARM);
-        this.copyBoneRotation(armor.rightLeg, RLEG);
-        this.copyBoneRotation(armor.leftLeg, LLEG);
-    }
-
-    public ModelPart upperBone() {
-        return this.parts[UPPER];
-    }
-
-    public void pushBoneTransform(int bone, PoseStack pose) {
-        this.parts[ROOT].translateAndRotate(pose);
-        if (bone != RLEG && bone != LLEG) {
-            this.parts[UPPER].translateAndRotate(pose);
-        }
-        this.parts[bone].translateAndRotate(pose);
-    }
-
-    public float rootYRot() {
-        return this.parts[ROOT].yRot;
-    }
-
-    private void copyBoneRotation(ModelPart target, int bone) {
-        ModelPart part = this.parts[bone];
-        target.xRot = part.xRot;
-        target.yRot = part.yRot;
-        target.zRot = part.zRot;
+    public void translateToHand(HumanoidArm arm, PoseStack poseStack) {
+        this.root.translateAndRotate(poseStack);
+        this.waist.translateAndRotate(poseStack);
+        (arm == HumanoidArm.RIGHT ? this.rightArm : this.leftArm).translateAndRotate(poseStack);
+        poseStack.translate(0.0F, 10.0F / 16.0F, 0.0F);
     }
 }

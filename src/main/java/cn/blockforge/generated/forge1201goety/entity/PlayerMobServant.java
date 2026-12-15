@@ -179,10 +179,46 @@ import cn.blockforge.generated.goetysupreme.config.PlayerMobFocusConfig;
 public class PlayerMobServant extends Summoned
         implements IServant, RangedAttackMob, CrossbowAttackMob, MenuProvider,
         FellSpearPlayerLike {
+
+    /**
+     * 骑乘高度：原版 {@code Player} 覆盖了 {@code getMyRidingOffset() = -0.35D}，
+     * 所以玩家骑骷髅马时脚正好落在马背。{@link PlayerMobServant} 不是 {@code Player} 子类，
+     * 拿的是 {@code LivingEntity} 的默认值 0.0D，于是整体高 0.35 格——悬空就是这么来的。
+     * 这里补回玩家同款偏移。
+     */
+    @Override
+    public double getMyRidingOffset() {
+        return -0.45D;
+    }
+
+    /**
+     * 照 Goety 的僵尸/骷髅仆从（{@code ZombieServant.isAbleToRide}:167-175）的写法：
+     * 它们会覆盖 {@link IServant#isAbleToRide(LivingEntity)} 来补本家的坐骑。
+     *
+     * <p>Goety 默认实现只认 {@code PlayerRideable} / {@code servant_rideable} 标签 +
+     * 「坐骑有主人且主人相同」，而我们的骷髅马仆从不是 {@code AbstractHorse}、
+     * 战车/弩台也不是原版坐骑，默认实现直接掉到最后 {@code return false}，
+     * 于是玩家生物仆从连骷髅马都骑不了。
+     *
+     * <p>这里把本家的三种坐骑直接认成「可骑」，并要求和 {@code canBeRidden} 一样的空座判定。
+     */
+    @Override
+    public boolean isAbleToRide(net.minecraft.world.entity.LivingEntity target) {
+        if (target instanceof SkeletonHorseServant
+                || target instanceof WitherSkeletonHorseServant
+                || target instanceof SerponChariotServant
+                || target instanceof SerponCrossbowTurretServant) {
+            return target.getFirstPassenger() == null;
+        }
+        return super.isAbleToRide(target);
+    }
+
     private static final EntityDataAccessor<Boolean> CHARGING_CROSSBOW =
             SynchedEntityData.defineId(PlayerMobServant.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<String> MOB_NAME =
             SynchedEntityData.defineId(PlayerMobServant.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<Boolean> DATA_SNEAK_CASTING =
+            SynchedEntityData.defineId(PlayerMobServant.class, EntityDataSerializers.BOOLEAN);
 
     private static final EntityDataAccessor<Integer> FOOD_LEVEL =
             SynchedEntityData.defineId(PlayerMobServant.class, EntityDataSerializers.INT);
@@ -389,8 +425,6 @@ public class PlayerMobServant extends Summoned
 
     private boolean wandPartingShot;
 
-    private boolean wandSneakCast;
-
     private LivingEntity escapePartingShotTarget;
 
     private boolean escapePartingShotInstant;
@@ -457,6 +491,36 @@ public class PlayerMobServant extends Summoned
 
     public String getMobName() {
         return entityData.get(MOB_NAME);
+    }
+
+    /**
+     * 名字牌 / 客户端显示用的名称：首字母大写。
+     *
+     * <p>只影响<b>客户端显示</b>：{@link #getMobName()}（真实 ID，同步数据 + 存档键）保持原样，
+     * 皮肤解析（按 ID 找 <code>textures/skins/&lt;id 小写&gt;.png</code>）、UUID、存档匹配全部走原 ID，
+     * 一个字符都不会变。玩家用命名牌起的自定义名（与 ID 不一致时）照原样显示，不做改动。
+     */
+    @Override
+    public Component getDisplayName() {
+        Component custom = this.getCustomName();
+        String mobName = this.getMobName();
+        if (custom == null || mobName.isEmpty()
+                || !custom.getString().trim().equalsIgnoreCase(mobName)) {
+            return super.getDisplayName();
+        }
+        if (this.level() != null && this.level().isClientSide) {
+            return Component.literal(capitalizeFirst(mobName));
+        }
+        return super.getDisplayName();
+    }
+
+    private static String capitalizeFirst(String text) {
+        if (text == null || text.isEmpty()) {
+            return text == null ? "" : text;
+        }
+        char first = text.charAt(0);
+        char upper = Character.toUpperCase(first);
+        return upper == first ? text : upper + text.substring(1);
     }
 
     public int getSummonPotency() {
@@ -570,6 +634,7 @@ public class PlayerMobServant extends Summoned
         goalSelector.addGoal(2, new PlayerMobWandSpellGoal(this));
         goalSelector.addGoal(2, new PlayerMobThrowAttackGoal(this));
         goalSelector.addGoal(2, new PlayerMobSakuraQiGoal(this));
+        goalSelector.addGoal(3, new PlayerMobCloseQuartersGoal(this, 1.0D));
         goalSelector.addGoal(3, new PlayerMobServantGoals.AdaptiveWeaponGoal(this, 1.0D));
         goalSelector.addGoal(3, new PlayerMobServantGoals.PlayerMobTridentAttackGoal(this));
         goalSelector.addGoal(4, new PlayerMobBowAttackGoal(this, 1.0D, 20, 20.0F));
@@ -673,6 +738,12 @@ public class PlayerMobServant extends Summoned
         }
         EquipmentSlot slot = equipmentSlotForGift(held);
         if (slot == null || getOwnerId() == null || !getOwnerId().equals(player.getUUID())) {
+            return super.mobInteract(player, hand);
+        }
+        // 照 Goety 原版入口：副手法杖右键是在施法，不能把主手武器/副手装备送给仆从；
+        // 护甲槽不受这条限制。
+        if (slot.getType() != EquipmentSlot.Type.ARMOR
+                && GoetyStaffGuard.isGoetyStaff(player.getOffhandItem())) {
             return super.mobInteract(player, hand);
         }
 
@@ -945,6 +1016,7 @@ public class PlayerMobServant extends Summoned
         entityData.define(CHASE_SPRINTING, false);
         entityData.define(CASTING_HAND, -1);
         entityData.define(ARCANE_SCROLL, false);
+        entityData.define(DATA_SNEAK_CASTING, false);
     }
 
     @Override
@@ -1662,11 +1734,13 @@ public class PlayerMobServant extends Summoned
     }
 
     public void setWandSneakCast(boolean value) {
-        this.wandSneakCast = value;
+        if (!this.level().isClientSide) {
+            this.entityData.set(DATA_SNEAK_CASTING, value);
+        }
     }
 
     public boolean isSneakCasting() {
-        return wandSneakCast;
+        return this.entityData.get(DATA_SNEAK_CASTING);
     }
 
     public void setWandLongWindup(boolean value) {

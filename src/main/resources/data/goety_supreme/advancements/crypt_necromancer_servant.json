@@ -1,0 +1,28 @@
+{
+  "parent": "goety_supreme:root",
+  "criteria": {
+    "upgrade_crypt_necromancer": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "goety_supreme:crypt_soul_jar"
+    },
+    "title": {
+      "translate": "advancements.goety_supreme.crypt_necromancer_servant.title"
+    },
+    "description": {
+      "translate": "advancements.goety_supreme.crypt_necromancer_servant.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "upgrade_crypt_necromancer"
+    ]
+  ]
+}

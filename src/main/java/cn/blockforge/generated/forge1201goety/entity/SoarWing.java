@@ -1,6 +1,10 @@
 package cn.blockforge.generated.goetysupreme.entity;
 
 import com.Polarice3.Goety.common.entities.neutral.SummonedFlying;
+import com.Polarice3.Goety.common.network.ModServerBossInfo;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.BossEvent;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
@@ -11,6 +15,9 @@ import net.minecraft.world.level.Level;
  * 这里只把「庇护对象」收窄成幻翼（boss 不庇护亡灵仆从），并标记成敌对。
  */
 public class SoarWing extends SoarWingServant implements Enemy {
+
+    private final ModServerBossInfo bossInfo =
+            new ModServerBossInfo(this, BossEvent.BossBarColor.RED, false, false);
 
     public SoarWing(EntityType<? extends SummonedFlying> type, Level level) {
         super(type, level);
@@ -29,6 +36,32 @@ public class SoarWing extends SoarWingServant implements Enemy {
     @Override
     public boolean supportsBannerMode() {
         return false;
+    }
+
+    @Override
+    public void startSeenByPlayer(ServerPlayer player) {
+        super.startSeenByPlayer(player);
+        this.bossInfo.addPlayer(player);
+    }
+
+    @Override
+    public void stopSeenByPlayer(ServerPlayer player) {
+        super.stopSeenByPlayer(player);
+        this.bossInfo.removePlayer(player);
+    }
+
+    @Override
+    public void setCustomName(@org.jetbrains.annotations.Nullable Component name) {
+        super.setCustomName(name);
+        this.bossInfo.setName(this.getDisplayName());
+    }
+
+    @Override
+    public void aiStep() {
+        super.aiStep();
+        if (!this.level().isClientSide && this.tickCount % 5 == 0) {
+            this.bossInfo.update();
+        }
     }
 
     /** 掉落物（用户 2026-11-27 口径）：幻翼膜 10~15、灵质 2~6、骨头 4~8、宝藏袋 1、凌翅尖牙 2。 */

@@ -33,6 +33,7 @@ public abstract class AbstractMutantServant extends Summoned implements IServant
 
     public AbstractMutantServant(EntityType<? extends AbstractMutantServant> entityType, Level level) {
         super(entityType, level);
+        setMaxUpStep(1.0F);
     }
 
     @Override

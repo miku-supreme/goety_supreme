@@ -1,5 +1,6 @@
 package cn.blockforge.generated.goetysupreme.entity;
 
+import com.Polarice3.Goety.common.entities.ai.SummonTargetGoal;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -194,7 +195,8 @@ public class IfritClone extends Ifrit implements com.Polarice3.Goety.api.entitie
         this.targetSelector.addGoal(2, new CloneOwnerHurtTargetGoal(this));
         this.targetSelector.addGoal(3, new HurtByTargetGoal(this));
         this.targetSelector.addGoal(4, new NearestAttackableTargetGoal<>(this, Monster.class, true,
-                entity -> entity != this.getMaskOwner() && !this.isAlliedTo(entity)));
+                entity -> entity != this.getMaskOwner() && !this.isAlliedTo(entity)
+                        && SummonTargetGoal.predicate(this).test(entity)));
     }
 
     @Override

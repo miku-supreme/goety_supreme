@@ -112,6 +112,8 @@ public final class HauntedArmorSummonSpell extends SupremeSummonSpell {
                 + Math.max(0, focusEnchantmentLevel(wandStack, ModEnchantments.POTENCY.get()));
         int durationMultiplier = Math.max(1, effectiveStats.getDuration()
                 + Math.max(0, focusEnchantmentLevel(wandStack, ModEnchantments.DURATION.get())));
+        // 旧贴图胄行聚晶 → 连缠魂甲胄的整盔一起回到旧版外观（见 HauntedArmorDressing.LEGACY_ARMOR_TAG）。
+        boolean legacyArmor = isLegacyFocus(wandStack);
 
         for (int i = 0; i < count; i++) {
             HauntedArmorServant servant = newHauntedArmorServant(level);
@@ -125,7 +127,7 @@ public final class HauntedArmorSummonSpell extends SupremeSummonSpell {
             servant.finalizeSpawn(level, level.getCurrentDifficultyAt(spawnPos),
                     MobSpawnType.MOB_SUMMONED, null, null);
             servant.setTrueOwner(caster);
-            HauntedArmorDressing.dressAsCursedKnight(servant, caster, wandStack);
+            HauntedArmorDressing.dressAsCursedKnight(servant, caster, wandStack, legacyArmor);
             servant.setYBodyRot(caster.yBodyRot);
             servant.setYHeadRot(caster.getYRot());
             servant.setYRot(caster.getYRot());
@@ -237,6 +239,22 @@ public final class HauntedArmorSummonSpell extends SupremeSummonSpell {
         }
         ItemStack focus = IWand.getFocus(wandStack);
         return focus == null ? ItemStack.EMPTY : focus;
+    }
+
+    /**
+     * 这一发是不是用「旧」胄行聚晶（{@code haunted_armor_focus_alt}）放的。
+     *
+     * <p>那枚物品只在 Goety ≥ 2.5.61.1 才注册（{@code GeneratedMod.HAUNTED_ARMOR_FOCUS_ALT}），
+     * 旧版本里这个字段本身是 {@code null}；即使注册了也要防 {@code RegistryObject} 为空，
+     * 所以两种都挡掉，拿不到就按「新」处理。
+     */
+    private boolean isLegacyFocus(ItemStack wandStack) {
+        ItemStack focus = focusStack(wandStack);
+        if (focus.isEmpty()) {
+            return false;
+        }
+        var alt = GeneratedMod.HAUNTED_ARMOR_FOCUS_ALT;
+        return alt != null && alt.isPresent() && focus.is(alt.get());
     }
 
     private void setInitialTarget(HauntedArmorServant servant, LivingEntity caster) {

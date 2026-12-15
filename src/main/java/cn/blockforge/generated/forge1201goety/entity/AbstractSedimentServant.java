@@ -124,6 +124,11 @@ public abstract class AbstractSedimentServant extends AbstractJvillageInventoryS
         this.angryTick = Math.max(0, ticks);
     }
 
+    /** J 村库存桥接使用：盾牌冷却期间暂存副手盾，冷却结束再交还原生库存交换。 */
+    public boolean shieldCanUse() {
+        return shieldCanUse && shieldCooldown <= 0;
+    }
+
     @Override
     public void tick() {
         super.tick();
@@ -550,6 +555,11 @@ public abstract class AbstractSedimentServant extends AbstractJvillageInventoryS
                     && (acceptsRangedWeaponGiving()
                             || !JerotesRangedWeaponGoal.isRangedWeapon(held))) {
                 slot = EquipmentSlot.MAINHAND;
+            }
+            // 照 Goety 原版入口：副手拿法杖右键施法时，不把主手武器/副手装备送出去。
+            if (slot != null && slot.getType() != EquipmentSlot.Type.ARMOR
+                    && GoetyStaffGuard.isGoetyStaff(player.getOffhandItem())) {
+                return super.mobInteract(player, hand);
             }
             if (slot != null) {
                 if (!level().isClientSide()) {

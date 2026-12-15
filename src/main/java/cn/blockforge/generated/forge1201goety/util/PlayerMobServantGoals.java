@@ -952,9 +952,18 @@ public final class PlayerMobServantGoals {
             return bestUpgrade != null ? bestUpgrade : bestAny;
         }
 
+        /** 头上戴着旗帜时，头盔一律不许自动顶掉它。 */
+        private boolean headLockedByBanner(EquipmentSlot slot) {
+            return slot == EquipmentSlot.HEAD
+                    && servant.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof net.minecraft.world.item.BannerItem;
+        }
+
         public boolean isUpgradeOrEmptySlotFill(ItemStack stack) {
             EquipmentSlot armorSlot = armorSlotFor(stack);
             if (armorSlot != null) {
+                if (headLockedByBanner(armorSlot)) {
+                    return false;
+                }
                 ItemStack current = servant.getItemBySlot(armorSlot);
                 return current.isEmpty()
                         || armorScore(stack, armorSlot) > armorScore(current, armorSlot) + 0.01D;
@@ -983,6 +992,10 @@ public final class PlayerMobServantGoals {
             }
             EquipmentSlot armorSlot = armorSlotFor(stack);
             if (armorSlot != null) {
+                if (headLockedByBanner(armorSlot)) {
+                    // 旗帜占着头盔栏时，头盔只当普通物资收进背包，不换上头。
+                    return servant.storageRoomFor(stack) > 0;
+                }
                 ItemStack current = servant.getItemBySlot(armorSlot);
                 return current.isEmpty()
                         || armorScore(stack, armorSlot) > armorScore(current, armorSlot) + 0.01D

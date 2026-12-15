@@ -79,7 +79,11 @@ public class SecondRounderZombieServant extends AbstractJerotesServant {
                 && cn.blockforge.generated.goetysupreme.util.ServantFeedHeal.feed(this, player, held, 2.0F)) {
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
-        InteractionResult give = giveEquipmentFromOwner(player, hand, false);
+        boolean staffBlocksWeapon = hand == InteractionHand.MAIN_HAND
+                && cn.blockforge.generated.goetysupreme.util.GoetyStaffGuard.isGoetyStaff(
+                        player.getOffhandItem())
+                && isGiveableWeapon(held);
+        InteractionResult give = staffBlocksWeapon ? null : giveEquipmentFromOwner(player, hand, false);
         return give != null ? give : super.mobInteract(player, hand);
     }
 

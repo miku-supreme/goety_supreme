@@ -59,6 +59,7 @@ import cn.blockforge.generated.goetysupreme.entity.AbstractJerotesServant;
 import cn.blockforge.generated.goetysupreme.entity.FlamoarServant;
 import cn.blockforge.generated.goetysupreme.model.FlamoarServantModel;
 import cn.blockforge.generated.goetysupreme.util.RingServantGear;
+import cn.blockforge.generated.goetysupreme.util.GoetyStaffGuard;
 import cn.blockforge.generated.goetysupreme.util.ServantFeedHeal;
 
 public class FlamoarServant extends AbstractJerotesServant {
@@ -185,6 +186,10 @@ public class FlamoarServant extends AbstractJerotesServant {
             return InteractionResult.sidedSuccess(level().isClientSide());
         }
         if (!isFlamoarScimitar(held)) {
+            return super.mobInteract(player, hand);
+        }
+        // 副手法杖施法时右键不把主手弯刀送进仆从副手/主手。
+        if (GoetyStaffGuard.isGoetyStaff(player.getOffhandItem())) {
             return super.mobInteract(player, hand);
         }
         EquipmentSlot slot = player.isShiftKeyDown() ? EquipmentSlot.OFFHAND : EquipmentSlot.MAINHAND;

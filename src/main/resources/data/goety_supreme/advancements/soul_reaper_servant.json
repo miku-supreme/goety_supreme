@@ -1,0 +1,28 @@
+{
+  "parent": "goety_supreme:hunters_end",
+  "criteria": {
+    "obtain_soul_reaper_servant": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "goety_supreme:coffin_shard"
+    },
+    "title": {
+      "translate": "advancements.goety_supreme.soul_reaper_servant.title"
+    },
+    "description": {
+      "translate": "advancements.goety_supreme.soul_reaper_servant.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "obtain_soul_reaper_servant"
+    ]
+  ]
+}

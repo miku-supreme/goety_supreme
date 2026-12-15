@@ -68,6 +68,9 @@ public class WarlordHellfireSlash extends Projectile {
     @Nullable
     private LivingEntity shooter;
 
+    /** 固定伤害（>0 时对玩家发射的剑气用这个值而非玩家攻击力 ×1.25；风刃聚晶转狱火剑气用，用户 2026-12-09）。 */
+    private float fixedDamage = -1.0F;
+
     @Nullable
     private LivingEntity trackTarget;
     @Nullable
@@ -117,6 +120,11 @@ public class WarlordHellfireSlash extends Projectile {
         float clamped = Mth.clamp(scale, 0.1F, 1.0F);
         this.entityData.set(DATA_WIDTH_SCALE, clamped);
         this.setRadius(BASE_RADIUS * clamped);
+    }
+
+    /** 设置固定伤害（>0 时对玩家发射的剑气用这个值；风刃聚晶转狱火剑气用）。 */
+    public void setFixedDamage(float damage) {
+        this.fixedDamage = damage;
     }
 
     private void setRadius(float radius) {
@@ -277,8 +285,11 @@ public class WarlordHellfireSlash extends Projectile {
             if (this.shooter instanceof AbstractWitherWarlord warlord) {
                 warlord.applyHellfireSlashDamage(living);
             } else if (this.shooter instanceof Player player) {
-                living.hurt(this.damageSources().playerAttack(player),
-                        (float) player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) * 1.25F);
+                float damage = this.fixedDamage > 0.0F
+                        ? this.fixedDamage
+                        : (float) player.getAttributeValue(
+                                net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) * 1.25F;
+                living.hurt(this.damageSources().playerAttack(player), damage);
             } else if (this.shooter != null) {
                 living.hurt(this.damageSources().mobAttack(this.shooter), DAMAGE);
             } else {

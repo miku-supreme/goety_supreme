@@ -98,6 +98,17 @@ public class PrismarineGolemModel<T extends cn.blockforge.generated.goetysupreme
     public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks,
             float netHeadYaw, float headPitch) {
         this.root.getAllParts().forEach(ModelPart::resetPose);
+        // 生命周期姿态独占，不能与待机/攻击/雷暴相加。
+        if (entity.isDeadOrDying()) {
+            entity.deathAnimationState.startIfStopped(entity.tickCount - entity.deathTime);
+            this.animate(entity.deathAnimationState, PrismarineGolemAnimation.DEATH, ageInTicks);
+            return;
+        }
+        if (entity.isActivating()) {
+            entity.activationAnimationState.startIfStopped(entity.tickCount - entity.getActivationElapsedTicks());
+            this.animate(entity.activationAnimationState, PrismarineGolemAnimation.ACTIVATE, ageInTicks);
+            return;
+        }
         // 姿态机：待机(外八) ↔ 起步过渡(STANDBY_START，外八→直) ↔ 行走 ↔ 停步过渡(STANDBY_END，直→外八)。
         // 这样腿不会在 IDLE/WALK 之间瞬跳（用户 2026-12-08 方案 A）。
         // 待命三兄弟按 Goety 的 isStaying 状态切（照 CoalGolem:730-747 的 STAY_START/IDLE/END）：
@@ -118,7 +129,6 @@ public class PrismarineGolemModel<T extends cn.blockforge.generated.goetysupreme
         this.animate(entity.attackAnimationState, PrismarineGolemAnimation.ATTACK, ageInTicks);
         this.animate(entity.stompAnimationState, PrismarineGolemAnimation.STOMP, ageInTicks);
         this.animate(entity.roarAnimationState, PrismarineGolemAnimation.ROAR, ageInTicks);
-        this.animate(entity.deathAnimationState, PrismarineGolemAnimation.DEATH, ageInTicks);
         // 雷暴攻击：照 SoarWingServant 的惯例——模型对**三个 state 全部 animate**，
         // 谁 start 谁动（实体侧 startOnlyThunderAnimation 每 tick 只留一个）。
         // 不要在模型里判断 isThundering()，否则任一端状态偏差都会导致整段动画不播。

@@ -60,7 +60,9 @@ public class WitherWarlordServant extends AbstractWitherWarlord {
     @Override
     public void dropAllDeathLoot(net.minecraft.world.damagesource.DamageSource source) {
         super.dropAllDeathLoot(source);
-        if (level().isClientSide() || hellshineTokenDropped) {
+        // 无主黑大帅不掉令牌：与本工程其他主人绑定掉落一致（CorrosiverServant / GraveSoulNecromancerServant /
+        // AbominableSnowGolemServant 都以 getTrueOwner() == null 作“无主”判据）。主人离线无法解析时也不掉。
+        if (level().isClientSide() || hellshineTokenDropped || getTrueOwner() == null) {
             return;
         }
         hellshineTokenDropped = true;
@@ -79,7 +81,8 @@ public class WitherWarlordServant extends AbstractWitherWarlord {
         this.targetSelector.addGoal(0, new NearestAttackableTargetGoal<>(this, GreenSmith.class, true, false));
         this.targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, LivingEntity.class,
                 10, true, false,
-                victim -> WarlordNecromancerHate.isNecromancerKind(victim) && !this.isFriendlyTo(victim)));
+                victim -> WarlordNecromancerHate.isNecromancerKind(victim) && !this.isFriendlyTo(victim)
+                        && SummonTargetGoal.predicate(this).test(victim)));
         this.targetSelector.addGoal(2, new SummonTargetGoal(this));
         this.goalSelector.addGoal(3, new TantrumGoal(this));
     }

@@ -14,6 +14,8 @@ import cn.blockforge.generated.goetysupreme.entity.FrostYetiServant;
 import cn.blockforge.generated.goetysupreme.GeneratedMod;
 import cn.blockforge.generated.goetysupreme.entity.HeavyArmoredSedimentGuardServant;
 import cn.blockforge.generated.goetysupreme.entity.IronTeethServant;
+import cn.blockforge.generated.goetysupreme.entity.SerponChariotServant;
+import cn.blockforge.generated.goetysupreme.entity.SerponCrossbowTurretServant;
 import cn.blockforge.generated.goetysupreme.compat.JerotesVillageCompatManager;
 import cn.blockforge.generated.goetysupreme.entity.LightningWormPartEntity;
 import cn.blockforge.generated.goetysupreme.entity.LightningWormServant;
@@ -77,6 +79,10 @@ public final class JerotesVillageCompatManager {
                 FlyingFireballServant.createAttributes().build());
         event.put(ModEntityTypes.IRON_TEETH_SERVANT.get(),
                 IronTeethServant.createAttributes().build());
+        event.put(ModEntityTypes.SERPON_CHARIOT_SERVANT.get(),
+                SerponChariotServant.createAttributes().build());
+        event.put(ModEntityTypes.SERPON_CROSSBOW_TURRET_SERVANT.get(),
+                SerponCrossbowTurretServant.createAttributes().build());
         event.put(ModEntityTypes.BULGE_SERVANT.get(), BulgeServant.createAttributes().build());
         event.put(ModEntityTypes.SEA_WAVE_SERVANT.get(), SeaWaveServant.createAttributes().build());
         event.put(ModEntityTypes.DROUGHT_WILDFIRE_SERVANT.get(),

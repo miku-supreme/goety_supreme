@@ -36,7 +36,6 @@ public class PrismarineBladeSlashRenderer extends EntityRenderer<PrismarineBlade
         ++slash.animationTime;
         poseStack.pushPose();
         poseStack.mulPose(Axis.YP.rotationDegrees(Mth.lerp(partialTick, slash.yRotO, slash.getYRot())));
-        poseStack.mulPose(Axis.XP.rotationDegrees(-Mth.lerp(partialTick, slash.xRotO, slash.getXRot())));
         float previousRadius = slash.previousRadius;
         float radius = previousRadius + (slash.getRadius() - previousRadius) * Math.min(partialTick, 1.0F);
         PoseStack.Pose pose = poseStack.last();
@@ -62,15 +61,15 @@ public class PrismarineBladeSlashRenderer extends EntityRenderer<PrismarineBlade
         float r = 0.35F, g = 0.9F, b = 1.0F;
         float s = radius;
         if (reversed) {
-            vertex(consumer, matrix, normal, 0.0F, s, s, 1.0F, 0.0F, packedLight, alpha, r, g, b, -1.0F, 0.0F, 0.0F);
-            vertex(consumer, matrix, normal, 0.0F, s, -s, 1.0F, 1.0F, packedLight, alpha, r, g, b, -1.0F, 0.0F, 0.0F);
-            vertex(consumer, matrix, normal, 0.0F, -s, -s, 0.0F, 1.0F, packedLight, alpha, r, g, b, -1.0F, 0.0F, 0.0F);
-            vertex(consumer, matrix, normal, 0.0F, -s, s, 0.0F, 0.0F, packedLight, alpha, r, g, b, -1.0F, 0.0F, 0.0F);
+            vertex(consumer, matrix, normal, s, 0.0F, s, 1.0F, 0.0F, packedLight, alpha, r, g, b, 0.0F, -1.0F, 0.0F);
+            vertex(consumer, matrix, normal, s, 0.0F, -s, 1.0F, 1.0F, packedLight, alpha, r, g, b, 0.0F, -1.0F, 0.0F);
+            vertex(consumer, matrix, normal, -s, 0.0F, -s, 0.0F, 1.0F, packedLight, alpha, r, g, b, 0.0F, -1.0F, 0.0F);
+            vertex(consumer, matrix, normal, -s, 0.0F, s, 0.0F, 0.0F, packedLight, alpha, r, g, b, 0.0F, -1.0F, 0.0F);
         } else {
-            vertex(consumer, matrix, normal, 0.0F, -s, s, 0.0F, 0.0F, packedLight, alpha, r, g, b, 1.0F, 0.0F, 0.0F);
-            vertex(consumer, matrix, normal, 0.0F, -s, -s, 0.0F, 1.0F, packedLight, alpha, r, g, b, 1.0F, 0.0F, 0.0F);
-            vertex(consumer, matrix, normal, 0.0F, s, -s, 1.0F, 1.0F, packedLight, alpha, r, g, b, 1.0F, 0.0F, 0.0F);
-            vertex(consumer, matrix, normal, 0.0F, s, s, 1.0F, 0.0F, packedLight, alpha, r, g, b, 1.0F, 0.0F, 0.0F);
+            vertex(consumer, matrix, normal, -s, 0.0F, s, 0.0F, 0.0F, packedLight, alpha, r, g, b, 0.0F, 1.0F, 0.0F);
+            vertex(consumer, matrix, normal, -s, 0.0F, -s, 0.0F, 1.0F, packedLight, alpha, r, g, b, 0.0F, 1.0F, 0.0F);
+            vertex(consumer, matrix, normal, s, 0.0F, -s, 1.0F, 1.0F, packedLight, alpha, r, g, b, 0.0F, 1.0F, 0.0F);
+            vertex(consumer, matrix, normal, s, 0.0F, s, 1.0F, 0.0F, packedLight, alpha, r, g, b, 0.0F, 1.0F, 0.0F);
         }
     }
 

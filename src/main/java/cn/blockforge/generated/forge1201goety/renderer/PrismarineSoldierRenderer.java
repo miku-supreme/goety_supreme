@@ -3,13 +3,11 @@ package cn.blockforge.generated.goetysupreme.renderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.model.geom.EntityModelSet;
-import net.minecraft.client.model.geom.ModelLayers;
-import net.minecraft.client.model.geom.ModelPart;
+
+import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.client.renderer.ItemInHandRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.ItemInHandRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
@@ -18,36 +16,44 @@ import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.client.ForgeHooksClient;
+import net.minecraft.world.item.AxeItem;
+
 import cn.blockforge.generated.goetysupreme.GeneratedMod;
 import cn.blockforge.generated.goetysupreme.entity.PrismarineSoldier;
 import cn.blockforge.generated.goetysupreme.model.PrismarineSoldierModel;
-import cn.blockforge.generated.goetysupreme.renderer.PrismarineSoldierRenderer;
 
-public class PrismarineSoldierRenderer
-        extends MobRenderer<PrismarineSoldier, PrismarineSoldierModel> {
+public final class PrismarineSoldierRenderer extends MobRenderer<PrismarineSoldier, PrismarineSoldierModel> {
+    /** 原雷电外壳膨胀系数；在本体基础上略外扩 3%，避免两层完全共面。 */
+    private static final float ENERGY_INFLATE = 1.03F;
 
-    public static final float MODEL_SCALE = 0.762F;
+    /**
+     * 本体缩放按“头颅顶部”对齐碰撞箱顶部（用户口径）：
+     * 脚底 y=24px，头/主头盔顶 y=-8.25px，头顶高 32.25px=2.015625 格；
+     * 按碰撞箱高 3.11 反推 = 3.11 / 2.015625 ≈ 1.54295。
+     * 头顶以上的冠饰/宝石不在对齐基准内，因此会自然探出碰撞箱约 0.34 格。
+     */
+    private static final float BASE_MODEL_SCALE = 3.11F / 2.015625F;
 
-    private static final ResourceLocation TEXTURE =
-            ResourceLocation.fromNamespaceAndPath(GeneratedMod.MOD_ID, "textures/entity/prismarine_soldier.png");
+    public static final float MODEL_SCALE = BASE_MODEL_SCALE;
 
-    private static final ResourceLocation EYES_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath(GeneratedMod.MOD_ID, "textures/entity/prismarine_soldier_eyes.png");
+    /**
+     * 能量层相对本体再外扩 3%（避免与本体共面闪烁）；碰撞箱保持不变。
+     */
+    private static final float SHELL_SCALE = ENERGY_INFLATE;
+
+    private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(
+            GeneratedMod.MOD_ID, "textures/entity/prismarine_soldier.png");
+    private static final ResourceLocation EYES_TEXTURE = ResourceLocation.fromNamespaceAndPath(
+            GeneratedMod.MOD_ID, "textures/entity/prismarine_soldier_eyes.png");
 
     public PrismarineSoldierRenderer(EntityRendererProvider.Context context) {
-        super(context,
-                new PrismarineSoldierModel(context.bakeLayer(PrismarineSoldierModel.LAYER)),
-                0.6F);
+        super(context, new PrismarineSoldierModel(context.bakeLayer(PrismarineSoldierModel.LAYER)), 0.6F);
         this.addLayer(new PrismarineEyesLayer(this));
         this.addLayer(new PrismarineHeldItemLayer(this, context.getItemInHandRenderer()));
-        this.addLayer(new PrismarineArmorLayer(this, context.getModelSet()));
         this.addLayer(new PrismarineEmpoweredLayer(this));
     }
 
@@ -61,103 +67,7 @@ public class PrismarineSoldierRenderer
         poseStack.scale(MODEL_SCALE, MODEL_SCALE, MODEL_SCALE);
     }
 
-    private static final class PrismarineArmorLayer
-            extends RenderLayer<PrismarineSoldier, PrismarineSoldierModel> {
-
-        private static final float[] ANCHOR_HEAD = {2.0F / 16.0F, -1.0F / 16.0F, -1.0F / 16.0F};
-        private static final float[] ANCHOR_BODY = {0.0F, -23.0F / 16.0F, 0.0F};
-        private static final float[] ANCHOR_RIGHT_ARM = {10.0F / 16.0F, -2.0F / 16.0F, 0.0F};
-        private static final float[] ANCHOR_LEFT_ARM = {-10.0F / 16.0F, -2.0F / 16.0F, 0.0F};
-        private static final float[] ANCHOR_RIGHT_LEG = {4.0F / 16.0F, -25.0F / 16.0F, 0.0F};
-        private static final float[] ANCHOR_LEFT_LEG = {-4.0F / 16.0F, -25.0F / 16.0F, 0.0F};
-
-        private static final float ARMOR_SCALE = 2.0F;
-
-        private final HumanoidModel<PrismarineSoldier> inner;
-        private final HumanoidModel<PrismarineSoldier> outer;
-
-        private PrismarineArmorLayer(RenderLayerParent<PrismarineSoldier, PrismarineSoldierModel> renderer,
-                EntityModelSet modelSet) {
-            super(renderer);
-            this.inner = new HumanoidModel<>(modelSet.bakeLayer(ModelLayers.PLAYER_INNER_ARMOR));
-            this.outer = new HumanoidModel<>(modelSet.bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR));
-        }
-
-        @Override
-        public void render(PoseStack pose, MultiBufferSource buffer, int light, PrismarineSoldier entity,
-                float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks,
-                float netHeadYaw, float headPitch) {
-            if (!wearsArmor(entity)) {
-                return;
-            }
-            this.renderPiece(pose, buffer, entity, EquipmentSlot.HEAD, light, this.outer,
-                    PrismarineSoldierModel.ARMOR_BONE_HEAD, ANCHOR_HEAD, this.outer.head, this.outer.hat);
-            this.renderPiece(pose, buffer, entity, EquipmentSlot.CHEST, light, this.outer,
-                    PrismarineSoldierModel.ARMOR_BONE_BODY, ANCHOR_BODY, this.outer.body);
-            this.renderPiece(pose, buffer, entity, EquipmentSlot.CHEST, light, this.outer,
-                    PrismarineSoldierModel.ARMOR_BONE_RIGHT_ARM, ANCHOR_RIGHT_ARM, this.outer.rightArm);
-            this.renderPiece(pose, buffer, entity, EquipmentSlot.CHEST, light, this.outer,
-                    PrismarineSoldierModel.ARMOR_BONE_LEFT_ARM, ANCHOR_LEFT_ARM, this.outer.leftArm);
-            this.renderPiece(pose, buffer, entity, EquipmentSlot.LEGS, light, this.inner,
-                    PrismarineSoldierModel.ARMOR_BONE_BODY, ANCHOR_BODY, this.inner.body);
-            this.renderPiece(pose, buffer, entity, EquipmentSlot.LEGS, light, this.inner,
-                    PrismarineSoldierModel.ARMOR_BONE_RIGHT_LEG, ANCHOR_RIGHT_LEG, this.inner.rightLeg);
-            this.renderPiece(pose, buffer, entity, EquipmentSlot.LEGS, light, this.inner,
-                    PrismarineSoldierModel.ARMOR_BONE_LEFT_LEG, ANCHOR_LEFT_LEG, this.inner.leftLeg);
-            this.renderPiece(pose, buffer, entity, EquipmentSlot.FEET, light, this.outer,
-                    PrismarineSoldierModel.ARMOR_BONE_RIGHT_LEG, ANCHOR_RIGHT_LEG, this.outer.rightLeg);
-            this.renderPiece(pose, buffer, entity, EquipmentSlot.FEET, light, this.outer,
-                    PrismarineSoldierModel.ARMOR_BONE_LEFT_LEG, ANCHOR_LEFT_LEG, this.outer.leftLeg);
-        }
-
-        private static boolean wearsArmor(PrismarineSoldier entity) {
-            return entity.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof ArmorItem
-                    || entity.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof ArmorItem
-                    || entity.getItemBySlot(EquipmentSlot.LEGS).getItem() instanceof ArmorItem
-                    || entity.getItemBySlot(EquipmentSlot.FEET).getItem() instanceof ArmorItem;
-        }
-
-        private void renderPiece(PoseStack pose, MultiBufferSource buffer, PrismarineSoldier entity,
-                EquipmentSlot slot, int light, HumanoidModel<PrismarineSoldier> model,
-                int bone, float[] anchor, ModelPart... parts) {
-            ItemStack stack = entity.getItemBySlot(slot);
-            if (!(stack.getItem() instanceof ArmorItem armor) || armor.getEquipmentSlot() != slot) {
-                return;
-            }
-            for (ModelPart part : parts) {
-                part.xRot = 0.0F;
-                part.yRot = 0.0F;
-                part.zRot = 0.0F;
-            }
-            ResourceLocation texture = armorTexture(entity, stack, slot);
-            VertexConsumer consumer = buffer.getBuffer(RenderType.armorCutoutNoCull(texture));
-            pose.pushPose();
-            this.getParentModel().pushBoneTransform(bone, pose);
-            pose.translate(anchor[0], anchor[1], anchor[2]);
-            pose.scale(ARMOR_SCALE, ARMOR_SCALE, ARMOR_SCALE);
-            for (ModelPart part : parts) {
-                part.render(pose, consumer, light, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
-            }
-            pose.popPose();
-        }
-
-        private static ResourceLocation armorTexture(LivingEntity entity, ItemStack stack, EquipmentSlot slot) {
-            String name = ((ArmorItem) stack.getItem()).getMaterial().getName();
-            String domain = "minecraft";
-            int split = name.indexOf(':');
-            if (split != -1) {
-                domain = name.substring(0, split);
-                name = name.substring(split + 1);
-            }
-            String path = String.format(java.util.Locale.ROOT, "%s:textures/models/armor/%s_layer_%d.png",
-                    domain, name, slot == EquipmentSlot.LEGS ? 2 : 1);
-            return ResourceLocation.parse(ForgeHooksClient.getArmorTexture(entity, stack, path, slot, null));
-        }
-    }
-
-    private static final class PrismarineEyesLayer
-            extends EyesLayer<PrismarineSoldier, PrismarineSoldierModel> {
-
+    private static final class PrismarineEyesLayer extends EyesLayer<PrismarineSoldier, PrismarineSoldierModel> {
         private static final RenderType EYES_RENDER_TYPE = RenderType.eyes(EYES_TEXTURE);
 
         private PrismarineEyesLayer(RenderLayerParent<PrismarineSoldier, PrismarineSoldierModel> renderer) {
@@ -172,12 +82,8 @@ public class PrismarineSoldierRenderer
 
     private static final class PrismarineEmpoweredLayer
             extends RenderLayer<PrismarineSoldier, PrismarineSoldierModel> {
-
-        private static final ResourceLocation ENERGY_SWIRL =
-                ResourceLocation.parse("textures/entity/creeper/creeper_armor.png");
-
-        private static final float SHELL_INFLATE = 1.03F;
-
+        private static final ResourceLocation ENERGY_SWIRL = ResourceLocation.fromNamespaceAndPath(
+                GeneratedMod.MOD_ID, "textures/entity/prismarine_soldier_energy.png");
         private static final float SCROLL_SPEED = 0.01F;
 
         private PrismarineEmpoweredLayer(RenderLayerParent<PrismarineSoldier, PrismarineSoldierModel> renderer) {
@@ -200,7 +106,8 @@ public class PrismarineSoldierRenderer
                     scroll % 1.0F, scroll % 1.0F));
             pose.pushPose();
             pose.translate(0.0F, 0.01F, 0.0F);
-            pose.scale(SHELL_INFLATE, SHELL_INFLATE, SHELL_INFLATE);
+            // 在本体基础上保留原有3%外扩，避免两层完全共面。
+            pose.scale(SHELL_SCALE, SHELL_SCALE, SHELL_SCALE);
             this.getParentModel().renderToBuffer(pose, consumer, light, OverlayTexture.NO_OVERLAY,
                     pulse, pulse, pulse, 1.0F);
             pose.popPose();
@@ -209,13 +116,18 @@ public class PrismarineSoldierRenderer
 
     private static final class PrismarineHeldItemLayer
             extends ItemInHandLayer<PrismarineSoldier, PrismarineSoldierModel> {
-
         private static final float HAND_X = 2.0F / 16.0F;
-
         private static final float HAND_Z = -1.0F / 16.0F;
-
-        private static final float ITEM_SCALE = 2.2F;
-
+        private static final float ITEM_SCALE = 1.2F;
+        /**
+         * 士兵的 translateToHand 比原版多走了一步 +10/16（原版 HumanoidModel.translateToHand 只做骨骼变换）。
+         * 原版 ItemInHandLayer 的 z=-0.625（= -10/16）正是用来抵消这一步的，所以斧子要先补回这 10 像素，
+         * 再套原版偏移，净效果才等于「玩家第三人称持斧」的位置，不会浮在手上。
+         */
+        private static final float SOLDIER_HAND_OFFSET_Y = 10.0F / 16.0F;
+        private static final float VANILLA_HAND_X = 1.0F / 16.0F;
+        private static final float VANILLA_HAND_Y = 0.125F;
+        private static final float VANILLA_HAND_Z = -0.625F;
         private final ItemInHandRenderer itemInHandRenderer;
 
         private PrismarineHeldItemLayer(RenderLayerParent<PrismarineSoldier, PrismarineSoldierModel> renderer,
@@ -231,11 +143,27 @@ public class PrismarineSoldierRenderer
                 return;
             }
             boolean left = arm == HumanoidArm.LEFT;
+            boolean axe = stack.getItem() instanceof AxeItem;
+            // 弓 / 弩和斧一样，握持点由原版 ItemInHandRenderer 决定，必须走同一套原版偏移；
+            // 否则会套用下面那组为通用物品调的 HAND_X/HAND_Z，弓就不在手掌中心。
+            boolean vanillaPose = axe
+                    || stack.getItem() instanceof net.minecraft.world.item.BowItem
+                    || stack.getItem() instanceof net.minecraft.world.item.CrossbowItem;
             pose.pushPose();
             this.getParentModel().translateToHand(arm, pose);
+            // 这行必须在两次旋转之前、仍在手臂局部坐标系里抵消，旋转之后轴就变了。
+            if (vanillaPose) {
+                pose.translate(0.0F, -SOLDIER_HAND_OFFSET_Y, 0.0F);
+            }
             pose.mulPose(Axis.XP.rotationDegrees(-90.0F));
             pose.mulPose(Axis.YP.rotationDegrees(180.0F));
-            pose.translate(left ? -HAND_X : HAND_X, HAND_Z, 0.0F);
+            if (vanillaPose) {
+                // 抵消后与玩家第三人称持斧 / 持弓完全一致。
+                pose.translate((left ? -VANILLA_HAND_X : VANILLA_HAND_X),
+                        VANILLA_HAND_Y, VANILLA_HAND_Z);
+            } else {
+                pose.translate(left ? -HAND_X : HAND_X, HAND_Z, 0.0F);
+            }
             pose.scale(ITEM_SCALE, ITEM_SCALE, ITEM_SCALE);
             this.itemInHandRenderer.renderItem(entity, stack, displayContext, left, pose, buffer, light);
             pose.popPose();

@@ -1,0 +1,28 @@
+{
+  "parent": "goety_supreme:where_is_swagger",
+  "criteria": {
+    "join_warlord_servant": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "goety_supreme:withering_saber"
+    },
+    "title": {
+      "translate": "advancements.goety_supreme.wither_warlord_servant_join.title"
+    },
+    "description": {
+      "translate": "advancements.goety_supreme.wither_warlord_servant_join.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "join_warlord_servant"
+    ]
+  ]
+}

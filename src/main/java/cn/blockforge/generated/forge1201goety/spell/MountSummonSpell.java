@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -23,6 +24,7 @@ import cn.blockforge.generated.goetysupreme.config.MountFocusConfig;
 import cn.blockforge.generated.goetysupreme.renderer.GoetySummonFx;
 import cn.blockforge.generated.goetysupreme.entity.HorseServantArmorLayer;
 import cn.blockforge.generated.goetysupreme.util.ModEntityTypes;
+import cn.blockforge.generated.goetysupreme.util.WitherWarlordHelmetEffects;
 import cn.blockforge.generated.goetysupreme.spell.MountSummonSpell;
 import cn.blockforge.generated.goetysupreme.util.RingServantGear;
 import cn.blockforge.generated.goetysupreme.entity.SkeletonHorseServant;
@@ -115,7 +117,7 @@ public final class MountSummonSpell extends SupremeSummonSpell {
             if (servant == null) {
                 continue;
             }
-            BlockPos spawnPos = findSpawnPosition(level, caster, servant, i);
+            BlockPos spawnPos = findSpawnPosition(level, caster, servant, i, count);
             servant.moveTo(spawnPos, caster.getYRot(), 0.0F);
             MobUtil.moveDownToGround(servant);
             servant.setTrueOwner(caster);
@@ -156,6 +158,11 @@ public final class MountSummonSpell extends SupremeSummonSpell {
         if (kind == Kind.WITHER) {
             // 凋亡坐骑：本法术类型是 NETHER，Goety 的 rightStaff 就是「魔杖能施放本法术类型」，
             // 也就是下界魔杖 → 一次召 2 只（用户 2026-11-25 要求）。
+            // 凋灵战盔 + 淬炼之戒 + 下界魔杖 → 提高到 4 只（用户 2026-12-09）。
+            if (rightStaff(wandStack)
+                    && WitherWarlordHelmetEffects.wearsHelmetAndTemperedRing(caster)) {
+                return 4;
+            }
             return rightStaff(wandStack) ? 2 : 1;
         }
         if (kind != Kind.SKELETON) {
@@ -224,7 +231,33 @@ public final class MountSummonSpell extends SupremeSummonSpell {
         }
     }
 
-    private BlockPos findSpawnPosition(ServerLevel level, LivingEntity caster, Mob servant, int index) {
+    private BlockPos findSpawnPosition(ServerLevel level, LivingEntity caster, Mob servant, int index,
+            int count) {
+        // 凋亡坐骑（WITHER）固定摆主人左右两侧（用户 2026-12-13）：
+        //   2 匹 → 左右各一匹；4 匹 → 左右各成对（一侧两个）。
+        // 横向布局照本工程既有「两侧」布阵 SedimentSummonSpell#tidySpawnPosition case 2
+        // （:363-367）：sign = index==0 ? -1 : 1，横轴沿 getStepZ/getStepX；
+        // side 取那套实现里普通召唤的默认 outward=1 → side = 1 + 1 = 2（SedimentSummonSpell:329,354）。
+        // 同侧两只的前后相邻距离取先锋 line 的 1 格（BulwarkGuardSummonSpell:117 `offset * 1.0`）。
+        if (kind == Kind.WITHER && count >= 2) {
+            Direction direction = caster.getDirection();
+            int stepX = direction.getStepX();
+            int stepZ = direction.getStepZ();
+            int side = 2;
+            boolean paired = count >= 4;
+            int sign = paired ? (index < 2 ? -1 : 1) : (index == 0 ? -1 : 1);
+            int depthIndex = paired ? index % 2 : 0;
+            double depth = depthIndex * 1.0D;
+            double x = caster.getX() + (double) sign * side * stepZ + depth * stepX;
+            double z = caster.getZ() + (double) sign * side * stepX + depth * stepZ;
+            double y = caster.getY();
+            if (level.noCollision(servant, servant.getBoundingBox().move(x, y, z))) {
+                return BlockPos.containing(x, y, z);
+            }
+            // 碰撞兜底照先锋阵列（BulwarkGuardSummonSpell:119-122）：站不下就退回随机半径。
+            BlockPos safe = BlockFinder.SummonRadius(caster.blockPosition(), servant, level);
+            return safe == null ? caster.blockPosition() : safe;
+        }
         BlockPos origin = caster.blockPosition();
         BlockPos candidate = BlockFinder.SummonRadius(origin, servant, level, 3 + index, 8);
         return candidate == null ? origin.offset(index + 1, 0, 2) : candidate;

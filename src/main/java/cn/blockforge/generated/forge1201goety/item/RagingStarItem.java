@@ -11,10 +11,16 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import cn.blockforge.generated.goetysupreme.GeneratedMod;
+import cn.blockforge.generated.goetysupreme.event.ServantAdvancementEvents;
+import cn.blockforge.generated.goetysupreme.entity.GoetySkeletonServant;
+import cn.blockforge.generated.goetysupreme.entity.GoetyZombieServant;
 import cn.blockforge.generated.goetysupreme.util.OwnerBoundLoot;
 import cn.blockforge.generated.goetysupreme.item.RagingStarItem;
 import cn.blockforge.generated.goetysupreme.entity.RagingStarServant;
 import cn.blockforge.generated.goetysupreme.entity.WitherServant;
+import com.Polarice3.Goety.common.entities.ally.golem.RedstoneMonstrosity;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 
 public final class RagingStarItem extends Item {
     public RagingStarItem() {
@@ -50,7 +56,11 @@ public final class RagingStarItem extends Item {
             return InteractionResult.FAIL;
         }
         if (!player.level().isClientSide) {
-            servant.unlockRagingForm(); // 内部完成 markStarEmbedded 与护甲值/韧性加成
+            boolean unlocked = servant.unlockRagingForm(); // 内部完成 markStarEmbedded 与护甲值/韧性加成
+            if (unlocked && player instanceof ServerPlayer serverPlayer) {
+                ServantAdvancementEvents.award(serverPlayer, advancement("wither_annihilation"),
+                        "star_wither_servant");
+            }
             if (!player.isCreative()) {
                 stack.shrink(1);
             }
@@ -75,11 +85,27 @@ public final class RagingStarItem extends Item {
         }
         if (!player.level().isClientSide) {
             servant.setRagingStarred(true);
+            if (player instanceof ServerPlayer serverPlayer) {
+                if (target instanceof GoetyZombieServant) {
+                    ServantAdvancementEvents.award(serverPlayer, advancement("corpse_dark_general"),
+                            "star_zombie_servant");
+                } else if (target instanceof GoetySkeletonServant) {
+                    ServantAdvancementEvents.award(serverPlayer, advancement("bone_scout"),
+                            "star_skeleton_servant");
+                } else if (target instanceof RedstoneMonstrosity) {
+                    ServantAdvancementEvents.award(serverPlayer, advancement("redstone_monstrosity_raging"),
+                            "star_redstone_monstrosity");
+                }
+            }
             if (!player.isCreative()) {
                 stack.shrink(1);
             }
             target.playSound(GeneratedMod.ENGENDER_HERO.get(), 2.0F, 1.0F);
         }
         return InteractionResult.sidedSuccess(player.level().isClientSide);
+    }
+
+    private static ResourceLocation advancement(String path) {
+        return ResourceLocation.fromNamespaceAndPath(GeneratedMod.MOD_ID, path);
     }
 }

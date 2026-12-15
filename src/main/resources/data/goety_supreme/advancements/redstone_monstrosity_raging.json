@@ -1,0 +1,28 @@
+{
+  "parent": "goety_supreme:root",
+  "criteria": {
+    "star_redstone_monstrosity": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "goety:reinforced_redstone_block"
+    },
+    "title": {
+      "translate": "advancements.goety_supreme.redstone_monstrosity_raging.title"
+    },
+    "description": {
+      "translate": "advancements.goety_supreme.redstone_monstrosity_raging.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "star_redstone_monstrosity"
+    ]
+  ]
+}

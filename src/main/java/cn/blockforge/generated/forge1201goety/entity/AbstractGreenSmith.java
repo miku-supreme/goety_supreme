@@ -739,6 +739,7 @@ public abstract class AbstractGreenSmith extends Summoned implements UndeadCapeB
 
     public AbstractGreenSmith(EntityType<? extends AbstractGreenSmith> entityType, Level level) {
         super(entityType, level);
+        setMaxUpStep(1.0F);
         this.xpReward = 220;
     }
 

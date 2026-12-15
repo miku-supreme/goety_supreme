@@ -10,6 +10,7 @@ import cn.blockforge.generated.goetysupreme.util.ServantLimits;
 import cn.blockforge.generated.goetysupreme.util.ServantFeedHeal;
 import cn.blockforge.generated.goetysupreme.util.WitheringMinionControl;
 import com.Polarice3.Goety.common.entities.ModEntityType;
+import com.Polarice3.Goety.common.entities.ai.SummonTargetGoal;
 import com.Polarice3.Goety.common.entities.ally.Summoned;
 import com.Polarice3.Goety.common.entities.ally.undead.skeleton.WitherSkeletonServant;
 import com.Polarice3.Goety.common.entities.neutral.ZPiglinServant;
@@ -417,6 +418,7 @@ public class NamelessWither extends NamelessWitherBase {
         for (LivingEntity enemy : this.level().getEntitiesOfClass(LivingEntity.class, area,
                 candidate -> candidate != this && candidate.isAlive() && candidate instanceof Enemy
                         && this.canAttack(candidate) && !this.isAlliedTo(candidate)
+                        && SummonTargetGoal.predicate(this).test(candidate)
                         && !ServantTargetRules.isDamned(candidate))) {
             double dx = enemy.getX() - this.getX();
             double dz = enemy.getZ() - this.getZ();

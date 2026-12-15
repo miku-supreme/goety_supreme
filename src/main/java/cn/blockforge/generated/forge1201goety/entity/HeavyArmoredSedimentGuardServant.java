@@ -18,6 +18,7 @@ import cn.blockforge.generated.goetysupreme.config.JerotesVillageServantConfig;
 import cn.blockforge.generated.goetysupreme.entity.AbstractSedimentServant;
 import cn.blockforge.generated.goetysupreme.entity.EliteServant;
 import cn.blockforge.generated.goetysupreme.entity.HeavyArmoredSedimentGuardServant;
+import cn.blockforge.generated.goetysupreme.util.RingServantGear;
 import cn.blockforge.generated.goetysupreme.util.RingSetBonuses;
 
 public class HeavyArmoredSedimentGuardServant extends AbstractSedimentServant implements EliteServant, RangedAttackMob {
@@ -106,6 +107,10 @@ public class HeavyArmoredSedimentGuardServant extends AbstractSedimentServant im
             equipJerotes(EquipmentSlot.MAINHAND, "ancient_second_rounder_pike");
         } else {
             equipJerotes(EquipmentSlot.MAINHAND, "ancient_second_rounder_warhammer");
+        }
+        if (RingServantGear.ringScopeApplies(this)) {
+            equipJerotes(EquipmentSlot.OFFHAND, "ancient_second_rounder_shield");
+            RingServantGear.markRingGear(getItemBySlot(EquipmentSlot.OFFHAND));
         }
     }
 

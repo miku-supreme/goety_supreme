@@ -368,6 +368,9 @@ public final class RingServantGear {
         float p = luckBonus(ringOwner(servant));
         boolean netheriteSwap = RingSetBonuses.netheriteSwap(servant);
         int tier = rollRingArmorTier(random, p, netheriteSwap);
+        if (witherSkeletonChainLocked(servant)) {
+            tier = Math.max(tier, TIER_IRON);
+        }
         equip(servant, EquipmentSlot.HEAD, tier);
         equip(servant, EquipmentSlot.CHEST, tier);
         equip(servant, EquipmentSlot.LEGS, tier);
@@ -391,6 +394,9 @@ public final class RingServantGear {
         }
         int tier = rollRingArmorTier(random, luckBonus(ringOwner(servant)),
                 RingSetBonuses.netheriteSwap(servant));
+        if (witherSkeletonChainLocked(servant)) {
+            tier = Math.max(tier, TIER_IRON);
+        }
         equip(servant, EquipmentSlot.HEAD, tier);
         equip(servant, EquipmentSlot.CHEST, tier);
         equip(servant, EquipmentSlot.LEGS, tier);
@@ -435,6 +441,14 @@ public final class RingServantGear {
         return new float[] {shares[0], shares[1], shares[3], shares[2]};
     }
 
+    /** 凋灵骷髅 + 凋灵战盔 + 淬炼之戒 → 装备去掉锁链 roll，最低铁套铁武器（用户 2026-12-09）。 */
+    private static boolean witherSkeletonChainLocked(Summoned servant) {
+        Player owner = ringOwner(servant);
+        return owner != null
+                && RingSetBonuses.pathIs(servant, RingSetBonuses.WITHER_SKELETON)
+                && WitherWarlordHelmetEffects.wearsHelmetAndTemperedRing(owner);
+    }
+
     private static int rollRingArmorTier(RandomSource random, float p, boolean witherSkeletonSwap) {
         float[] shares = tierShares(p);
         if (witherSkeletonSwap) {
@@ -467,6 +481,10 @@ public final class RingServantGear {
         Item weapon = rollRingMeleeWeaponItem(random, p, netheriteSwap, force, trident);
         if (weapon == null) {
             return;
+        }
+        if (witherSkeletonChainLocked(servant)
+                && (weapon == Items.STONE_SWORD || weapon == Items.STONE_AXE)) {
+            weapon = weapon == Items.STONE_SWORD ? Items.IRON_SWORD : Items.IRON_AXE;
         }
         ItemStack stack = new ItemStack(weapon);
         markRingGear(stack);

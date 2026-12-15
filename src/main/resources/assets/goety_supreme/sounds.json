@@ -534,5 +534,26 @@
     "sounds": [
       "goety_supreme:entity/coal_golem_awaken_arm"
     ]
+  },
+  "prismarine_golem_roar": {
+    "subtitle": "subtitle.goety_supreme.prismarine_golem_roar",
+    "sounds": [
+      "goety_supreme:prismarine_golem_roar"
+    ]
+  },
+  "prismarine_golem_thunder_charge": {
+    "subtitle": "subtitle.goety_supreme.prismarine_golem_thunder_charge",
+    "sounds": [
+      {
+        "name": "goety_supreme:prismarine_golem_thunder_charge",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "night_howl_flute": {
+    "subtitle": "subtitle.goety_supreme.night_howl_flute",
+    "sounds": [
+      "goety_supreme:night_howl_flute"
+    ]
   }
 }

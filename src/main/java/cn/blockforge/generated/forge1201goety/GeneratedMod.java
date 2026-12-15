@@ -111,6 +111,8 @@ import cn.blockforge.generated.goetysupreme.item.IronGolemServantSpawnEgg;
 import cn.blockforge.generated.goetysupreme.spell.IronGuardFocus;
 import cn.blockforge.generated.goetysupreme.spell.IronTeethFocus;
 import cn.blockforge.generated.goetysupreme.item.IronTeethServantSpawnEgg;
+import cn.blockforge.generated.goetysupreme.item.SerponChariotServantSpawnEgg;
+import cn.blockforge.generated.goetysupreme.item.SerponCrossbowTurretServantSpawnEgg;
 import cn.blockforge.generated.goetysupreme.compat.JerotesVillageCompat;
 import cn.blockforge.generated.goetysupreme.compat.JerotesVillageCompatManager;
 import cn.blockforge.generated.goetysupreme.item.LightningWormServantSpawnEgg;
@@ -468,6 +470,24 @@ public final class GeneratedMod {
                     () -> SoundEvent.createVariableRangeEvent(
                             ResourceLocation.fromNamespaceAndPath(MOD_ID, "prismarine_soldier_step")));
 
+    /** 海晶石巨像咆哮（用户 2026-12-09 提供的音效）。 */
+    public static final RegistryObject<SoundEvent> PRISMARINE_GOLEM_ROAR =
+            SOUNDS.register("prismarine_golem_roar",
+                    () -> SoundEvent.createVariableRangeEvent(
+                            ResourceLocation.fromNamespaceAndPath(MOD_ID, "prismarine_golem_roar")));
+
+    /** 海晶石巨像雷暴蓄力循环音效（用户 2026-12-09：截取原音效中间段做无缝循环）。 */
+    public static final RegistryObject<SoundEvent> PRISMARINE_GOLEM_THUNDER_CHARGE =
+            SOUNDS.register("prismarine_golem_thunder_charge",
+                    () -> SoundEvent.createVariableRangeEvent(
+                            ResourceLocation.fromNamespaceAndPath(MOD_ID, "prismarine_golem_thunder_charge")));
+
+    /** 夜嚎之笛吹响音效（用户 2026-12-09 提供的笛声音效）。 */
+    public static final RegistryObject<SoundEvent> NIGHT_HOWL_FLUTE_SOUND =
+            SOUNDS.register("night_howl_flute",
+                    () -> SoundEvent.createVariableRangeEvent(
+                            ResourceLocation.fromNamespaceAndPath(MOD_ID, "night_howl_flute")));
+
     public static final RegistryObject<SoundEvent> FURNACE_FIRE_BREATH = SOUNDS.register("furnace_fire_breath",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MOD_ID, "furnace_fire_breath")));
 
@@ -620,6 +640,21 @@ public final class GeneratedMod {
                     () -> BlockEntityType.Builder.of(
                             cn.blockforge.generated.goetysupreme.block.entity.CoalGolemSkullBlockEntity::new,
                             COAL_GOLEM_SKULL_BLOCK.get(), WALL_COAL_GOLEM_SKULL_BLOCK.get()).build(null));
+
+    // 海晶石巨像头骨：模型直接取原巨像 Head，复活使用独立五层阵列。
+    public static final RegistryObject<cn.blockforge.generated.goetysupreme.block.PrismarineGolemSkullBlock>
+            PRISMARINE_GOLEM_SKULL_BLOCK = BLOCKS.register("prismarine_golem_skull",
+                    cn.blockforge.generated.goetysupreme.block.PrismarineGolemSkullBlock::new);
+    public static final RegistryObject<Block> WALL_PRISMARINE_GOLEM_SKULL_BLOCK = BLOCKS.register(
+            "wall_prismarine_golem_skull", cn.blockforge.generated.goetysupreme.block.WallPrismarineGolemSkullBlock::new);
+    public static final RegistryObject<Item> PRISMARINE_GOLEM_SKULL_ITEM = ITEMS.register(
+            "prismarine_golem_skull", () -> new cn.blockforge.generated.goetysupreme.item.PrismarineGolemSkullItem(
+                    new Item.Properties().rarity(net.minecraft.world.item.Rarity.UNCOMMON).fireResistant()));
+    public static final RegistryObject<BlockEntityType<cn.blockforge.generated.goetysupreme.block.entity.PrismarineGolemSkullBlockEntity>>
+            PRISMARINE_GOLEM_SKULL_BLOCK_ENTITY = BLOCK_ENTITY_TYPES.register("prismarine_golem_skull",
+                    () -> BlockEntityType.Builder.of(
+                            cn.blockforge.generated.goetysupreme.block.entity.PrismarineGolemSkullBlockEntity::new,
+                            PRISMARINE_GOLEM_SKULL_BLOCK.get(), WALL_PRISMARINE_GOLEM_SKULL_BLOCK.get()).build(null));
 
     // ===== 青苹果宝箱（Goety 华丽宝箱的纯换色版：方块/BE/渲染逻辑全部照抄，只有贴图不同）=====
     // 方块属性照 Goety ModBlocks.LOFTY_CHEST 那一行 1:1 抄：
@@ -947,19 +982,23 @@ public final class GeneratedMod {
             "prismarine_arrow", () -> new PrismarineArrowItem(new Item.Properties()));
     public static final RegistryObject<Item> PRISMARINE_HELMET = ITEMS.register(
             "prismarine_helmet",
-            () -> new net.minecraft.world.item.ArmorItem(PrismarineArmorMaterial.PRISMARINE,
+            () -> new cn.blockforge.generated.goetysupreme.item.PrismarineArmorItem(
+                    PrismarineArmorMaterial.PRISMARINE,
                     net.minecraft.world.item.ArmorItem.Type.HELMET, new Item.Properties()));
     public static final RegistryObject<Item> PRISMARINE_CHESTPLATE = ITEMS.register(
             "prismarine_chestplate",
-            () -> new net.minecraft.world.item.ArmorItem(PrismarineArmorMaterial.PRISMARINE,
+            () -> new cn.blockforge.generated.goetysupreme.item.PrismarineArmorItem(
+                    PrismarineArmorMaterial.PRISMARINE,
                     net.minecraft.world.item.ArmorItem.Type.CHESTPLATE, new Item.Properties()));
     public static final RegistryObject<Item> PRISMARINE_LEGGINGS = ITEMS.register(
             "prismarine_leggings",
-            () -> new net.minecraft.world.item.ArmorItem(PrismarineArmorMaterial.PRISMARINE,
+            () -> new cn.blockforge.generated.goetysupreme.item.PrismarineArmorItem(
+                    PrismarineArmorMaterial.PRISMARINE,
                     net.minecraft.world.item.ArmorItem.Type.LEGGINGS, new Item.Properties()));
     public static final RegistryObject<Item> PRISMARINE_BOOTS = ITEMS.register(
             "prismarine_boots",
-            () -> new net.minecraft.world.item.ArmorItem(PrismarineArmorMaterial.PRISMARINE,
+            () -> new cn.blockforge.generated.goetysupreme.item.PrismarineArmorItem(
+                    PrismarineArmorMaterial.PRISMARINE,
                     net.minecraft.world.item.ArmorItem.Type.BOOTS, new Item.Properties()));
     public static final RegistryObject<Item> PRISMARINE_SOLDIER_SPAWN_EGG = ITEMS.register(
             "prismarine_soldier_spawn_egg", PrismarineSoldierSpawnEgg::new);
@@ -1017,6 +1056,10 @@ public final class GeneratedMod {
             "flying_fireball_servant_spawn_egg", () -> new FlyingFireballServantSpawnEgg());
     public static final RegistryObject<Item> IRON_TEETH_SERVANT_SPAWN_EGG = JEROTES_ITEMS.register(
             "iron_teeth_servant_spawn_egg", () -> new IronTeethServantSpawnEgg());
+    public static final RegistryObject<Item> SERPON_CHARIOT_SERVANT_SPAWN_EGG = JEROTES_ITEMS.register(
+            "serpon_chariot_servant_spawn_egg", () -> new SerponChariotServantSpawnEgg());
+    public static final RegistryObject<Item> SERPON_CROSSBOW_TURRET_SERVANT_SPAWN_EGG = JEROTES_ITEMS.register(
+            "serpon_crossbow_turret_servant_spawn_egg", () -> new SerponCrossbowTurretServantSpawnEgg());
     public static final RegistryObject<Item> BULGE_SERVANT_SPAWN_EGG = JEROTES_ITEMS.register(
             "bulge_servant_spawn_egg", () -> new BulgeServantSpawnEgg());
     public static final RegistryObject<Item> SEA_WAVE_SERVANT_SPAWN_EGG = JEROTES_ITEMS.register(
@@ -1087,6 +1130,12 @@ public final class GeneratedMod {
             "war_python_focus", WarPythonFocus::new);
     public static final RegistryObject<Item> SERPON_BLAZING_FOCUS = JEROTES_ITEMS.register(
             "serpon_blazing_focus", () -> new SerponBlazingFocus());
+    public static final RegistryObject<Item> SERPON_CHARIOT_FOCUS = JEROTES_ITEMS.register(
+            "serpon_chariot_focus", () -> new cn.blockforge.generated.goetysupreme.spell.SerponMachineFocus(
+                    cn.blockforge.generated.goetysupreme.util.SerponMachineSummons.Kind.CHARIOT));
+    public static final RegistryObject<Item> SERPON_CROSSBOW_TURRET_FOCUS = JEROTES_ITEMS.register(
+            "serpon_crossbow_turret_focus", () -> new cn.blockforge.generated.goetysupreme.spell.SerponMachineFocus(
+                    cn.blockforge.generated.goetysupreme.util.SerponMachineSummons.Kind.TURRET));
     public static final RegistryObject<Item> CORROSIVER_BREATH_FOCUS = JEROTES_ITEMS.register(
             "corrosiver_breath_focus", () -> new CorrosiverBreathFocus());
     public static final RegistryObject<Item> ANIMATED_IRON_FOCUS = JEROTES_ITEMS.register(
@@ -1131,6 +1180,10 @@ public final class GeneratedMod {
     public static final RegistryObject<Item> HEARTLESS_BULWARK_GUARD_SERVANT_SPAWN_EGG = ITEMS.register(
             "heartless_bulwark_guard_servant_spawn_egg",
             cn.blockforge.generated.goetysupreme.item.HeartlessBulwarkGuardServantSpawnEgg::new);
+
+    /** 无心令牌：敌对无心盾卫必定掉落，可吃抢夺。 */
+    public static final RegistryObject<Item> HEARTLESS_TOKEN = ITEMS.register(
+            "heartless_token", () -> new Item(new Item.Properties()));
 
     public GeneratedMod() {
         consolidateConfigs();
