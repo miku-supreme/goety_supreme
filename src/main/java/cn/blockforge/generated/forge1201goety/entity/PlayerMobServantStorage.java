@@ -168,7 +168,7 @@ final class PlayerMobServantStorage {
     }
 
     public void tryUpgradeGearFromStorage() {
-        if (mob.level().isClientSide || mob.eatingBite) {
+        if (mob.level().isClientSide || mob.eatingBite || mob.potions.busy()) {
             return;
         }
         for (EquipmentSlot slot : ARMOR_SLOTS) {
@@ -204,7 +204,7 @@ final class PlayerMobServantStorage {
     }
 
     private void equipThrowableFromStorage() {
-        if (mob.isWandCasterSetup()) {
+        if (mob.isWandCasterSetup() || mob.isUsingItem() || !mob.getMainHandItem().isEmpty()) {
             return;
         }
         if (mob.isThrowableStack(mob.getMainHandItem()) || mob.isThrowableStack(mob.getOffhandItem())) {
@@ -212,7 +212,8 @@ final class PlayerMobServantStorage {
         }
         int slot = -1;
         for (int i = 0; i < mob.servantStorage.getContainerSize(); i++) {
-            if (mob.isThrowableStack(mob.servantStorage.getItem(i))) {
+            if (mob.isThrowableStack(mob.servantStorage.getItem(i))
+                    && !(mob.servantStorage.getItem(i).getItem() instanceof net.minecraft.world.item.ThrowablePotionItem)) {
                 slot = i;
                 break;
             }
@@ -220,13 +221,7 @@ final class PlayerMobServantStorage {
         if (slot < 0) {
             return;
         }
-        if (mob.getMainHandItem().isEmpty()) {
-            swapStorageWithEquipment(slot, EquipmentSlot.MAINHAND);
-        } else if (mob.getOffhandItem().isEmpty()) {
-            swapStorageWithEquipment(slot, EquipmentSlot.OFFHAND);
-        } else if (!mob.isThrowMeleeWeapon(mob.getMainHandItem())) {
-            swapStorageWithEquipment(slot, EquipmentSlot.MAINHAND);
-        }
+        swapStorageWithEquipment(slot, EquipmentSlot.MAINHAND);
     }
 
     private void upgradeWeaponFromStorage() {

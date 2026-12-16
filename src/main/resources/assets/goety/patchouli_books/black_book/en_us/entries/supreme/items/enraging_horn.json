@@ -1,0 +1,13 @@
+{
+  "name": "Enraging Horn",
+  "icon": "goety_supreme:enraging_horn",
+  "category": "goety:supreme/items",
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "You need plenty of goat horns, but gathering them has become a chore. Blow this horn to provoke nearby goats into charging you and shedding their horns on impact. Even your Twilight Goat servants will charge.$(br2)Temporary Twilight Goats summoned with a focus will not drop horns this way."
+    },
+    {"type": "patchouli:crafting", "recipe": "goety_supreme:enraging_horn"}
+  ]
+}

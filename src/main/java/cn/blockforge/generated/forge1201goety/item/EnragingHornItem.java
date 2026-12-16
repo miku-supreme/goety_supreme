@@ -132,7 +132,7 @@ public final class EnragingHornItem extends Item {
         } else {
             TwilightGoat twilight = (TwilightGoat)goat;
             screaming = twilight.isScreamingGoat();
-            dropped = twilight.dropHorn(); // Goety 只移除角的显示状态
+            dropped = !twilight.hasLifespan() && twilight.getLifespan() <= 0 && twilight.dropHorn();
             if (dropped) {
                 ItemStack horn = new ItemStack(Items.GOAT_HORN);
                 InstrumentItem.setRandom(horn, screaming ? InstrumentTags.SCREAMING_GOAT_HORNS : InstrumentTags.REGULAR_GOAT_HORNS, goat.getRandom());

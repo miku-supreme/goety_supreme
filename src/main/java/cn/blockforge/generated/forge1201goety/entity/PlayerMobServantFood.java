@@ -144,7 +144,7 @@ final class PlayerMobServantFood {
     private static final float FULL_GAP_TOLERANCE = 2.0F;
     private static final int FULL_HUNGRY_GAP = 10;
     private static final float STARVING_SATURATION = 2.0F;
-    private static final int EAT_COOLDOWN_TICKS = 100;
+    static final int EAT_COOLDOWN_TICKS = 100;
     private static final double EAT_WALK_SPEED = 0.25D;
     private static final int EAT_WALK_REPATH_TICKS = 20;
     private static final double EAT_WALK_FOLLOW_STOP_SQR = 9.0D;

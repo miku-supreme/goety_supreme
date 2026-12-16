@@ -1,0 +1,13 @@
+{
+  "name": "狂化号角",
+  "icon": "goety_supreme:enraging_horn",
+  "category": "goety:supreme/items",
+  "read_by_default": true,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "你对于山羊角有着大量的需求，但是山羊角那非常不方便的获取方式又令你厌烦。利用这只号角，可以吸引山羊向你发起冲锋从而掉落它们的角，包括你的暮光山羊仆从。$(br2)不过，通过聚晶召唤的临时暮光山羊仆从并不会因此掉落山羊角。"
+    },
+    {"type": "patchouli:crafting", "recipe": "goety_supreme:enraging_horn"}
+  ]
+}

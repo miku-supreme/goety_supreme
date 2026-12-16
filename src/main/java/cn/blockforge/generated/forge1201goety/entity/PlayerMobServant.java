@@ -325,6 +325,7 @@ public class PlayerMobServant extends Summoned
     private final PlayerMobServantFood food = new PlayerMobServantFood(this);
     final PlayerMobServantStorage storage = new PlayerMobServantStorage(this);
     private final PlayerMobWeapons weapons = new PlayerMobWeapons(this);
+    final PlayerMobPotions potions = new PlayerMobPotions(this);
     private final PlayerMobEnderPearl enderPearl = new PlayerMobEnderPearl(this);
     private final PlayerMobWandMode wandMode = new PlayerMobWandMode(this);
     private PlayerMobServantThreat threat;
@@ -629,6 +630,7 @@ public class PlayerMobServant extends Summoned
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(1, new PlayerMobFocusFireEscapeGoal(this));
         goalSelector.addGoal(1, new PlayerMobServantGoals.PlayerMobFleeEatGoal(this));
+        goalSelector.addGoal(1, new PlayerMobPotions.Rescue(this));
         goalSelector.addGoal(1, new PlayerMobServantGoals.PlayerMobEatGoal(this));
         goalSelector.addGoal(2, new PlayerMobEnderPearlGoal(this));
         goalSelector.addGoal(2, new PlayerMobWandSpellGoal(this));
@@ -656,7 +658,7 @@ public class PlayerMobServant extends Summoned
                 this.tickArcaneScroll();
             }
             tickServantSurvival();
-            if (tickCount % 40 == 0) {
+            if (tickCount % 40 == 0 && !potions.busy()) {
                 tickMeleeWandMode();
                 tryUpgradeGearFromStorage();
             }
@@ -687,8 +689,10 @@ public class PlayerMobServant extends Summoned
                     && !PlayerMobWandCasting.hasUsableSupportFocus(this, getOffhandItem())) {
                 enterMeleeWandMode();
             }
-            tickHealInterlude();
-            tickWeakeningInterlude();
+            if (!potions.busy() && !(isUsingItem() && getUseItem().is(Items.POTION))) {
+                tickHealInterlude();
+                tickWeakeningInterlude();
+            }
             if (isUsingShield() && !canGuardWithShield(getTarget())) {
                 stopShieldGuard();
             }
@@ -1374,6 +1378,7 @@ public class PlayerMobServant extends Summoned
     public boolean hurt(DamageSource source, float amount) {
         boolean shieldUp = !level().isClientSide && amount > 0.0F && isUsingShieldAnyHand();
         boolean blocking = shieldUp && isDamageSourceBlocked(source);
+        if (blocking) potions.blocked();
         if (blocking && canDisableShield(source)) {
             disableShieldFor(PlayerMobServantConfig.SHIELD_BREAK_DISABLE_TICKS.get());
             float before = getHealth();
@@ -1924,6 +1929,15 @@ public class PlayerMobServant extends Summoned
     public boolean performThrowAttack(LivingEntity target) {
         return this.weapons.performThrowAttack(target);
     }
+
+    public boolean hasThrowSolution(LivingEntity target) {
+        return potions.attackSlot(target) != PlayerMobPotions.NONE;
+    }
+
+    public boolean approachForPotion(LivingEntity target) {
+        return potions.approach(target);
+    }
+
 
     public boolean isEnderPearlEngagement() {
         return this.enderPearl.isEnderPearlEngagement();

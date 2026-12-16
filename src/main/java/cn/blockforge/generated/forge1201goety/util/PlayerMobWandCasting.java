@@ -507,7 +507,11 @@ public final class PlayerMobWandCasting {
         return false;
     }
 
-    private static boolean isHealAlly(PlayerMobServant mob, LivingEntity entity) {
+    public static boolean lowHealthAlly(PlayerMobServant mob, LivingEntity entity) {
+        return entity != mob && isHealAlly(mob, entity) && entity.getHealth() < entity.getMaxHealth() * ALLY_HEAL_RATIO;
+    }
+
+    public static boolean isHealAlly(PlayerMobServant mob, LivingEntity entity) {
         if (entity == null || !entity.isAlive()) {
             return false;
         }

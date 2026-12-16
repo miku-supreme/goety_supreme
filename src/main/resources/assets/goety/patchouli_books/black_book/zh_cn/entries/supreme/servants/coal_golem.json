@@ -90,7 +90,7 @@
     },
     {
       "type": "patchouli:entity",
-      "entity": "goety_supreme:coal_golem{CustomName:'{\"text\":\"pro coal golem\"}'}"
+      "entity": "goety_supreme:coal_golem{CustomName:\"{\\\"text\\\":\\\"pro coal golem\\\"}\"}"
     }
   ]
 }

@@ -10,7 +10,6 @@ import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.Snowball;
 import net.minecraft.world.entity.projectile.ThrownEgg;
-import net.minecraft.world.entity.projectile.ThrownPotion;
 import net.minecraft.world.item.EggItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -147,42 +146,38 @@ final class PlayerMobWeapons {
     }
 
     boolean isThrowEngagement() {
-        InteractionHand hand = throwHand();
-        if (hand == null) {
-            return false;
-        }
-        if (hand == InteractionHand.MAIN_HAND || this.mob.getMainHandItem().isEmpty()) {
-            return true;
-        }
         LivingEntity target = this.mob.getTarget();
-        if (target == null || !target.isAlive()) {
-            return true;
-        }
-        return PlayerMobMeleeAttackGoal.gapDistanceSqr(this.mob, target) > this.mob.meleeAttackReachSqr();
+        if (target == null || !target.isAlive() || mob.isWandCasterSetup()) return false;
+        boolean melee = isThrowMeleeWeapon(mob.getMainHandItem());
+        if (melee && PlayerMobMeleeAttackGoal.gapDistanceSqr(mob,target) <= mob.meleeAttackReachSqr()) return false;
+        return mob.hasThrowSolution(target) || (!melee && mob.approachForPotion(target));
     }
 
     boolean isThrowEscapeEngagement() {
-        InteractionHand hand = throwHand();
-        if (hand == null) {
-            return false;
-        }
-        return hand == InteractionHand.MAIN_HAND || this.mob.getMainHandItem().isEmpty();
+        return isThrowableStack(mob.getMainHandItem()) || mob.getMainHandItem().isEmpty();
     }
 
     boolean performThrowAttack(LivingEntity target) {
         if (this.mob.level().isClientSide || target == null || !target.isAlive()) {
             return false;
         }
-        InteractionHand hand = throwHand();
+        int choice = mob.potions.attackSlot(target);
+        InteractionHand hand = mob.potions.equip(choice);
         if (hand == null) {
             return false;
         }
         boolean thrown;
-        if (JerotesVillageCompat.isJerotesThrowUseLoadable()
-                && JvillageThrowShoot.isThrowUse(this.mob.getItemInHand(hand))) {
-            thrown = JvillageThrowShoot.throwAt(this.mob, hand, target);
-        } else {
-            thrown = throwVanillaProjectile(target, hand);
+        try {
+            if (mob.getItemInHand(hand).getItem() instanceof ThrowablePotionItem) {
+                thrown = mob.potions.launch(target,hand,false);
+            } else if (JerotesVillageCompat.isJerotesThrowUseLoadable()
+                    && JvillageThrowShoot.isThrowUse(this.mob.getItemInHand(hand))) {
+                thrown = JvillageThrowShoot.throwAt(this.mob, hand, target);
+            } else {
+                thrown = throwVanillaProjectile(target, hand);
+            }
+        } finally {
+            mob.potions.restoreShield();
         }
         if (thrown) {
             this.mob.swing(hand);
@@ -197,7 +192,6 @@ final class PlayerMobWeapons {
         Item item = stack.getItem();
         float speed;
         Projectile projectile;
-        boolean potionStyle = false;
         if (item instanceof EggItem) {
             speed = 1.5F;
             ThrownEgg egg = new ThrownEgg(this.mob.level(), this.mob);
@@ -208,28 +202,18 @@ final class PlayerMobWeapons {
             Snowball snowball = new Snowball(this.mob.level(), this.mob);
             snowball.setItem(stack);
             projectile = snowball;
-        } else if (item instanceof ThrowablePotionItem) {
-            speed = 0.5F;
-            ThrownPotion potion = new ThrownPotion(this.mob.level(), this.mob);
-            potion.setItem(stack);
-            projectile = potion;
-            potionStyle = true;
         } else {
             return false;
         }
         projectile.setPos(this.mob.getX(), this.mob.getEyeY() - 0.1D, this.mob.getZ());
-        if (potionStyle) {
-            projectile.shootFromRotation(this.mob, this.mob.getXRot(), this.mob.getYRot(), -20.0F, speed, 1.0F);
-        } else {
-            double dx = target.getX() - projectile.getX();
-            double dy = target.getY(1.0D / 3.0D) - projectile.getY();
-            double dz = target.getZ() - projectile.getZ();
-            double horizontal = Math.sqrt(dx * dx + dz * dz);
-            projectile.shoot(dx, dy + horizontal * (0.2D - speed * 0.03D), dz, speed, 2.0F);
-        }
+        double dx = target.getX() - projectile.getX();
+        double dy = target.getY(1.0D / 3.0D) - projectile.getY();
+        double dz = target.getZ() - projectile.getZ();
+        double horizontal = Math.sqrt(dx * dx + dz * dz);
+        projectile.shoot(dx, dy + horizontal * (0.2D - speed * 0.03D), dz, speed, 2.0F);
+        if (!this.mob.level().addFreshEntity(projectile)) return false;
         this.mob.playSound(SoundEvents.SNOWBALL_THROW, 0.5F,
                 0.4F / (this.mob.getRandom().nextFloat() * 0.4F + 0.8F));
-        this.mob.level().addFreshEntity(projectile);
         stack.shrink(1);
         return true;
     }

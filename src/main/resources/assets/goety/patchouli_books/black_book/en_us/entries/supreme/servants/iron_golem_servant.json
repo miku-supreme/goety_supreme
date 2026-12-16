@@ -50,7 +50,7 @@
     },
     {
       "type": "patchouli:entity",
-      "entity": "goety_supreme:iron_golem_servant{CustomName:'{\"text\":\"pro golem\"}'}"
+      "entity": "goety_supreme:iron_golem_servant{CustomName:\"{\\\"text\\\":\\\"pro golem\\\"}\"}"
     }
   ],
   "sortnum": 176

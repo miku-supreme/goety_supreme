@@ -10,10 +10,10 @@ import cn.blockforge.generated.goetysupreme.entity.PlayerMobServant;
 
 public final class PlayerMobThrowAttackGoal extends Goal {
 
-    private static final double THROW_RANGE = 12.0D;
+    public static final double THROW_RANGE = 12.0D;
     private static final double THROW_RANGE_SQR = THROW_RANGE * THROW_RANGE;
 
-    private static final double MAX_THROW_RANGE_SQR = 20.0D * 20.0D;
+    public static final double MAX_THROW_RANGE_SQR = 20.0D * 20.0D;
 
     private static final double ESCAPE_RANGE = 4.0D;
     private static final double ESCAPE_RANGE_SQR = ESCAPE_RANGE * ESCAPE_RANGE;
@@ -41,8 +41,7 @@ public final class PlayerMobThrowAttackGoal extends Goal {
 
     @Override
     public boolean canContinueToUse() {
-        return mob.isThrowEngagement() && !mob.isEnderPearlEngagement()
-                && (hasValidTarget() || !mob.getNavigation().isDone());
+        return hasValidTarget() && mob.isThrowEngagement() && !mob.isEnderPearlEngagement();
     }
 
     private boolean hasValidTarget() {
@@ -85,7 +84,10 @@ public final class PlayerMobThrowAttackGoal extends Goal {
         double distanceSqr = mob.distanceToSqr(target);
         mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
 
-        if (mob.isThrowEscapeEngagement()) {
+        boolean ready = mob.hasThrowSolution(target);
+        if (!ready && mob.approachForPotion(target) && distanceSqr >= ESCAPE_RANGE_SQR) {
+            mob.getNavigation().moveTo(target, 1.0D);
+        } else if (mob.isThrowEscapeEngagement()) {
             tickEscape(target, distanceSqr);
         } else {
             tickMeleeSideThrow(target, distanceSqr);
@@ -94,12 +96,14 @@ public final class PlayerMobThrowAttackGoal extends Goal {
         if (throwCooldown > 0) {
             throwCooldown--;
         }
-        if (canSee && throwCooldown <= 0 && distanceSqr <= MAX_THROW_RANGE_SQR) {
+        if (canSee && ready && throwCooldown <= 0 && distanceSqr <= MAX_THROW_RANGE_SQR) {
             if (mob.performThrowAttack(target)) {
                 throwCooldown = THROW_INTERVAL_TICKS;
             } else {
                 throwCooldown = 5;
             }
+        } else if (mob.canGuardWithShield(target)) {
+            mob.startShieldGuard(target);
         }
     }
 
