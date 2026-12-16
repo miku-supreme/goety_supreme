@@ -1,5 +1,5 @@
 {
-  "parent": "goety_supreme:root",
+  "parent": "goety_supreme:raging_star",
   "criteria": {
     "star_redstone_monstrosity": {
       "trigger": "minecraft:impossible"

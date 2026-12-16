@@ -1,0 +1,37 @@
+{
+  "parent": "goety_supreme:interfering_with_justice",
+  "criteria": {
+    "withering_saber": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "goety_supreme:withering_saber"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "goety_supreme:withering_saber"
+    },
+    "title": {
+      "translate": "advancements.goety_supreme.withering_saber.title"
+    },
+    "description": {
+      "translate": "advancements.goety_supreme.withering_saber.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "withering_saber"
+    ]
+  ]
+}

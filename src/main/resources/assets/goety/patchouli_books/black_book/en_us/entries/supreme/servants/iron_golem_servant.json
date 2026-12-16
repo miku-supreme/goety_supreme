@@ -43,6 +43,14 @@
     {
       "type": "patchouli:text",
       "text": "You can build these loyal guards, or call one quickly with an $(l:supreme/items/iron_guard_focus)Ironguard Focus$().$(br)You can use an $(item)Iron Ingot$() on your Iron Golem Servant to heal it."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Name your Iron Golem Servant $(item)pro golem$() to reveal its special skin."
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:iron_golem_servant{CustomName:'{\"text\":\"pro golem\"}'}"
     }
   ],
   "sortnum": 176

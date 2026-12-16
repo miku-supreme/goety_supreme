@@ -1,0 +1,37 @@
+{
+  "parent": "goety_supreme:evil_star",
+  "criteria": {
+    "raging_star": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "goety_supreme:raging_star"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "goety_supreme:raging_star"
+    },
+    "title": {
+      "translate": "advancements.goety_supreme.raging_star.title"
+    },
+    "description": {
+      "translate": "advancements.goety_supreme.raging_star.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "raging_star"
+    ]
+  ]
+}

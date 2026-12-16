@@ -1,0 +1,37 @@
+{
+  "parent": "goety_supreme:green_apple_paradise",
+  "criteria": {
+    "green_fire_sky_focus": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "goety_supreme:green_fire_sky_focus"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "goety_supreme:green_fire_sky_focus"
+    },
+    "title": {
+      "translate": "advancements.goety_supreme.green_fire_sky_focus.title"
+    },
+    "description": {
+      "translate": "advancements.goety_supreme.green_fire_sky_focus.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "green_fire_sky_focus"
+    ]
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "parent": "goety_supreme:root",
+  "criteria": {
+    "skeleton_mount_focus": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "goety_supreme:skeleton_mount_focus"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "goety_supreme:skeleton_mount_focus"
+    },
+    "title": {
+      "translate": "advancements.goety_supreme.skeleton_mount_focus.title"
+    },
+    "description": {
+      "translate": "advancements.goety_supreme.skeleton_mount_focus.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "skeleton_mount_focus"
+    ]
+  ]
+}

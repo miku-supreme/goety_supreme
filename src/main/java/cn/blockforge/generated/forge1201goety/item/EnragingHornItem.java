@@ -20,7 +20,7 @@ import net.minecraft.world.phys.Vec3;
 public final class EnragingHornItem extends Item {
     private static final String KEY = "goety_supreme:enraging_horn";
     private static final int RANGE = 16, DURATION = 60 * 20, COOLDOWN = 20 * 20;
-    private static final float HEALTH_COST = 5.0F;
+    private static final float RAM_DAMAGE = 5.0F;
 
     public EnragingHornItem() {
         super(new Properties().stacksTo(1));
@@ -144,9 +144,13 @@ public final class EnragingHornItem extends Item {
         Vec3 dir = player.position().subtract(goat.position()).multiply(1, 0, 1).normalize();
         if (dir.lengthSqr() == 0) dir = Vec3.directionFromRotation(0, goat.getYRot());
         // 暮光山羊成年冲撞的水平系数、黑大帅斩击末段的击飞量。
+        // 主人主动吹号引发的撞击按碰撞位置结算，避免 Goety 将其误作仆从主动攻击主人。
+        var source = goat.damageSources().mobAttack(goat);
+        if (goat instanceof TwilightGoat twilight && twilight.getTrueOwner() == player) {
+            source = new net.minecraft.world.damagesource.DamageSource(source.typeHolder(), goat.position());
+        }
+        player.hurt(source, RAM_DAMAGE);
         player.push(dir.x * 2.5D, 0.7D, dir.z * 2.5D);
         player.hurtMarked = true;
-        player.setHealth(Math.max(0.0F, player.getHealth() - HEALTH_COST));
-        if (player.getHealth() <= 0) player.die(goat.damageSources().mobAttack(goat));
     }
 }

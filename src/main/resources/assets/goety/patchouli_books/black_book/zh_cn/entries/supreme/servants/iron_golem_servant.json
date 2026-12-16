@@ -43,6 +43,14 @@
     {
       "type": "patchouli:text",
       "text": "你可以搭建召唤这些忠诚的守卫，也可以通过$(l:supreme/items/iron_guard_focus)铁卫聚晶$()快速召唤。$(br)你可以为铁傀儡仆从使用$(item)铁锭$()来为其回血。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "将铁傀儡命名为「$(item)pro golem$()」或「$(item)铁傀儡pro$()」时，可获得对应彩蛋皮肤。"
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:iron_golem_servant{CustomName:'{\"text\":\"pro golem\"}'}"
     }
   ],
   "sortnum": 176

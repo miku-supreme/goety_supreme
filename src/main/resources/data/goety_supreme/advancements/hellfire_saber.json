@@ -1,0 +1,37 @@
+{
+  "parent": "goety_supreme:withering_saber",
+  "criteria": {
+    "hellfire_saber": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "goety_supreme:hellfire_saber"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "goety_supreme:hellfire_saber"
+    },
+    "title": {
+      "translate": "advancements.goety_supreme.hellfire_saber.title"
+    },
+    "description": {
+      "translate": "advancements.goety_supreme.hellfire_saber.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "hellfire_saber"
+    ]
+  ]
+}

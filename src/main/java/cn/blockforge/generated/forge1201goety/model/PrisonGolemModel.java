@@ -99,10 +99,11 @@ public final class PrisonGolemModel extends AbstractGolemServantModel<PrisonGole
         return sweepClip();
     }
 
-    /** 名字精确等于「pro prison golem」（忽略大小写）时判定为彩蛋形态。 */
+    /** 中英文彩蛋名都忽略大小写和首尾空格。 */
     public static boolean isProForm(PrisonGolem golem) {
         Component name = golem.getCustomName();
-        return name != null && "pro prison golem".equalsIgnoreCase(name.getString().trim());
+        String value = name == null ? "" : name.getString().trim();
+        return "pro prison golem".equalsIgnoreCase(value) || "监狱傀儡pro".equalsIgnoreCase(value);
     }
 
 

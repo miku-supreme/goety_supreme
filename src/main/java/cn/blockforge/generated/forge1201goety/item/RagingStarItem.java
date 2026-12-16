@@ -92,6 +92,10 @@ public final class RagingStarItem extends Item {
                 } else if (target instanceof GoetySkeletonServant) {
                     ServantAdvancementEvents.award(serverPlayer, advancement("bone_scout"),
                             "star_skeleton_servant");
+                } else if (target instanceof cn.blockforge.generated.goetysupreme.entity.EndermanServant
+                        && servant.isRagingStarred()) {
+                    ServantAdvancementEvents.award(serverPlayer, advancement("void_shadow_guard"),
+                            "star_enderman_servant");
                 } else if (target instanceof RedstoneMonstrosity) {
                     ServantAdvancementEvents.award(serverPlayer, advancement("redstone_monstrosity_raging"),
                             "star_redstone_monstrosity");

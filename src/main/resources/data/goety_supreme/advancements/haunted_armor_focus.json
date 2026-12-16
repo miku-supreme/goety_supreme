@@ -1,0 +1,37 @@
+{
+  "parent": "goety_supreme:root",
+  "criteria": {
+    "haunted_armor_focus": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "goety_supreme:haunted_armor_focus"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "goety_supreme:haunted_armor_focus"
+    },
+    "title": {
+      "translate": "advancements.goety_supreme.haunted_armor_focus.title"
+    },
+    "description": {
+      "translate": "advancements.goety_supreme.haunted_armor_focus.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "haunted_armor_focus"
+    ]
+  ]
+}

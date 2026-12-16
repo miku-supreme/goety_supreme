@@ -83,6 +83,14 @@
         }
       },
       "enable_visualize": true
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Name your Coal Golem $(item)pro coal golem$() to reveal its special skin."
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:coal_golem{CustomName:'{\"text\":\"pro coal golem\"}'}"
     }
   ]
 }

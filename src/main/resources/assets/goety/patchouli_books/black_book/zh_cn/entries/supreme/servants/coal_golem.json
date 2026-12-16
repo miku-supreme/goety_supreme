@@ -83,6 +83,14 @@
         }
       },
       "enable_visualize": true
+    },
+    {
+      "type": "patchouli:text",
+      "text": "将煤炭傀儡命名为「$(item)pro coal golem$()」或「$(item)煤炭傀儡pro$()」时，可获得对应彩蛋皮肤。"
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:coal_golem{CustomName:'{\"text\":\"pro coal golem\"}'}"
     }
   ]
 }

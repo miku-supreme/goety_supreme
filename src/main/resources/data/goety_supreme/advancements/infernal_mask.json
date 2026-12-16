@@ -1,0 +1,37 @@
+{
+  "parent": "goety_supreme:lonely_heart",
+  "criteria": {
+    "infernal_mask": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "goety_supreme:infernal_mask"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "item": "goety_supreme:infernal_mask"
+    },
+    "title": {
+      "translate": "advancements.goety_supreme.infernal_mask.title"
+    },
+    "description": {
+      "translate": "advancements.goety_supreme.infernal_mask.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "requirements": [
+    [
+      "infernal_mask"
+    ]
+  ]
+}

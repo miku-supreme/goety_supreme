@@ -223,10 +223,11 @@ public class CoalGolemModel<T extends Entity> extends HierarchicalModel<T> {
 		return LayerDefinition.create(meshdefinition, 256, 256);
 	}
 
-	/** 名字精确等于「pro coal golem」（忽略大小写）时判定为 pro 形态。 */
+	/** 中英文彩蛋名都忽略大小写和首尾空格。 */
 	public static boolean isProForm(CoalGolem golem) {
 		net.minecraft.network.chat.Component name = golem.getCustomName();
-		return name != null && "pro coal golem".equalsIgnoreCase(name.getString().trim());
+		String value = name == null ? "" : name.getString().trim();
+		return "pro coal golem".equalsIgnoreCase(value) || "煤炭傀儡pro".equalsIgnoreCase(value);
 	}
 
 	@Override

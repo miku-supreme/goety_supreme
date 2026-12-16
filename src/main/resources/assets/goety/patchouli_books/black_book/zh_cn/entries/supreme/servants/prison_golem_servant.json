@@ -74,6 +74,14 @@
       "type": "patchouli:crafting",
       "recipe": "goety_supreme:prison_steel_block",
       "text": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "将监狱傀儡命名为「$(item)pro prison golem$()」或「$(item)监狱傀儡pro$()」时，可获得对应彩蛋皮肤。"
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:prison_golem{CustomName:'{\"text\":\"pro prison golem\"}'}"
     }
   ],
   "sortnum": 175

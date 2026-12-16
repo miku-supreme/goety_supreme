@@ -95,10 +95,11 @@ public final class IronGolemServantModel extends EntityModel<IronGolemServant> {
         (this.proForm ? this.proRoot : this.root).render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
     }
 
-    /** 名字精确等于「pro golem」（忽略大小写）时判定为 pro 形态。 */
+    /** 中英文彩蛋名都忽略大小写和首尾空格。 */
     public static boolean isProForm(IronGolemServant servant) {
         net.minecraft.network.chat.Component name = servant.getCustomName();
-        return name != null && "pro golem".equalsIgnoreCase(name.getString().trim());
+        String value = name == null ? "" : name.getString().trim();
+        return "pro golem".equalsIgnoreCase(value) || "铁傀儡pro".equalsIgnoreCase(value);
     }
 
     public static LayerDefinition createProBodyLayer() {
