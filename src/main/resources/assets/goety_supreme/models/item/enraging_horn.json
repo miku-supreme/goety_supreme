@@ -1,3 +1,4 @@
 {
-  "parent": "goety:item/blazing_horn"
+  "parent": "minecraft:item/generated",
+  "textures": {"layer0": "goety_supreme:item/enraging_horn"}
 }

@@ -203,12 +203,6 @@ public final class ClientModEvents {
     }
 
     @SubscribeEvent
-    public static void registerHornTint(net.minecraftforge.client.event.RegisterColorHandlersEvent.Item event) {
-        // 直接继承 Goety 炽烈号角的模型，仅对狂化号角的底层着色。
-        event.register((stack, layer) -> layer == 0 ? 0xFFFF475C : -1, GeneratedMod.ENRAGING_HORN.get());
-    }
-
-    @SubscribeEvent
     public static void registerItemProperties(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
             ItemProperties.register(

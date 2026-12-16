@@ -19,9 +19,14 @@ public abstract class GoetyRitualOvergrowthCoreMixin {
             remap = false,
             require = 0)
     private boolean goetySupreme$consumeRitualIngredient(ItemStack stack) {
+        if (stack.getItem() instanceof WitherWarlordHelmetItem) {
+            // 只为盾卫聚晶放行 Goety 的基座返还；战盔自己提供保留耐久与附魔的副本。
+            net.minecraft.world.item.crafting.Recipe<?> recipe = ((Ritual) (Object) this).getRecipe();
+            return recipe != null && "goety_supreme:ritual_heartless_bulwark_guard_focus".equals(recipe.getId().toString())
+                    && stack.hasCraftingRemainingItem();
+        }
         if (stack.getItem() instanceof OvergrowthCoreItem
-                || stack.getItem() instanceof HellfireSaberItem
-                || stack.getItem() instanceof WitherWarlordHelmetItem) {
+                || stack.getItem() instanceof HellfireSaberItem) {
             return false;
         }
         return stack.hasCraftingRemainingItem();
