@@ -1,5 +1,5 @@
 {
-  "parent": "goety_supreme:night_falls",
+  "parent": "goety_supreme:apple_a_day",
   "criteria": {
     "obtain_green_smith_servant": {
       "trigger": "minecraft:impossible"

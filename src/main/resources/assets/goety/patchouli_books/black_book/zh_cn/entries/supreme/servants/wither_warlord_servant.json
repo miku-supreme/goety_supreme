@@ -19,6 +19,11 @@
     {
       "type": "patchouli:text",
       "text": "黑大帅不会太多的法术，更多的是它的武力，即便如此黑大帅的战斗力依然十分强悍，作为黑魔法师的你很庆幸能获得这么一个强大战力。$(br)你可以为黑大帅给予$(item)骨头$()来为其回血。"
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "goety_supreme:hellshine_token",
+      "text": "黑大帅战败遁走后可再次使用$(item)令牌$()重新召回黑大帅，使用时需自己周围拥有至少4名$(item)无心盾卫仆从$()与4名$(item)凋灵骷髅仆从$()。"
     }
   ]
 }

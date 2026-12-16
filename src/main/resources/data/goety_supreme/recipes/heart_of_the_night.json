@@ -19,16 +19,16 @@
       "item": "goety:ectoplasm"
     },
     {
-      "item": "goety:soul_emerald"
+      "item": "goety:magic_emerald"
     },
     {
-      "item": "minecraft:slime_ball"
+      "item": "goety:heart_of_the_night"
     },
     {
-      "item": "minecraft:slime_ball"
+      "item": "goety:grave_dust"
     },
     {
-      "item": "minecraft:ender_pearl"
+      "item": "goety:grave_dust"
     },
     {
       "item": "minecraft:ender_pearl"
@@ -36,6 +36,6 @@
   ],
   "result": {
     "item": "goety:heart_of_the_night",
-    "count": 2
+    "count": 3
   }
 }

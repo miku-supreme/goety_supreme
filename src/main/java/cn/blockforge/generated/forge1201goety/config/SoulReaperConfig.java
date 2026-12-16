@@ -5,6 +5,30 @@ import net.minecraft.util.Mth;
 import net.minecraftforge.common.ForgeConfigSpec;
 
 public final class SoulReaperConfig {
+    public static final SoulGrowth HOSTILE_GROWTH = new SoulGrowth();
+    public static final SoulGrowth SERVANT_GROWTH = new SoulGrowth();
+
+    public static final class SoulGrowth {
+        private ForgeConfigSpec.BooleanValue enabled;
+        private ForgeConfigSpec.IntValue threshold, step;
+
+        private void define(ForgeConfigSpec.Builder builder) {
+            enabled = builder.comment("启用灵魂能量属性成长，不影响生成或仆从升级。")
+                    .define("soul_growth_enabled", true);
+            threshold = builder.comment("成长起点，独立于敌对渡魂之镰的生成门槛。")
+                    .defineInRange("soul_growth_threshold", 90000, 0, Integer.MAX_VALUE);
+            step = builder.comment("超过起点后，每满多少灵魂获得一档。旧键名 per_1000 的数值按每档结算。")
+                    .defineInRange("soul_growth_step", 1000, 1, Integer.MAX_VALUE);
+        }
+
+        public int tier(int souls) {
+            return enabled.get() ? tierFor(souls, threshold.get(), step.get()) : 0;
+        }
+
+        static int tierFor(int souls, int start, int interval) {
+            return souls <= start ? 0 : (souls - start) / interval;
+        }
+    }
 
     public static ForgeConfigSpec.DoubleValue HEALTH;
     public static ForgeConfigSpec.DoubleValue ATTACK;
@@ -77,6 +101,7 @@ public final class SoulReaperConfig {
 
     public static void buildHostileInto(ForgeConfigSpec.Builder builder) {
         builder.comment("Soul Reaper.").push("soul_reaper");
+        HOSTILE_GROWTH.define(builder);
         HEALTH = builder.defineInRange("max_health", 225.0D, 1.0D, Double.MAX_VALUE);
         ATTACK = builder.defineInRange("attack_damage", 15.0D, 0.0D, Double.MAX_VALUE);
         FOLLOW_RANGE = builder.defineInRange("follow_range", 40.0D, 1.0D, 256.0D);
@@ -126,6 +151,7 @@ public final class SoulReaperConfig {
         builder.pop();
 
         builder.comment("Soul Reaper servant mechanics.").push("servant");
+        SERVANT_GROWTH.define(builder);
         SERVANT_SOUL_DAMAGE_PERCENT_PER_1000 = builder
                 .defineInRange("soul_damage_percent_per_1000", 0.10D, 0.0D, 100.0D);
         SERVANT_LIFESTEAL_RATIO = builder.defineInRange("lifesteal_ratio", 0.10D, 0.0D, 10.0D);

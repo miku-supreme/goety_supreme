@@ -20,7 +20,7 @@
     "description": {
       "translate": "advancements.goety_supreme.where_is_swagger.description"
     },
-    "frame": "task",
+    "frame": "challenge",
     "hidden": false,
     "icon": {
       "item": "goety_supreme:wither_warlord_helmet"

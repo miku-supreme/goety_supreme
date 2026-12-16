@@ -19,6 +19,11 @@
     {
       "type": "patchouli:text",
       "text": "The Warlord has little use for spells - his strength is his craft - and even so his fighting power is formidable; as a black magician you are lucky to have such a champion.$(br)You can give the Heartless Warlord $(item)Bones$() to heal him."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "goety_supreme:hellshine_token",
+      "text": "When the Heartless Warlord retreats after a defeat, use his $(item)token$() to call him back. You must have at least 4 of your $(item)Heartless Bulwark Guard Servants$() and 4 of your $(item)Wither Skeleton Servants$() nearby."
     }
   ]
 }

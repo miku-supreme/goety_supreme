@@ -1265,8 +1265,7 @@ public abstract class AbstractSoulReaper extends Summoned {
     public abstract boolean isServantForm();
 
     public static int soulPowerTierFor(int souls) {
-        int threshold = SoulReaperConfig.SPAWN_SOUL_THRESHOLD.get();
-        return souls <= threshold ? 0 : (souls - threshold) / 1000;
+        return SoulReaperConfig.HOSTILE_GROWTH.tier(souls);
     }
 
     public int soulPowerTier() {

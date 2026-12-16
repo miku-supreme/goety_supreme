@@ -850,6 +850,8 @@ public final class GeneratedMod {
             "broken_reaper_scythe", () -> new BrokenReaperScytheItem(new Item.Properties()));
     public static final RegistryObject<Item> GHOST_NECROMANCER_HORN = ITEMS.register(
             "ghost_necromancer_horn", GhostNecromancerHornItem::new);
+    public static final RegistryObject<Item> ENRAGING_HORN = ITEMS.register(
+            "enraging_horn", cn.blockforge.generated.goetysupreme.item.EnragingHornItem::new);
     public static final RegistryObject<Item> GREEN_APPLE = ITEMS.register(
             "green_apple", GreenAppleItem::new);
     public static final RegistryObject<Item> TEMPERED_RING = ITEMS.register(

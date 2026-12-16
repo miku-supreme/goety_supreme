@@ -116,6 +116,9 @@ public final class GoetySupremeMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.endsWith(".GoetyPlinthMixin")) {
+            return classPresent(targetClassName);
+        }
         if (SERPON_LIFESPAN_JADE_MIXIN.equals(mixinClassName)
                 || SERPON_OWNER_JADE_MIXIN.equals(mixinClassName)) {
             return jadePresent() && serponClassLoadable();

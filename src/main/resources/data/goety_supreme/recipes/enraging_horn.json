@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": ["BRB", "GHG", "BGB"],
+  "key": {
+    "B": {"item": "minecraft:blaze_powder"},
+    "R": {"item": "goety:raging_matter"},
+    "G": {"item": "minecraft:gunpowder"},
+    "H": {"item": "minecraft:goat_horn"}
+  },
+  "result": {"item": "goety_supreme:enraging_horn", "count": 1}
+}

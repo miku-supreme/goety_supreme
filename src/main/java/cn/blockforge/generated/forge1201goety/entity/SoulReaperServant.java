@@ -105,7 +105,7 @@ public class SoulReaperServant extends AbstractSoulReaper {
     @Override
     public int soulPowerTier() {
         if (this.getTrueOwner() instanceof Player owner) {
-            return soulPowerTierFor(SEHelper.getSESouls(owner));
+            return SoulReaperConfig.SERVANT_GROWTH.tier(SEHelper.getSESouls(owner));
         }
         return 0;
     }

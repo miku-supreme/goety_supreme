@@ -68,7 +68,7 @@ public final class SupremeAdvancementEvents {
     private static final ResourceLocation SOUL_REAPER_SERVANT = id("soul_reaper_servant");
     private static final ResourceLocation SOUL_REAPER_SERVANT_FULL = id("soul_reaper_servant_full");
     private static final ResourceLocation GREEN_SMITH_SERVANT = id("green_smith_servant");
-    private static final ResourceLocation WARLORD_SERVANT = id("wither_warlord_servant_join");
+    private static final ResourceLocation WARLORD_SERVANT = id("where_is_swagger");
     private static final ResourceLocation COAL_GOLEM_RESTART = id("coal_golem_restart");
     private static final ResourceLocation FIVE_HEAD_SHARK = id("doom_five_head_shark");
     private static final ResourceLocation SAKURA_SPIRIT = id("sakura_spirit_servant");
@@ -187,7 +187,7 @@ public final class SupremeAdvancementEvents {
             } else if (servant instanceof GreenSmithServant) {
                 awardOnce(player, GREEN_SMITH_SERVANT, "obtain_green_smith_servant");
             } else if (servant instanceof WitherWarlordServant) {
-                awardOnce(player, WARLORD_SERVANT, "join_warlord_servant");
+                awardOnce(player, WARLORD_SERVANT, "summon_warlord_servant");
             } else if (servant instanceof CoalGolem) {
                 awardOnce(player, COAL_GOLEM_RESTART, "build_coal_golem");
             } else if (servant instanceof DoomFiveHeadShark) {

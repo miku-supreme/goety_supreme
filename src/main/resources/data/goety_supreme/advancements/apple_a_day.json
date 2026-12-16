@@ -19,7 +19,7 @@
       "translate": "advancements.goety_supreme.apple_a_day.title"
     }
   },
-  "parent": "goety_supreme:root",
+  "parent": "goety_supreme:night_falls",
   "requirements": [
     [
       "kill_smith_necromancer"
