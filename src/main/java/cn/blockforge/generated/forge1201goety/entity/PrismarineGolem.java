@@ -1155,8 +1155,27 @@ public class PrismarineGolem extends AbstractGolemServant {
             }
             server.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
                     cx, cy, cz, 90, THUNDER_SMASH_RADIUS * 0.5D, 1.2D, THUNDER_SMASH_RADIUS * 0.5D, 0.22D);
-            server.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION_EMITTER,
-                    cx, cy, cz, 3, THUNDER_SMASH_RADIUS * 0.4D, 0.2D, THUNDER_SMASH_RADIUS * 0.4D, 0.0D);
+            // 贴地放电：沿原雷暴范围采样实际碰撞面，悬空处断开，不生成真实闪电实体。
+            for(int arm=0;arm<6;arm++) {
+                Vec3 previous=null;
+                for(int step=0;step<=THUNDER_SMASH_RADIUS;step++) {
+                    double angle=arm*Math.PI/3 + (step%2==0?0:0.15);
+                    Vec3 p=new Vec3(cx+Math.cos(angle)*step,cy,cz+Math.sin(angle)*step);
+                    var hit=server.clip(new net.minecraft.world.level.ClipContext(p.add(0,1,0),p.add(0,-3,0),
+                            net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,this));
+                    if(hit.getType()==net.minecraft.world.phys.HitResult.Type.MISS){previous=null;continue;}
+                    Vec3 surface=hit.getLocation().add(0,0.12,0);
+                    if(previous!=null && Math.abs(surface.y-previous.y)<=1) {
+                        var effect=new com.Polarice3.Goety.common.network.server.SLightningPacket(previous,surface,color,10);
+                        com.Polarice3.Goety.common.network.ModNetwork.INSTANCE.send(
+                                net.minecraftforge.network.PacketDistributor.TRACKING_ENTITY.with(()->this),effect);
+                    }
+                    if(step==THUNDER_SMASH_RADIUS) server.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
+                            net.minecraft.core.particles.ParticleTypes.BLOCK,server.getBlockState(hit.getBlockPos())),
+                            surface.x,surface.y,surface.z,5,0.28,0.18,0.28,0.08);
+                    previous=surface;
+                }
+            }
         }
         this.level().playSound(null, cx, cy, cz,
                 com.Polarice3.Goety.init.ModSounds.REDSTONE_MONSTROSITY_SMASH.get(),

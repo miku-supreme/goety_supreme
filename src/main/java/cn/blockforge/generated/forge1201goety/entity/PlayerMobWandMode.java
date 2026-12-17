@@ -81,6 +81,7 @@ final class PlayerMobWandMode {
     }
 
     void tickHealInterlude() {
+        if(!mob.healInterlude && !mob.isWandCasterSetup() && !mob.meleeWandMode)return;
         if (mob.healInterlude) {
             if (!mob.isCastingWand() && (mob.fleeEatActive || mob.eatingBite || mob.isUsingFood())) {
                 finishHealInterlude();
@@ -117,6 +118,7 @@ final class PlayerMobWandMode {
     }
 
     void startHealInterlude() {
+        if(mob.isUsingItem())return;
         if (mob.meleeWandMode && mob.meleeWandStashed) {
             int wandSlot = mob.storage.findStorageIndex(GoetyStaffGuard::isGoetyStaff);
             if (wandSlot < 0) {
@@ -177,6 +179,7 @@ final class PlayerMobWandMode {
     }
 
     void startWeakeningInterlude() {
+        if(mob.isUsingItem())return;
         if (mob.meleeWandMode && mob.meleeWandStashed) {
             int wandSlot = mob.storage.findStorageIndex(GoetyStaffGuard::isGoetyStaff);
             if (wandSlot < 0) {

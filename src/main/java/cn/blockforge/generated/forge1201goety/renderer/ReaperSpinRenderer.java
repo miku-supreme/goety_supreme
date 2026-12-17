@@ -39,10 +39,28 @@ public class ReaperSpinRenderer extends EntityRenderer<ReaperSpinEntity> {
     private static final float FLATTEN_DEGREES = 90.0F;
 
     private final ReaperScytheModel model;
+    private final double bladeRadius, bladeAngle;
 
     public ReaperSpinRenderer(EntityRendererProvider.Context context) {
         super(context);
         this.model = new ReaperScytheModel(context.bakeLayer(ReaperScytheModel.LAYER_LOCATION));
+        // 从实际烘焙后的方块角点计算扫掠半径和刀头相位，只在资源加载时执行一次。
+        PoseStack local=new PoseStack();
+        local.mulPose(Axis.ZP.rotationDegrees(FLATTEN_DEGREES));
+        local.translate(-ROOT_X-PIVOT_X,-ROOT_Y-PIVOT_Y,-ROOT_Z-PIVOT_Z);
+        double[] bounds=new double[3];
+        model.root().visit(local,(pose,path,index,cube)->{
+            for(int i=0;i<8;i++) {
+                var point=pose.pose().transformPosition((i%2==0?cube.minX:cube.maxX)/16,
+                        ((i&2)==0?cube.minY:cube.maxY)/16,((i&4)==0?cube.minZ:cube.maxZ)/16,new org.joml.Vector3f());
+                double r=Math.hypot(point.x,point.z);
+                bounds[0]=Math.max(bounds[0],r);
+                if(path.contains("镰刀头") && r>bounds[1]) {
+                    bounds[1]=r;bounds[2]=Math.atan2(point.x,point.z);
+                }
+            }
+        });
+        bladeRadius=bounds[0];bladeAngle=bounds[2];
     }
 
     @Override
@@ -54,14 +72,18 @@ public class ReaperSpinRenderer extends EntityRenderer<ReaperSpinEntity> {
         poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
         poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
         poseStack.scale(-1.0F, -1.0F, 1.0F);
-        poseStack.translate(-ROOT_X, -ROOT_Y, -ROOT_Z);
-        poseStack.translate(-PIVOT_X, -PIVOT_Y, -PIVOT_Z);
+        poseStack.translate(0,-0.5,0);
         poseStack.mulPose(Axis.YP.rotationDegrees(spin.spinDegrees(partialTick)));
-        poseStack.mulPose(Axis.ZP.rotationDegrees(FLATTEN_DEGREES));
         float widthScale = spin.getWidthScale();
         if (widthScale != 1.0F) {
             poseStack.scale(widthScale, 1.0F, widthScale);
         }
+        // 两道刃光和模型共享翻转、旋转轴及宽度；移回枢轴后再压平模型。
+        var fx=ClientMissileEffects.effects(bufferSource);
+        for(int i=0;i<2;i++) CombatEdges.arc(poseStack.last(),fx,net.minecraft.world.phys.Vec3.ZERO,
+                bladeRadius,bladeAngle+i*Math.PI,Math.PI*0.85,0.15,0x139293,0xA2FFFF,0.9F);
+        poseStack.mulPose(Axis.ZP.rotationDegrees(FLATTEN_DEGREES));
+        poseStack.translate(-ROOT_X-PIVOT_X,-ROOT_Y-PIVOT_Y,-ROOT_Z-PIVOT_Z);
         VertexConsumer consumer = bufferSource.getBuffer(RenderType.entityTranslucent(TEXTURE));
         this.model.setupAnim(spin, 0.0F, 0.0F, spin.tickCount + partialTick, 0.0F, 0.0F);
         this.model.renderToBuffer(poseStack, consumer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
@@ -69,15 +91,6 @@ public class ReaperSpinRenderer extends EntityRenderer<ReaperSpinEntity> {
         VertexConsumer glow = bufferSource.getBuffer(RenderType.eyes(TEXTURE));
         this.model.renderToBuffer(poseStack, glow, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
                 GLOW_R, GLOW_G, GLOW_B, 1.0F);
-        poseStack.popPose();
-        poseStack.pushPose();
-        poseStack.translate(0,0.5,0);
-        poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
-        poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
-        var fx=ClientMissileEffects.effects(bufferSource);
-        double angle=Math.toRadians(spin.spinDegrees(partialTick));
-        for(int i=0;i<2;i++) CombatEdges.arc(poseStack.last(),fx,net.minecraft.world.phys.Vec3.ZERO,
-                1.1*widthScale,angle+i*Math.PI,Math.PI*0.85,0.15,0x139293,0xA2FFFF,0.9F);
         poseStack.popPose();
         super.render(spin, entityYaw, partialTick, poseStack, bufferSource, packedLight);
     }

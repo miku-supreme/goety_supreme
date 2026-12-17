@@ -23,7 +23,7 @@ public record SkullExplosionPacket(ClientboundExplodePacket original, int style)
             if(mc.level==null || mc.player==null) return;
             new net.minecraft.world.level.Explosion(mc.level,null,p.getX(),p.getY(),p.getZ(),p.getPower(),p.getToBlow()).finalizeExplosion(false);
             mc.player.setDeltaMovement(mc.player.getDeltaMovement().add(p.getKnockbackX(),p.getKnockbackY(),p.getKnockbackZ()));
-            cn.blockforge.generated.goetysupreme.renderer.ClientMissileEffects.skullBurst(mc.level,p.getX(),p.getY(),p.getZ(),style);
+            cn.blockforge.generated.goetysupreme.renderer.ClientMissileEffects.skullBurst(mc.level,p.getX(),p.getY(),p.getZ(),style,p.getPower());
         }
     }
 }

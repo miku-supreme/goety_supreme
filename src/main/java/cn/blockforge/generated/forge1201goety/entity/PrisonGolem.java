@@ -338,6 +338,12 @@ public class PrisonGolem extends AbstractGolemServant {
         super.setBoundPos(pos);
     }
 
+    public void bindMobilePrison(BlockPos anchor) {
+        addPrisonBind(anchor);
+        legacyBindChecked=true;
+        if(!getPersistentData().contains("Plinth")) super.setBoundPos(null);
+    }
+
     private void addPrisonBind(BlockPos anchor) {
         String dim = level().dimension().location().toString();
         for (PrisonBind bind : prisonBinds) {

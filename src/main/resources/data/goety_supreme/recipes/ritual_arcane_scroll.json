@@ -33,7 +33,7 @@
       "item": "goety:ominous_orb"
     },
     {
-      "item": "minecraft:trident"
+      "tag": "forge:tools/tridents"
     },
     {
       "item": "minecraft:lightning_rod"

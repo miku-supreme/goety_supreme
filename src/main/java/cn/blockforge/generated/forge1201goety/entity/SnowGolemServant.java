@@ -73,7 +73,7 @@ import cn.blockforge.generated.goetysupreme.data.SnowServantRoster;
 import cn.blockforge.generated.goetysupreme.config.FrostSnowFocusConfig;
 
 public class SnowGolemServant extends Summoned implements IServant, OwnableEntity, RangedAttackMob,
-        Shearable, IForgeShearable {
+        Shearable, IForgeShearable, com.Polarice3.Goety.api.entities.IGolem {
     private static final int WANDERING_FLAG = 1;
     private static final int STAYING_FLAG = 2;
     private static final int NATURAL_FLAG = 4;

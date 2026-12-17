@@ -45,7 +45,7 @@ public final class AttackTrails {
     }
     public static Particle sweep(SimpleParticleType type,ClientLevel level,double x,double y,double z,double yaw,double unused,double ignored){
         if(level!=Minecraft.getInstance().level)return null;
-        bind(level);blades.add(new Edge(new Vec3(x,y,z),(float)-yaw,0,2.2F,clock,true));return null;
+        bind(level);blades.add(new Edge(new Vec3(x,y,z),(float)-yaw,0,4.5F,clock,true));return null;
     }
     private static int color(LivingEntity e) {
         if(e instanceof AbstractWitherServantBase w && w.isCharging())return w instanceof NamelessWither?0x65FF43:0x9B4DFF;
@@ -111,8 +111,8 @@ public final class AttackTrails {
             if(t>=1 || !event.getFrustum().isVisible(new AABB(edge.point,edge.point).inflate(edge.radius*2)))continue;
             Vec3 at=edge.point.subtract(cam);ps.pushPose();ps.translate(at.x,at.y,at.z);
             ps.mulPose(com.mojang.math.Axis.YP.rotationDegrees(edge.yaw));ps.mulPose(com.mojang.math.Axis.XP.rotationDegrees(edge.pitch));
-            if(edge.reaper)CombatEdges.arc(ps.last(),out,Vec3.ZERO,edge.radius,1.8*(t-0.5),1.8,0.8,0x106E83,0xBBFFFF,1-t);
-            else CombatEdges.arc(ps.last(),out,CombatEdges.Z.scale(-edge.radius*0.5),edge.radius,0,Math.PI,0,0x410416,0xE22018,(1-t)*0.35F);
+            if(edge.reaper)CombatEdges.arc(ps.last(),out,Vec3.ZERO,edge.radius,1.8*(t-0.5),1.8,0.8,0x57FFFF,0xFFFFFF,1-t*t);
+            else CombatEdges.arc(ps.last(),out,CombatEdges.Z.scale(-edge.radius*0.5),edge.radius,0,Math.PI,0,0x410416,0xE22018,(1-t)*0.15F);
             ps.popPose();
         }
         for(var dash:running.values()) drawDash(dash,ps.last(),out,cam,partial);

@@ -137,10 +137,11 @@ public final class ClientMissileEffects {
             bursts.add(new Burst(center,clock,(float)power,rays,0));
             return null;
         }
-        skullBurst(level,x,y,z,enhanced>0?2:1);
+        skullBurst(level,x,y,z,enhanced>0?2:1,(float)power);
         return null;
     }
-    public static void skullBurst(ClientLevel level,double x,double y,double z,int style) {
+    public static void skullBurst(ClientLevel level,double x,double y,double z,int style,float power) {
+        if(!(power>0) || !Float.isFinite(power))return;
         bind(level);
         boolean strong=style==2;
         Vec3[] rays=new Vec3[strong?32:16];
@@ -149,7 +150,7 @@ public final class ClientMissileEffects {
             double dy=level.random.nextDouble()*2-1, horizontal=Math.sqrt(1-dy*dy);
             rays[i]=new Vec3(horizontal*Math.cos(phi),dy,horizontal*Math.sin(phi)).scale(0.5+level.random.nextDouble()*0.5);
         }
-        bursts.add(new Burst(new Vec3(x,y,z),clock,strong?5:3,rays,style));
+        bursts.add(new Burst(new Vec3(x,y,z),clock,2*power,rays,style));
     }
 
     @SubscribeEvent public static void render(RenderLevelStageEvent event) {
@@ -328,8 +329,8 @@ public final class ClientMissileEffects {
             sprite(m,out,origin,right,up,r*fade,r*fade,0x65FF43,fade,4);
             if(flash>0) sprite(m,out,origin,right,up,r*flash,r*flash,0xE4FFD9,flash,4);
             for(Vec3 ray:b.rays) {
-                Vec3 tip=origin.add(ray.x*r*expansion,(Math.abs(ray.y)+t)*r*expansion,ray.z*r*expansion);
                 double s=r*0.14*fade;
+                Vec3 tip=origin.add(new Vec3(ray.x,Math.abs(ray.y)+t,ray.z).normalize().scale((r-Math.sqrt(5)*s)*expansion));
                 sprite(m,out,tip,right,up,s,s*2,0x39DA35,fade,3);
                 sprite(m,out,tip,right,up,s*0.5,s,0x112916,fade,5);
             }
@@ -338,7 +339,7 @@ public final class ClientMissileEffects {
         if(b.style==2) {
             for(Vec3 ray:b.rays) {
                 Vec3 radial=ray.multiply(1,0,1).normalize();
-                Vec3 front=origin.add(radial.scale(r*expansion)).add(0,ray.y,0);
+                Vec3 front=origin.add(radial.add(0,ray.y*0.12,0).normalize().scale(r*expansion*0.85));
                 Vec3 edge=new Vec3(radial.z,0,-radial.x).scale(r*0.12);
                 strip(m,out,front.subtract(edge),front.add(edge),up,up,r*0.12*fade,0,fade,0,PALE,2,0,1);
             }
@@ -350,20 +351,23 @@ public final class ClientMissileEffects {
             Vec3 axis=MissilePath.side(ray,origin,right);
             if(t<0.5F) strip(m,out,origin.add(offset.scale(t*2)),tip,axis,axis,
                     0.12*r*fade,0,fade,0.5F*fade,PALE,2,0,1);
-            double size=0.14*r*fade;
-            tip=tip.add(0,-r*t*t,0);
+            double size=(b.style==0?0.14:0.07)*r*fade;
+            Vec3 fall=offset.add(0,-r*t*t,0);
+            if(b.style!=0 && fall.length()>r-2*size) fall=fall.normalize().scale(r-2*size);
+            tip=origin.add(fall);
             sprite(m,out,tip,right,up,size,size,INK,fade,5);
             sprite(m,out,tip.add(up.scale(size*0.5)),right,up,size,size*0.35,VIOLET,fade,5);
         }
         // 沿横向撕开的冲击前沿，不绘制圆环或符文。
         for(int sign=-1;sign<=1;sign+=2) {
             Vec3 front=origin.add(right.scale(sign*r*expansion));
-            sprite(m,out,front,right,up,r*fade,r*0.12*fade,VIOLET,fade,4);
+            double span=b.style==0?r*fade:r*(1-expansion);
+            sprite(m,out,front,right,up,span,span*0.12,VIOLET,fade,4);
         }
         sprite(m,out,origin,right,up,r*fade,r*fade,VIOLET,fade,4);
         if(flash>0){
             sprite(m,out,origin,right,up,r*flash,r*flash,PALE,flash,4);
-            sprite(m,out,origin,right,up,r*2*flash,r*0.12*flash,0xFFFFFF,flash,4);
+            sprite(m,out,origin,right,up,r*(b.style==0?2:1)*flash,r*0.12*flash,0xFFFFFF,flash,4);
         }
     }
     static void strip(PoseStack.Pose m,VertexConsumer out,Vec3 a,Vec3 b,Vec3 u,Vec3 v,

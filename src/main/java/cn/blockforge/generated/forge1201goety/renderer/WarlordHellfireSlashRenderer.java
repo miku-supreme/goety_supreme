@@ -46,21 +46,13 @@ public class WarlordHellfireSlashRenderer extends EntityRenderer<WarlordHellfire
         poseStack.pushPose();
         poseStack.mulPose(Axis.YP.rotationDegrees(Mth.rotLerp(partialTick, slash.yRotO, slash.getYRot())));
         poseStack.mulPose(Axis.XP.rotationDegrees(-Mth.lerp(partialTick, slash.xRotO, slash.getXRot())));
-        float radius = slash.getRadius();
+        float radius = slash.interpolatedRadius(partialTick);
         PoseStack.Pose pose = poseStack.last();
         ResourceLocation bodyFrame = SLASH_FRAMES[frame / 4 % SLASH_FRAMES.length];
-        ResourceLocation glowFrame = SLASH_FRAMES[(frame / 6 + 1) % SLASH_FRAMES.length];
-        VertexConsumer body = bufferSource.getBuffer(RenderType.entityTranslucent(bodyFrame));
+        VertexConsumer body = bufferSource.getBuffer(RenderType.entityCutoutNoCull(bodyFrame));
         drawQuad(body, pose, radius, packedLight, BODY_R, BODY_G, BODY_B, false);
-        VertexConsumer glow = bufferSource.getBuffer(RenderType.entityTranslucentEmissive(glowFrame,false));
-        drawQuad(glow, pose, radius, 15728880, GLOW_R, GLOW_G, GLOW_B, false);
-        var fx=ClientMissileEffects.effects(bufferSource);
-        CombatEdges.arc(pose,fx,CombatEdges.Z.scale(-radius*0.5),radius,0,Math.PI,0,0x810316,0xFF4930,1);
-        for(int sign=-1;sign<=1;sign+=2){
-            var tip=CombatEdges.X.scale(sign*radius).add(0,0,-radius*0.5);
-            ClientMissileEffects.strip(pose,fx,tip,tip.subtract(CombatEdges.Z.scale(radius)),CombatEdges.Y,CombatEdges.Y,
-                    radius*0.11,0,0.9F,0,0xD02000,2,0,1);
-        }
+        VertexConsumer glow = bufferSource.getBuffer(com.Polarice3.Goety.client.render.ModRenderType.wraith(bodyFrame));
+        drawQuad(glow, pose, radius, 15728880, 1.0F, GLOW_G, GLOW_B, false);
         poseStack.popPose();
         super.render(slash, entityYaw, partialTick, poseStack, bufferSource, packedLight);
     }

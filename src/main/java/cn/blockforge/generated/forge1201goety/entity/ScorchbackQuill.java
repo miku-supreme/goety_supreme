@@ -84,9 +84,27 @@ public class ScorchbackQuill extends Entity implements net.minecraftforge.entity
         this.setPos(ground.add(0.0D, -0.04D, 0.0D));
         this.setYRot(yaw + (lane - 2) * 14.0F);
         this.setXRot(68.0F + (lane & 1) * 9.0F);
-        this.setDeltaMovement(Vec3.ZERO);
-        this.entityData.set(DATA_FUSE, FUSE_TICKS);
+        armFuse(FUSE_TICKS);
         this.setOldPosAndRot();
+    }
+
+    private void armFuse(int remaining) {
+        this.diving=true;
+        this.launchOrigin=null;
+        this.rise=null;
+        this.turnAt=0;
+        this.trailPositions.clear();
+        this.setDeltaMovement(Vec3.ZERO);
+        this.entityData.set(DATA_FUSE,remaining);
+        this.hasImpulse=true;
+    }
+
+    @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (DATA_FUSE.equals(key) && isEmbedded()) {
+            setDeltaMovement(Vec3.ZERO);
+            if (trailPositions!=null) trailPositions.clear();
+        }
     }
 
     @Override
@@ -240,9 +258,7 @@ public class ScorchbackQuill extends Entity implements net.minecraftforge.entity
         if (block.getType() != HitResult.Type.MISS) {
             this.setPos(end.add(velocity.normalize().scale(client ? -0.002D : 0.06D)));
             if (!client) {
-                this.setDeltaMovement(Vec3.ZERO);
-                this.entityData.set(DATA_FUSE, FUSE_TICKS);
-                this.hasImpulse = true;
+                armFuse(FUSE_TICKS);
                 this.impactFx(block);
             }
             return;
@@ -269,6 +285,8 @@ public class ScorchbackQuill extends Entity implements net.minecraftforge.entity
     }
 
     private void hitLiving(Scorchback owner, LivingEntity victim) {
+        // 与冲刺地刺共用终态；直击仍当刻引爆，不能再留一枚带 20 刻引信的尖刺。
+        armFuse(0);
         victim.hurt(this.damageSources().mobAttack(owner), HIT_DAMAGE);
         if (this.level() instanceof ServerLevel server) {
             server.sendParticles(ParticleTypes.CRIT, this.getX(), this.getY(), this.getZ(),
@@ -277,12 +295,8 @@ public class ScorchbackQuill extends Entity implements net.minecraftforge.entity
                     5, 0.12D, 0.12D, 0.12D, 0.015D);
         }
         this.playSound(SoundEvents.ARROW_HIT, 0.65F, 1.25F);
-        if (!this.level().isClientSide()) {
-            victim.invulnerableTime = 0;
-            this.blast();
-            return;
-        }
-        this.discard();
+        victim.invulnerableTime = 0;
+        this.blast();
     }
 
     private void impactFx(BlockHitResult hit) {
@@ -312,6 +326,8 @@ public class ScorchbackQuill extends Entity implements net.minecraftforge.entity
     }
 
     private void blast() {
+        if (isRemoved() || level().isClientSide()) return;
+        level().broadcastEntityEvent(this,net.minecraft.world.entity.EntityEvent.POOF);
         Scorchback owner = this.resolveOwner();
         if (owner != null) {
             AABB area = this.getBoundingBox().inflate(BLAST_RADIUS);
@@ -349,6 +365,15 @@ public class ScorchbackQuill extends Entity implements net.minecraftforge.entity
         this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
                 SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 0.6F, 1.4F);
         this.discard();
+    }
+
+    @Override public void handleEntityEvent(byte event) {
+        if(event==net.minecraft.world.entity.EntityEvent.POOF && level().isClientSide()) {
+            trailPositions.clear();
+            discard();
+            return;
+        }
+        super.handleEntityEvent(event);
     }
 
     @Nullable

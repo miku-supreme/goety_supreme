@@ -81,7 +81,7 @@ import cn.blockforge.generated.goetysupreme.entity.SnowGolemServant;
 import cn.blockforge.generated.goetysupreme.data.SnowServantRoster;
 
 public class MutantSnowGolemServant extends AbstractMutantServant implements IServant, Shearable,
-        net.minecraft.world.entity.OwnableEntity, RangedAttackMob {
+        net.minecraft.world.entity.OwnableEntity, RangedAttackMob, com.Polarice3.Goety.api.entities.IGolem {
 
     public static final int THROW_DURATION_TICKS = 20;
 

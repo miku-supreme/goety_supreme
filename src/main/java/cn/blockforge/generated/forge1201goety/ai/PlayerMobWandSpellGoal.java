@@ -264,11 +264,9 @@ public final class PlayerMobWandSpellGoal extends Goal {
         if (!mob.hasArcaneScroll()) {
             return probeCanUse("没有奥术卷轴", false);
         }
-        // 手上没魔杖、但储物栏里有时，先换一把上来，否则 resolveLayout 永远是 NONE
-        PlayerMobWandArsenal.ensureWandInHand(mob);
         Layout layout = resolveLayout();
         if (layout == Layout.NONE) {
-            return probeCanUse("layout=NONE（手上/栏里都没有可用魔杖）", false);
+            return probeCanUse("背包魔杖只在可施放时暂借",storedCast()!=null);
         }
         if (mob.escapePartingShotTarget() != null) {
             return probeCanUse("脱战回马枪目标存在", true);
@@ -349,6 +347,7 @@ public final class PlayerMobWandSpellGoal extends Goal {
     @Override
     public void stop() {
         interruptCast();
+        mob.returnBorrowedWand();
         mob.stopWandShield();
         mob.setCastingHand(-1);
         mob.getNavigation().stop();
@@ -372,6 +371,14 @@ public final class PlayerMobWandSpellGoal extends Goal {
         }
         if (maneuverSettleTicks > 0) {
             maneuverSettleTicks--;
+        }
+        if(state==State.IDLE && resolveLayout()==Layout.NONE) {
+            var choice=storedCast();
+            if(choice==null || !mob.borrowWand(choice.wand()))return;
+            boolean started=false;
+            try { started=beginCast(choice.entry(),resolveLayout()); }
+            finally {if(!started)mob.returnBorrowedWand();}
+            return;
         }
         if (state == State.IDLE && mob.escapePartingShotTarget() != null) {
             handleEscapePartingShot();
@@ -483,6 +490,30 @@ public final class PlayerMobWandSpellGoal extends Goal {
                 tickStrafe(target);
             }
         }
+    }
+
+    private PlayerMobWandArsenal.Candidate storedCast() {
+        if(mob.tickCount<nextStoredCastTick)return null;
+        if(mob.isUsingItem() || mob.isMeleeWandMode() || mob.isCastingWand() || !mob.hasArcaneScroll()
+                || mob.isWandCasterSetup() || mob.getTrueOwner()==null)return null;
+        LivingEntity target=mob.getTarget();
+        boolean fighting=target!=null && target.isAlive() && mob.isValidCombatTargetForGoal(target);
+        LivingEntity owner=master();
+        PlayerMobWandArsenal.Candidate fallback=null;
+        for(var candidate:PlayerMobWandArsenal.candidates(mob,entry->
+                (entry.isHeal() || fighting && !entry.isDisplacement() && !entry.isUtility())
+                && isUsable(entry,fighting?target:null))) {
+            FocusEntry entry=candidate.entry();
+            if(!entry.isHeal() && (!mob.getSensing().hasLineOfSight(target) || mob.distanceTo(target)<=MELEE_REACH))continue;
+            if(owner instanceof Player player && !player.isCreative()) {
+                try(var context=cn.blockforge.generated.goetysupreme.util.PlayerMobWandFocusContext.use(candidate.wand(),entry.stack())) {
+                    if(!SEHelper.getSoulsAmount(player,Math.max(0,entry.spell().soulCost(owner,candidate.wand()))))continue;
+                }
+            }
+            if(entry.isHeal())return candidate;
+            if(fallback==null)fallback=candidate;
+        }
+        return fallback;
     }
 
     private boolean castOne(LivingEntity target, Layout layout) {
@@ -1577,7 +1608,11 @@ public final class PlayerMobWandSpellGoal extends Goal {
 
     void interruptCast() { PlayerMobWandCastFinish.interruptCast(this); }
 
-    void resetCast() { PlayerMobWandCastFinish.resetCast(this); }
+    int nextStoredCastTick;
+    void resetCast() {
+        PlayerMobWandCastFinish.resetCast(this);
+        mob.returnBorrowedWand();
+    }
 
     Set<String> beneficialEffectIds() { return PlayerMobWandLocomotion.beneficialEffectIds(this); }
 

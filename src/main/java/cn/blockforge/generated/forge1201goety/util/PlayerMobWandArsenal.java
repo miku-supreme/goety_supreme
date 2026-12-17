@@ -165,25 +165,9 @@ public final class PlayerMobWandArsenal {
                 || ItemStack.isSameItemSameTags(mob.getOffhandItem(), want)) {
             return true;
         }
-        EquipmentSlot target = mob.getOffhandItem().getItem() instanceof ShieldItem
+        EquipmentSlot target = mob.getMainHandItem().getItem() instanceof IWand || mob.getOffhandItem().getItem() instanceof ShieldItem
                 ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND;
         return equipWandTo(mob, want, target);
-    }
-
-    /** 手上没有魔杖、但储物栏里有时，先把一把换到手上（否则施法链路进不去）。 */
-    public static boolean ensureWandInHand(PlayerMobServant mob) {
-        if (mob.getMainHandItem().getItem() instanceof IWand
-                || mob.getOffhandItem().getItem() instanceof IWand) {
-            return true;
-        }
-        for (ItemStack wand : wands(mob)) {
-            // 先试副手（保住主手武器），副手换不了再试主手
-            if (equipWandTo(mob, wand, EquipmentSlot.OFFHAND)
-                    || equipWandTo(mob, wand, EquipmentSlot.MAINHAND)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /** 把储物栏里的某把魔杖与指定手位交换。 */
@@ -201,8 +185,10 @@ public final class PlayerMobWandArsenal {
             return false;
         }
         ItemStack old = mob.getItemBySlot(target);
+        ItemStack selected=storage.getItem(slot);
         storage.setItem(slot, old);
-        mob.setItemSlot(target, want.copy());
+        mob.setItemSlot(target, selected);
+        mob.markEquipDropOnDeath(target);
         return true;
     }
 }

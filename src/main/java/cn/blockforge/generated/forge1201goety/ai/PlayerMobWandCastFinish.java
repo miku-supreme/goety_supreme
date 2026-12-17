@@ -202,6 +202,7 @@ final class PlayerMobWandCastFinish {
             goal.maneuverSettleOnComplete = 0;
         }
         goal.gapTicks = goal.MIN_GAP_TICKS + goal.mob.getRandom().nextInt(goal.MAX_GAP_TICKS - goal.MIN_GAP_TICKS + 1);
+        goal.nextStoredCastTick=goal.mob.tickCount+goal.gapTicks;
         goal.state = State.GAP;
         if (partingEscape) {
             goal.burstAwayFrom(goal.mob.nearestThreat(goal.mob.getTarget(), goal.THREAT_SCAN_RADIUS));

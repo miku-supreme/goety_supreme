@@ -34,6 +34,7 @@ public class ScorchbackQuillRenderer extends EntityRenderer<ScorchbackQuill> {
     @Override
     public void render(ScorchbackQuill entity, float entityYaw, float partialTick, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight) {
+        if(entity.isRemoved() || entity.getFuse()==0) return;
         this.renderTrail(entity, partialTick, poseStack, buffer);
         poseStack.pushPose();
         float yaw = Mth.rotLerp(partialTick, entity.yRotO, entity.getYRot());
@@ -43,7 +44,7 @@ public class ScorchbackQuillRenderer extends EntityRenderer<ScorchbackQuill> {
         if (entity.isEmbedded()) {
             float elapsed = ScorchbackQuill.FUSE_TICKS - entity.getFuse() + partialTick;
             float wobble = Math.max(0.0F, 5.0F - elapsed) * Mth.sin(elapsed * 2.8F);
-            poseStack.mulPose(Axis.ZP.rotationDegrees(wobble));
+            poseStack.mulPose(Axis.XP.rotationDegrees(wobble));
         }
         poseStack.scale(0.85F, 0.85F, 0.85F);
         if(entity.isEmbedded()) poseStack.translate(0,0,-0.85);
@@ -54,22 +55,23 @@ public class ScorchbackQuillRenderer extends EntityRenderer<ScorchbackQuill> {
         super.render(entity, entityYaw, partialTick, poseStack, buffer, packedLight);
     }
 
-    // 原创棱锥：局部 +Z 指向速度，暗岩外壳包住炽热的纵向裂缝。
+    // 方截面像素刺，沿局部 +Z 逐阶收尖。外壳写深度，发光像素只覆盖岩缝。
+    private static final ResourceLocation PIXELS=ResourceLocation.fromNamespaceAndPath(GeneratedMod.MOD_ID,
+            "textures/entity/scorchback/quill_steps.png");
     private static void drawSpike(PoseStack.Pose pose, MultiBufferSource buffers,float heat) {
-        var out=ClientMissileEffects.effects(buffers);
-        for(int i=0;i<6;i++) {
-            double a=i*Math.PI/3;
-            Vec3 axis=new Vec3(Math.cos(a),Math.sin(a),0);
-            Vec3 side=new Vec3(-Math.sin(a),Math.cos(a),0);
-            Vec3 base=axis.scale(0.15).add(0,0,-0.35);
-            Vec3 tip=new Vec3(0,0,1);
-            int color=(i&1)==0?0x8F3520:0x431C22;
-            ClientMissileEffects.strip(pose,out,base,tip,side,side,0.11,0,1,1,color,5,0.15F,0.85F);
-            ClientMissileEffects.strip(pose,out,base,new Vec3(0,0,-0.85),side,side,0.11,0,1,1,0x321522,5,0.15F,0.85F);
-            ClientMissileEffects.strip(pose,out,base.add(axis.scale(0.02)),tip,side,side,0.035,0,heat,1,0xFF8A00,2,0,1);
-            if((i&1)==0) ClientMissileEffects.strip(pose,out,base,axis.scale(0.35).add(0,0,-0.68),side,side,
-                    0.11,0,1,1,0xE0561B,5,0.15F,0.85F);
+        var out=buffers.getBuffer(RenderType.entityCutoutNoCull(PIXELS));
+        for(var step:STEPS) step.compile(pose,out,LightTexture.FULL_BRIGHT,OverlayTexture.NO_OVERLAY,1,0.65F+heat*0.35F,1,1);
+    }
+    private static final java.util.List<net.minecraft.client.model.geom.ModelPart.Cube> STEPS=buildSpike();
+    private static java.util.List<net.minecraft.client.model.geom.ModelPart.Cube> buildSpike(){
+        var cubes=new java.util.ArrayList<net.minecraft.client.model.geom.ModelPart.Cube>();
+        int[][] steps={{-14,4,4},{-10,6,6},{-4,5,5},{1,5,4},{6,5,3},{11,3,2},{14,2,1}};
+        for(int[] s:steps){
+            float half=s[2]*0.5F;
+            cubes.add(new net.minecraft.client.model.geom.ModelPart.Cube(0,s[0]+14,-half,-half,s[0],s[2],s[2],s[1],
+                    0,0,0,false,32,48,java.util.EnumSet.allOf(net.minecraft.core.Direction.class)));
         }
+        return cubes;
     }
 
     private void renderTrail(ScorchbackQuill entity, float partialTick, PoseStack poses,

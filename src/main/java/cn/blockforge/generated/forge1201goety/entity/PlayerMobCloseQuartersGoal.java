@@ -24,6 +24,8 @@ public final class PlayerMobCloseQuartersGoal extends PlayerMobMeleeAttackGoal {
     private int stowedSlot = -1;
 
     private boolean swapped;
+    private boolean wasExternal;
+    private ItemStack borrowed=ItemStack.EMPTY;
 
     public PlayerMobCloseQuartersGoal(PlayerMobServant servant, double speed) {
         super(servant, speed, true);
@@ -108,11 +110,14 @@ public final class PlayerMobCloseQuartersGoal extends PlayerMobMeleeAttackGoal {
         if (melee.isEmpty()) {
             return;
         }
-        this.stowedRanged = this.servant.getMainHandItem().copy();
+        this.stowedRanged = this.servant.getMainHandItem();
+        this.borrowed=melee;
+        this.wasExternal=servant.wasExternalEquipment(EquipmentSlot.MAINHAND);
         this.stowedSlot = slot;
         // 把原来的远程武器先寄存进那个格子，再把这把近战武器拿到手上。
-        storage.setItem(slot, this.stowedRanged.isEmpty() ? ItemStack.EMPTY : this.stowedRanged.copy());
+        storage.setItem(slot, this.stowedRanged);
         this.servant.setItemSlot(EquipmentSlot.MAINHAND, melee);
+        servant.markExternalEquipment(EquipmentSlot.MAINHAND);
         this.swapped = true;
     }
 
@@ -123,6 +128,12 @@ public final class PlayerMobCloseQuartersGoal extends PlayerMobMeleeAttackGoal {
         this.swapped = false;
         SimpleContainer storage = this.servant.getServantStorage();
         ItemStack held = this.servant.getMainHandItem();
+        if(held!=borrowed && !held.isEmpty()) {
+            borrowed=stowedRanged=ItemStack.EMPTY;
+            stowedSlot=-1;
+            return;
+        }
+        borrowed=ItemStack.EMPTY;
         if (this.stowedRanged.isEmpty()) {
             // 原本空手：把近战武器收进背包，主手恢复空。
             int free = this.firstFreeSlot(storage);
@@ -133,13 +144,14 @@ public final class PlayerMobCloseQuartersGoal extends PlayerMobMeleeAttackGoal {
         } else {
             int slot = this.stowedSlot;
             if (slot < 0 || slot >= storage.getContainerSize()
-                    || !ItemStack.isSameItemSameTags(storage.getItem(slot), this.stowedRanged)) {
+                    || storage.getItem(slot)!=this.stowedRanged) {
                 slot = this.findSlotWith(storage, this.stowedRanged);
             }
             if (slot >= 0) {
-                storage.setItem(slot, held.isEmpty() ? ItemStack.EMPTY : held.copy());
+                storage.setItem(slot,held);
+                this.servant.setItemSlot(EquipmentSlot.MAINHAND, this.stowedRanged);
+                if(wasExternal)servant.markExternalEquipment(EquipmentSlot.MAINHAND);
             }
-            this.servant.setItemSlot(EquipmentSlot.MAINHAND, this.stowedRanged.copy());
         }
         this.stowedRanged = ItemStack.EMPTY;
         this.stowedSlot = -1;
@@ -147,7 +159,7 @@ public final class PlayerMobCloseQuartersGoal extends PlayerMobMeleeAttackGoal {
 
     private int findSlotWith(SimpleContainer storage, ItemStack wanted) {
         for (int i = 0; i < storage.getContainerSize(); i++) {
-            if (ItemStack.isSameItemSameTags(storage.getItem(i), wanted)) {
+            if (storage.getItem(i)==wanted && !wanted.isEmpty()) {
                 return i;
             }
         }

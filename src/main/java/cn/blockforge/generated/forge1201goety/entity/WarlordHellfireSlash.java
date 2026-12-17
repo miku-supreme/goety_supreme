@@ -59,7 +59,10 @@ public class WarlordHellfireSlash extends Projectile {
 
     private static final int HELLFIRE_LIFETIME = 140;
 
-    public int animationTime;
+    private float lastRadius;
+    public float interpolatedRadius(float partial) {
+        return lastRadius>0?Mth.lerp(partial,lastRadius,getRadius()):getRadius();
+    }
 
     private static final double HOMING_TURN_RATE = 0.14D;
 
@@ -177,6 +180,7 @@ public class WarlordHellfireSlash extends Projectile {
 
     @Override
     public void tick() {
+        lastRadius=getRadius();
         super.tick();
         this.yRotO = this.getYRot();
         this.xRotO = this.getXRot();

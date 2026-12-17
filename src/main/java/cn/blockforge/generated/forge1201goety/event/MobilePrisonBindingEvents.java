@@ -48,6 +48,9 @@ public final class MobilePrisonBindingEvents {
         if (!(player.level() instanceof ServerLevel level)) {
             return;
         }
+        // 旧版 Goety 没有 PlinthBlock；按实际方块注册名放行原生路石处理。
+        var key=net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(level.getBlockState(stored.pos()).getBlock());
+        if(key!=null && key.getNamespace().equals("goety") && (key.getPath().equals("plinth") || key.getPath().startsWith("plinth_")))return;
         BlockPos anchor = MobilePrisonBlockEntity.findAnchor(level, stored.pos());
         if (anchor == null) {
             event.setCanceled(true);
@@ -55,7 +58,7 @@ public final class MobilePrisonBindingEvents {
                     Component.translatable("info.goety_supreme.prison.bind_not_prison"), true);
             return;
         }
-        golem.setBoundPos(anchor);
+        golem.bindMobilePrison(anchor);
         golem.setWandering(false);
         golem.setStaying(false);
         level.playSound(null, player.getX(), player.getY(), player.getZ(),

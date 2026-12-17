@@ -242,12 +242,46 @@ public class PlayerMobServant extends Summoned
     public static final String NO_DROP_TAG = "GoetySupremeNoDrop";
 
     private static final String PLAYER_EXTERNAL_EQUIPMENT_MASK_TAG = "PlayerMobExternalEquipmentMask";
-    private static final int PLAYER_EXTERNAL_ARMOR_MASK = (1 << 2) | (1 << 3) | (1 << 4) | (1 << 5);
+    private static final int EXTERNAL_SLOTS = (1 << 6)-1;
     private int playerExternalEquipmentMask;
+    private int borrowedSlot=-1;
+    private ItemStack borrowedWand=ItemStack.EMPTY, parkedHand=ItemStack.EMPTY;
+    private boolean parkedExternal;
+    private float parkedChance;
+    boolean eatWeaponExternal;
+
+    public boolean borrowWand(ItemStack wand) {
+        if(borrowedSlot>=0 || isUsingItem() || eatingBite || potions.busy() || isWandCasterSetup())return false;
+        int slot=storage.findStorageIndex(s->s==wand);
+        if(slot<0 || slot>=getActiveStorageSize() || !GoetyStaffGuard.isGoetyStaff(wand))return false;
+        borrowedSlot=slot;
+        parkedHand=getMainHandItem();
+        parkedChance=getEquipmentDropChance(EquipmentSlot.MAINHAND);
+        parkedExternal=wasExternalEquipment(EquipmentSlot.MAINHAND);
+        borrowedWand=wand;
+        servantStorage.setItem(slot,parkedHand);
+        setItemSlot(EquipmentSlot.MAINHAND,wand);
+        markEquipDropOnDeath(EquipmentSlot.MAINHAND);
+        return true;
+    }
+
+    public void returnBorrowedWand() {
+        if(borrowedSlot<0)return;
+        // 玩家编辑过槽位时，不能用旧快照覆盖新物品。
+        if(getMainHandItem()==borrowedWand && servantStorage.getItem(borrowedSlot)==parkedHand) {
+            servantStorage.setItem(borrowedSlot,borrowedWand);
+            setItemSlot(EquipmentSlot.MAINHAND,parkedHand);
+            setDropChance(EquipmentSlot.MAINHAND,hasArcaneScroll()?0:parkedChance);
+            if(parkedExternal)markExternalEquipment(EquipmentSlot.MAINHAND);
+        }
+        borrowedSlot=-1;
+        borrowedWand=parkedHand=ItemStack.EMPTY;
+    }
 
     private static int playerExternalEquipmentBit(EquipmentSlot slot) {
         return switch (slot) {
-            case MAINHAND, OFFHAND -> 0;
+            case MAINHAND -> 1;
+            case OFFHAND -> 1 << 1;
             case HEAD -> 1 << 2;
             case CHEST -> 1 << 3;
             case LEGS -> 1 << 4;
@@ -255,11 +289,11 @@ public class PlayerMobServant extends Summoned
         };
     }
 
-    private boolean wasExternalEquipment(EquipmentSlot slot) {
+    boolean wasExternalEquipment(EquipmentSlot slot) {
         return (this.playerExternalEquipmentMask & playerExternalEquipmentBit(slot)) != 0;
     }
 
-    private void markExternalEquipment(EquipmentSlot slot) {
+    void markExternalEquipment(EquipmentSlot slot) {
         this.playerExternalEquipmentMask |= playerExternalEquipmentBit(slot);
     }
 
@@ -653,6 +687,7 @@ public class PlayerMobServant extends Summoned
     @Override
     public void aiStep() {
         if (!level().isClientSide) {
+            if(isAlive() && level() instanceof ServerLevel server) tickHealingCharm(server);
             ensureMobName();
             if (this.hasArcaneScroll()) {
                 this.tickArcaneScroll();
@@ -725,6 +760,18 @@ public class PlayerMobServant extends Summoned
         ServantTeleportHelper.tick(this);
     }
 
+    private void tickHealingCharm(ServerLevel server) {
+        // 和 Goety ICharmUser 一样只激活一件，对原栈推进冷却和扣魂，不把护符放到手里。
+        for(int i=-2;i<getActiveStorageSize();i++) {
+            ItemStack stack=i==-2?getMainHandItem():i==-1?getOffhandItem():servantStorage.getItem(i);
+            if(stack.getItem() instanceof com.Polarice3.Goety.common.items.magic.SoulHealer charm) {
+                charm.charmTick(stack);
+                if(charm.mobShouldUse(server,this,stack)) charm.mobUse(server,this,stack);
+                return;
+            }
+        }
+    }
+
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         ItemStack held = player.getItemInHand(hand);
@@ -740,6 +787,15 @@ public class PlayerMobServant extends Summoned
             }
             return InteractionResult.sidedSuccess(level().isClientSide);
         }
+        if(held.getItem() instanceof com.Polarice3.Goety.common.items.magic.SoulHealer && player.getUUID().equals(getOwnerId())) {
+            if(!level().isClientSide) {
+                int free=storage.findStorageIndex(ItemStack::isEmpty);
+                if(free<0 || free>=getActiveStorageSize())return InteractionResult.FAIL;
+                servantStorage.setItem(free,held.copyWithCount(1));
+                if(!player.getAbilities().instabuild)held.shrink(1);
+            }
+            return InteractionResult.sidedSuccess(level().isClientSide);
+        }
         EquipmentSlot slot = equipmentSlotForGift(held);
         if (slot == null || getOwnerId() == null || !getOwnerId().equals(player.getUUID())) {
             return super.mobInteract(player, hand);
@@ -752,22 +808,25 @@ public class PlayerMobServant extends Summoned
         }
 
         if (!level().isClientSide) {
+            if(slot.getType()==EquipmentSlot.Type.HAND) {
+                if(eatingBite || potions.busy() || isCastingWand())return InteractionResult.FAIL;
+                returnBorrowedWand();
+            }
             ItemStack previous = getItemBySlot(slot).copy();
             boolean previousExternal = wasExternalEquipment(slot);
             float previousDropChance = getEquipmentDropChance(slot);
             int given = slot.getType() == EquipmentSlot.Type.ARMOR ? 1 : held.getCount();
             ItemStack equipped = held.copyWithCount(given);
             setItemSlot(slot, equipped);
-            markEquipDropOnDeath(slot);
 
             if (!player.getAbilities().instabuild) {
                 held.shrink(given);
             }
-            if (previousExternal && !RingServantGear.isRingGear(previous)) {
-                player.getInventory().placeItemBackInInventory(previous);
-            } else {
-                RingServantGear.returnReplaced(player, previous, previousDropChance);
+            if (!isNoDrop(previous) && !RingServantGear.isRingGear(previous)) {
+                if(previousExternal) player.getInventory().placeItemBackInInventory(previous);
+                else RingServantGear.returnReplaced(player, previous, previousDropChance);
             }
+            markEquipDropOnDeath(slot);
 
             Equipable equipable = Equipable.get(equipped);
             playSound(equipable == null ? SoundEvents.ITEM_PICKUP : equipable.getEquipSound(), 1.0F, 1.0F);
@@ -2218,10 +2277,9 @@ public class PlayerMobServant extends Summoned
     }
 
     public void markEquipDropOnDeath(EquipmentSlot slot) {
-        setGuaranteedDrop(slot);
-        if (slot.getType() == EquipmentSlot.Type.ARMOR) {
-            markExternalEquipment(slot);
-        }
+        if(!hasArcaneScroll())setGuaranteedDrop(slot);
+        else setDropChance(slot,0.0F);
+        markExternalEquipment(slot);
     }
 
     public int getGuiFoodLevel() {
@@ -2438,7 +2496,13 @@ public class PlayerMobServant extends Summoned
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
-        tag.putInt(PLAYER_EXTERNAL_EQUIPMENT_MASK_TAG, playerExternalEquipmentMask & PLAYER_EXTERNAL_ARMOR_MASK);
+        tag.putInt(PLAYER_EXTERNAL_EQUIPMENT_MASK_TAG, playerExternalEquipmentMask & EXTERNAL_SLOTS);
+        tag.putBoolean("PlayerMobHandSources",true);
+        if(borrowedSlot>=0 && getMainHandItem()==borrowedWand && servantStorage.getItem(borrowedSlot)==parkedHand){
+            tag.putInt("BorrowedWandSlot",borrowedSlot);
+            tag.putBoolean("ParkedHandExternal",parkedExternal);
+            tag.putFloat("ParkedHandChance",parkedChance);
+        }
         tag.putBoolean("PlayerMobSurvivalInit", survivalInitialized);
         tag.putBoolean("PlayerMobStarterFoodGiven", starterFoodGiven);
         tag.putInt("PlayerMobEatCooldown", eatRestartCooldown);
@@ -2463,13 +2527,19 @@ public class PlayerMobServant extends Summoned
             CompoundTag stashTag = new CompoundTag();
             eatWeaponStash.save(stashTag);
             tag.put("PlayerMobEatStash", stashTag);
+            tag.putBoolean("PlayerMobEatExternal",eatWeaponExternal);
         }
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-        playerExternalEquipmentMask = tag.getInt(PLAYER_EXTERNAL_EQUIPMENT_MASK_TAG) & PLAYER_EXTERNAL_ARMOR_MASK;
+        playerExternalEquipmentMask = tag.getInt(PLAYER_EXTERNAL_EQUIPMENT_MASK_TAG) & EXTERNAL_SLOTS;
+        for(EquipmentSlot hand:new EquipmentSlot[]{EquipmentSlot.MAINHAND,EquipmentSlot.OFFHAND}) {
+            ItemStack old=getItemBySlot(hand);
+            if(!old.isEmpty() && !RingServantGear.isRingGear(old) && !isNoDrop(old)
+                    && (getEquipmentDropChance(hand)>1 || (!tag.getBoolean("PlayerMobHandSources") && GoetyStaffGuard.isGoetyStaff(old))))markExternalEquipment(hand);
+        }
         survivalInitialized = tag.getBoolean("PlayerMobSurvivalInit");
         starterFoodGiven = tag.getBoolean("PlayerMobStarterFoodGiven");
         eatRestartCooldown = Math.max(0, tag.getInt("PlayerMobEatCooldown"));
@@ -2487,11 +2557,22 @@ public class PlayerMobServant extends Summoned
                 }
             }
         }
+        borrowedSlot=-1;
+        if(tag.contains("BorrowedWandSlot") && GoetyStaffGuard.isGoetyStaff(getMainHandItem())) {
+            int slot=tag.getInt("BorrowedWandSlot");
+            if(slot>=0 && slot<getActiveStorageSize()) {
+                borrowedSlot=slot;
+                borrowedWand=getMainHandItem(); parkedHand=servantStorage.getItem(slot);
+                parkedExternal=tag.getBoolean("ParkedHandExternal"); parkedChance=tag.getFloat("ParkedHandChance");
+                returnBorrowedWand();
+            }
+        }
         if (tag.contains("PlayerMobFood", Tag.TAG_COMPOUND)) {
             servantFood.readAdditionalSaveData(tag.getCompound("PlayerMobFood"));
         }
         if (tag.contains("PlayerMobEatStash", Tag.TAG_COMPOUND)) {
             eatWeaponStash = ItemStack.of(tag.getCompound("PlayerMobEatStash"));
+            eatWeaponExternal=tag.getBoolean("PlayerMobEatExternal") || (!tag.getBoolean("PlayerMobHandSources") && GoetyStaffGuard.isGoetyStaff(eatWeaponStash));
             if (!eatWeaponStash.isEmpty()) {
                 eatingBite = true;
             }

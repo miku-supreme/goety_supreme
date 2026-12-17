@@ -180,7 +180,7 @@
   "entity.goety_supreme.zombie_servant": "zombie servant",
   "info.goety_supreme.magma_golem.recovery": "Lava recovery: %s",
   "info.goety_supreme.mobile_prison.no_space": "The mobile prison needs a clear 3x3x3 area to unfold",
-  "info.goety_supreme.prison.bind_not_prison": "The prison golem only binds to a mobile prison",
+  "info.goety_supreme.prison.bind_not_prison": "Select a mobile prison or a cursed plinth",
   "info.goety_supreme.servant.already_embedded": "This servant already has a Raging Star embedded",
   "info.goety_supreme.servant.has_lifespan": "The Raging Star cannot be given to a servant with a lifespan",
   "info.goety_supreme.servant.already_arcane": "This servant has already learned the Arcane Scroll",

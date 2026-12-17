@@ -368,6 +368,7 @@ final class PlayerMobServantFood {
         }
         mob.stopShieldGuard();
         mob.eatWeaponStash = mob.getItemBySlot(EquipmentSlot.MAINHAND);
+        mob.eatWeaponExternal=mob.wasExternalEquipment(EquipmentSlot.MAINHAND);
         mob.setItemSlot(EquipmentSlot.MAINHAND, food);
         mob.startUsingItem(InteractionHand.MAIN_HAND);
         mob.eatingBite = true;
@@ -476,14 +477,22 @@ final class PlayerMobServantFood {
         }
         ItemStack hand = mob.getItemBySlot(EquipmentSlot.MAINHAND);
         if (!hand.isEmpty() && hand.isEdible()) {
-            mob.addStackToStorage(hand.copy());
+            ItemStack remainder=hand.copy();
+            if(!mob.addStackToStorage(remainder))mob.spawnAtLocation(remainder);
         }
         restoreEatWeapon();
         startEatCooldown();
     }
 
     void restoreEatWeapon() {
-        mob.setItemSlot(EquipmentSlot.MAINHAND, mob.eatWeaponStash);
+        ItemStack current=mob.getMainHandItem();
+        if(!current.isEmpty() && !current.isEdible()) {
+            if(!mob.addStackToStorage(mob.eatWeaponStash))mob.spawnAtLocation(mob.eatWeaponStash);
+        } else {
+            mob.setItemSlot(EquipmentSlot.MAINHAND, mob.eatWeaponStash);
+            if(mob.eatWeaponExternal)mob.markExternalEquipment(EquipmentSlot.MAINHAND);
+        }
+        mob.eatWeaponExternal=false;
         mob.eatWeaponStash = ItemStack.EMPTY;
     }
 }
