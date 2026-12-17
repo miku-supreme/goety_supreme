@@ -84,7 +84,7 @@ public class ReaperSpinRenderer extends EntityRenderer<ReaperSpinEntity> {
                 bladeRadius,bladeAngle+i*Math.PI,Math.PI*0.85,0.15,0x139293,0xA2FFFF,0.9F);
         poseStack.mulPose(Axis.ZP.rotationDegrees(FLATTEN_DEGREES));
         poseStack.translate(-ROOT_X-PIVOT_X,-ROOT_Y-PIVOT_Y,-ROOT_Z-PIVOT_Z);
-        VertexConsumer consumer = bufferSource.getBuffer(RenderType.entityTranslucent(TEXTURE));
+        VertexConsumer consumer = bufferSource.getBuffer(RenderType.entityTranslucentEmissive(TEXTURE,false));
         this.model.setupAnim(spin, 0.0F, 0.0F, spin.tickCount + partialTick, 0.0F, 0.0F);
         this.model.renderToBuffer(poseStack, consumer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
                 1.0F, 1.0F, 1.0F, ALPHA);

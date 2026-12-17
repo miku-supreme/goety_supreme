@@ -46,7 +46,7 @@ public final class AbstractGreenSmithGoals {
             this.mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
             double distSqr = this.mob.distanceToSqr(target);
             if (!this.mob.isFieldActive()) {
-                if (distSqr > AbstractGreenSmith.MELEE_RANGE_SQR) {
+                if (distSqr > AbstractGreenSmith.MELEE_RANGE_SQR || !mob.hasLineOfSight(target)) {
                     this.mob.getNavigation().moveTo(target, 1.0D);
                 } else {
                     this.mob.getNavigation().stop();
@@ -89,6 +89,11 @@ public final class AbstractGreenSmithGoals {
             }
             this.mob.spellPickCooldown = 5;
             this.mob.pendingSpell = this.mob.pickWeightedSpell();
+            if(!mob.hasLineOfSight(target) && (mob.pendingSpell==AbstractGreenSmith.SPELL_LASER
+                    || mob.pendingSpell==AbstractGreenSmith.SPELL_WIND)) {
+                mob.pendingSpell=AbstractGreenSmith.SPELL_NONE;
+                return false;
+            }
             return this.mob.pendingSpell != AbstractGreenSmith.SPELL_NONE;
         }
 

@@ -55,6 +55,7 @@ public final class ClientMissileEffects {
         final boolean bolt, strong, snow;
         boolean spirit, grave;
         int special;
+        Entity arrow;
         Flight(Entity e) {
             bolt=e instanceof NecroBolt; strong=e instanceof EnhancedWitherSkull;
             snow=e instanceof AbominableSnowGolemSnowBlock;
@@ -71,6 +72,10 @@ public final class ClientMissileEffects {
         bind(level);
         bursts.add(new Burst(from,clock,cn.blockforge.generated.goetysupreme.entity.NamelessShockwave.RADIUS,
                 rays(level,16),5,to,initial));
+    }
+    public static void thunder(ClientLevel level,Vec3 center,float radius){
+        bind(level);
+        bursts.add(new Burst(center,clock,radius,rays(level,16),6));
     }
 
     private static void bind(ClientLevel level) {
@@ -90,7 +95,9 @@ public final class ClientMissileEffects {
     public static void special(Entity entity,int style){
         if(!(entity.level() instanceof ClientLevel level) || level!=Minecraft.getInstance().level)return;
         bind(level);
-        active.computeIfAbsent(entity,Flight::new).special=style;
+        Flight flight=active.computeIfAbsent(entity,Flight::new);
+        flight.special=style;
+        if(style==5)flight.arrow=entity;
     }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
         if(event.phase!=TickEvent.Phase.END) return;
@@ -119,7 +126,7 @@ public final class ClientMissileEffects {
                 flight.grave=true;
             } else if(e.getClass()==NecroBolt.class && !ShotStyle.is(e,1) && !(((NecroBolt)e).getOwner() instanceof AbstractGreenSmith)) return false;
             if(e.isInvisible()) return true;
-            flight.track.sample(e.getBoundingBox().getCenter());
+            flight.track.sample(flight.arrow==null?e.getBoundingBox().getCenter():arrowCenter(e,1));
             return false;
         });
         fading.removeIf(f->f.track.fade(clock,0)<=0);
@@ -296,6 +303,13 @@ public final class ClientMissileEffects {
         }
     }
 
+    // MutantArrowRenderer 首支箭的平移、YP/XP 旋转、缩放和模型根部 24 像素偏移。
+    static Vec3 arrowCenter(Entity arrow,float partial){
+        float yaw=Mth.lerp(partial,arrow.yRotO,arrow.getYRot())*Mth.DEG_TO_RAD;
+        float pitch=Mth.lerp(partial,arrow.xRotO,arrow.getXRot())*Mth.DEG_TO_RAD;
+        var pivot=new org.joml.Vector3f(0,24F/16*1.2F,0).rotateX(pitch).rotateY(yaw);
+        return arrow.getPosition(partial).add(0,-2.35F,0.5).add(pivot.x,pivot.y,pivot.z);
+    }
     private static void drawFlight(Flight f, RenderLevelStageEvent event, PoseStack.Pose matrix, VertexConsumer out,
                                    Vec3 camera, Vec3 right, Vec3 up, float partial,float time) {
         MissilePath history=f.track;
@@ -309,6 +323,7 @@ public final class ClientMissileEffects {
         int n=history.interpolate(path,camera,partial,near?STEPS:1,fade);
         if(n<2) return;
         if(f.special!=0) {
+            if(f.arrow!=null && !f.arrow.isRemoved())path[0]=arrowCenter(f.arrow,partial).subtract(camera);
             boolean ice=f.special==4;
             Vec3 prev=null;
             for(int i=1;i<n;i++) {
@@ -404,6 +419,25 @@ public final class ClientMissileEffects {
         Vec3 origin=b.center.subtract(camera);
         float fade=1-t, flash=Math.max(0,1-t/0.35F);
         double r=b.radius, expansion=1-fade*fade*fade;
+        if(b.style==6){
+            if(flash>0){
+                sprite(m,out,origin,right,up,r*flash,r*flash,0xB7FFF6,flash,4);
+                Vec3 sky=origin.add(0,r,0);
+                strip(m,out,origin,sky,right,right,r*0.15*flash,0,flash,0,0xFFFFFF,2,0,1);
+            }
+            Vec3 ground=origin.add(0,-1+0.12,0);
+            for(int i=0;i<b.rays.length;i++){
+                double a=i*2*Math.PI/b.rays.length;
+                Vec3 radial=new Vec3(Math.sin(a),0,Math.cos(a)),side=radial.cross(up);
+                Vec3 tip=ground.add(radial.scale(r*expansion));
+                Vec3 tail=ground.add(radial.scale(r*expansion*0.6));
+                Vec3 bend=tail.lerp(tip,0.5).add(side.scale(b.rays[i].x*r*0.12*fade));
+                strip(m,out,tail,bend,up,up,0,0.15*fade,0,fade,0x6AB9AE,2,0,1);
+                strip(m,out,bend,tip,up,up,0.15*fade,0.035,fade,fade,0xB7FFF6,2,0,1);
+                sprite(m,out,tip,right,up,0.28*fade,0.28*fade,0xB7FFF6,fade,4);
+            }
+            return;
+        }
         if(b.style==4) {
             if(flash>0)sprite(m,out,origin,right,up,r*flash,r*flash,0xF0FBFF,flash,4);
             for(Vec3 ray:b.rays) {

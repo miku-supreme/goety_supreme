@@ -17,11 +17,6 @@ public abstract class GoetyPlinthMixin {
         if (result.getReturnValueZ() || entity == null) return;
         var id = ForgeRegistries.ENTITY_TYPES.getKey(entity.getType());
         if (id == null || !"goety_supreme".equals(id.getNamespace())) return;
-        switch (id.getPath()) {
-            case "iron_golem_servant", "snow_golem_servant", "icy_golem", "abominable_snow_golem_servant",
-                    "mutant_snow_golem_servant", "magma_golem", "furnace_golem", "prison_golem", "coal_golem",
-                    "prismarine_golem", "prismarine_soldier", "iron_teeth_servant", "second_rounder_animated_armor_servant"
-                    -> result.setReturnValue(true);
-        }
+        if(cn.blockforge.generated.goetysupreme.compat.PlinthReturnCompat.eligible(id.getPath()))result.setReturnValue(true);
     }
 }

@@ -43,8 +43,9 @@ public class SakuraSpiritSlashRenderer extends EntityRenderer<SakuraSpiritSlashE
         float radius = width * 0.5F*(0.8F+0.2F*fade);
         PoseStack.Pose pose = poseStack.last();
         ResourceLocation bodyFrame = SLASH_FRAMES[slash.animationTime / 4 % SLASH_FRAMES.length];
-        drawSlashQuad(bufferSource.getBuffer(RenderType.entityTranslucent(bodyFrame)),pose,radius,packedLight,fade);
+        ResourceLocation glowFrame=SLASH_FRAMES[(slash.animationTime/6+1)%SLASH_FRAMES.length];
         drawSlashQuad(bufferSource.getBuffer(RenderType.entityTranslucentEmissive(bodyFrame,false)),pose,radius,15728880,fade);
+        drawSlashQuad(bufferSource.getBuffer(RenderType.entityTranslucentEmissive(glowFrame,false)),pose,radius,15728880,fade);
         poseStack.popPose();
         super.render(slash, entityYaw, partialTick, poseStack, bufferSource, packedLight);
     }

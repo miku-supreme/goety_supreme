@@ -84,7 +84,8 @@ public final class RoarWaveParticle extends TextureSheetParticle {
             var wave=new RoarWaveParticle(level, x, y, z, this.sprites,
                     option.r() / 255.0F, option.g() / 255.0F, option.b() / 255.0F);
             if(option.r()==128 && option.g()==128 && option.b()==128 && xSpeed>0 && ySpeed==0 && zSpeed==0) {
-                wave.sizeFactor=(float)xSpeed;
+                // 灰色声纹包传入实时身高。面片尺寸为半宽，最大直径为两倍身高。
+                wave.sizeFactor=(float)xSpeed/MAX_SIZE;
                 wave.quadSize=START_SIZE*wave.sizeFactor;
             }
             return wave;

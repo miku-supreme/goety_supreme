@@ -50,19 +50,20 @@ public final class CombatEdges {
         }
         for(double z=(age*ClientCorruptedLaserParticles.VOID_SHOCK_FORWARD)%4;z<length;z+=4) {
             if(cone && z<BeamSockets.NECK)continue;
-            double pulse=0.34+0.12*Math.sin(phase+z);
+            double factor=cone?BeamSockets.spread(z,length,green):1;
+            double pulse=(0.34+0.12*Math.sin(phase+z))*factor;
             Vec3 cap=Z.scale(z), tail=Z.scale(Math.max(0,z-1.6));
             for(int j=0;j<2;j++) {
                 double theta=phase+z*1.05+j*Math.PI;
                 Vec3 axis=X.scale(Math.cos(theta)).add(Y.scale(Math.sin(theta)));
                 Vec3 side=axis.cross(Z);
-                strip(m,out,tail.add(axis.scale(0.2)),cap.add(axis.scale(pulse)),side,side,0,0.16,0,0.9F,light,2,0,1);
+                strip(m,out,tail.add(axis.scale(0.2*factor)),cap.add(axis.scale(pulse)),side,side,0,0.16*factor,0,0.9F,light,2,0,1);
             }
         }
         for(Vec3 axis:new Vec3[]{X,Y}) {
             for(double z=0;z<length;) {
                 double end=cone && z==0?Math.min(length,BeamSockets.NECK):length;
-                double a=cone?BeamSockets.scale(z):1,b=cone?BeamSockets.scale(end):1;
+                double a=cone?BeamSockets.spread(z,length,green):1,b=cone?BeamSockets.spread(end,length,green):1;
                 strip(m,out,Z.scale(z),Z.scale(end),axis,axis,0.2*a,0.2*b,0.8F,0.8F,light,2,0,1);
                 if(green) strip(m,out,Z.scale(z),Z.scale(end),axis,axis,0.11*a,0.11*b,0.9F,0.9F,0x081608,2,0,1);
                 z=end;

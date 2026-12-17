@@ -46,6 +46,7 @@ public class GreenFireEntity extends Entity {
 
     public void setOwner(@Nullable LivingEntity owner) {
         this.ownerUuid = owner == null ? null : owner.getUUID();
+        cn.blockforge.generated.goetysupreme.util.SpellLineage.remember(this,owner);
     }
 
     @Nullable
@@ -114,6 +115,7 @@ public class GreenFireEntity extends Entity {
         List<LivingEntity> victims = this.level().getEntitiesOfClass(LivingEntity.class, area);
         LivingEntity owner = this.resolveOwner();
         for (LivingEntity victim : victims) {
+            if(cn.blockforge.generated.goetysupreme.util.SpellLineage.protects(this,victim))continue;
             if (victim.getMobType() == MobType.UNDEAD) {
                 continue;
             }

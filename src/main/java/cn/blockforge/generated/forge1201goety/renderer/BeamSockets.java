@@ -74,9 +74,9 @@ public final class BeamSockets {
                 ps.mulPose(com.mojang.math.Axis.XP.rotation((float)-Math.atan2(direction.y,direction.horizontalDistance())));
                 float age=beam.tickCount+partial;
                 var out=buffers.getBuffer(RenderType.eyes(s.texture));
-                tube(ps.last(),out,length,0.34F,age*0.45F,s.green?0xFFFFFF:0x8C1AFF,0.5F);
-                tube(ps.last(),out,length,0.2F,age*0.225F,s.green?0xFFFFFF:0x3359FF,0.8F);
-                if(!s.green)tube(ps.last(),out,length,0.11F,-age*0.45F,0x8C8CFF,0.9F);
+                tube(ps.last(),out,length,0.34F,age*0.45F,s.green?0xFFFFFF:0x8C1AFF,0.5F,s.green);
+                tube(ps.last(),out,length,0.2F,age*0.225F,s.green?0xFFFFFF:0x3359FF,0.8F,s.green);
+                if(!s.green)tube(ps.last(),out,length,0.11F,-age*0.45F,0x8C8CFF,0.9F,false);
                 CombatEdges.laser(ps,buffers,length,age,s.green,hit.getType()==HitResult.Type.BLOCK,true);
                 ps.popPose();
                 CorruptedLaserTrailRenderer.render(beam,partial,ps,buffers,length,start,direction.normalize());
@@ -86,13 +86,18 @@ public final class BeamSockets {
     }
     static final double NECK=1.8;
     static double scale(double z){return 1-(1-0.11/0.34)*Math.max(0,1-z/NECK);}
-    private static void tube(PoseStack.Pose pose,VertexConsumer out,double length,float w,float scroll,int color,float alpha){
+    static double spread(double z,double length,boolean green){
+        if(green)return scale(z);
+        // 绿豆用整段命中距离展开，杖端半宽 0.11，末端对齐命中光晕 0.68。
+        return (0.11+(0.68-0.11)*Math.min(1,z/Math.max(0.05,length)))/0.34;
+    }
+    private static void tube(PoseStack.Pose pose,VertexConsumer out,double length,float w,float scroll,int color,float alpha,boolean green){
         for(double z=0;z<length;) {
             double end=z==0?Math.min(length,NECK):length;
             for(int i=0;i<4;i++)for(int j=0;j<8;j++) {
                 int k=j<4?j:7-j;
                 int corner=(i+((k==1||k==2)?1:0))%4;
-                double d=k<2?z:end;float half=(float)(w*scale(d));
+                double d=k<2?z:end;float half=(float)(w*spread(d,length,green));
                 out.vertex(pose.pose(),corner==0||corner==3?-half:half,corner<2?-half:half,(float)d)
                         .color(color>>16&255,color>>8&255,color&255,(int)(255*alpha))
                         .uv(k==1||k==2?1:0,scroll+(float)(d/1.5)).overlayCoords(OverlayTexture.NO_OVERLAY)

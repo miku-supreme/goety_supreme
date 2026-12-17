@@ -621,12 +621,17 @@ public abstract class AbstractSoulReaper extends Summoned {
     }
 
     private void lockCombatLook() {
-        if (!this.isCombatLocked()) {
+        if (level().isClientSide || !this.isCombatLocked()) {
             return;
         }
         LivingEntity target = this.getTarget();
         if (target != null && target.isAlive()) {
             this.getLookControl().setLookAt(target, 30.0F, 30.0F);
+            if(isCasting() || dashing){
+                lookAt(target,30.0F,30.0F);
+                setYHeadRot(getYRot());
+                yBodyRot=getYRot();
+            }
         }
     }
 

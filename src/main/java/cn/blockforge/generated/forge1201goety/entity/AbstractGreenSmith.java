@@ -1473,6 +1473,7 @@ public abstract class AbstractGreenSmith extends Summoned implements UndeadCapeB
         entityData.set(DATA_CAST_TICKS,castLength);
     }
 
+    public int chargeWindow(){return entityData.get(CHARGE_WINDOW);}
     public float chargeFrame(float partial) {
         int window=entityData.get(CHARGE_WINDOW);
         if(window==0 || getCastAnimation()!=CAST_CAST)return -1;

@@ -34,6 +34,8 @@ public final class ModExplosionFriendlyFire {
     @SubscribeEvent
     public static void onDetonate(ExplosionEvent.Detonate event) {
         Explosion explosion = event.getExplosion();
+        event.getAffectedEntities().removeIf(target->SpellLineage.protectedHit(explosion.getDirectSourceEntity(),
+                explosion.getIndirectSourceEntity(),target) || SpellLineage.protects(explosion.getDamageSource().getDirectEntity(),target));
         LivingEntity origin = resolveOrigin(explosion);
         if (origin == null || !isModSource(explosion.getDirectSourceEntity(), origin)) {
             return;
@@ -49,6 +51,10 @@ public final class ModExplosionFriendlyFire {
     @SubscribeEvent
     public static void onLivingAttack(LivingAttackEvent event) {
         Entity direct = event.getSource().getDirectEntity();
+        if(SpellLineage.protectedHit(direct,event.getSource().getEntity(),event.getEntity())){
+            event.setCanceled(true);
+            return;
+        }
         if (!(direct instanceof WitherSkull)) {
             return;
         }

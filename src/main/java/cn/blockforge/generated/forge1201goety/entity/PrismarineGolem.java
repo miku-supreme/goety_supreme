@@ -1128,6 +1128,8 @@ public class PrismarineGolem extends AbstractGolemServant {
         if (this.level() instanceof net.minecraft.server.level.ServerLevel server) {
             com.Polarice3.Goety.utils.ColorUtil color = new com.Polarice3.Goety.utils.ColorUtil(0x6AB9AE);
             // 冲击波：和扫击/践踏同一套口径（Smash ×2 + 风环 + 青绿球爆）。
+            var impact=new Vec3(cx,cy,cz);
+            cn.blockforge.generated.goetysupreme.network.RamFx.thunder(impact,(float)THUNDER_SMASH_RADIUS).send(this);
             server.sendParticles(new com.Polarice3.Goety.client.particles.SmashParticleOption(
                             color, (float) THUNDER_SMASH_RADIUS * 0.6F, 8),
                     cx, cy, cz, 1, 0.0D, 0.0D, 0.0D, 0.0D);

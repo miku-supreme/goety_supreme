@@ -33,6 +33,7 @@ public class ScorchbackSpike extends Entity {
 
     public void setOwner(Scorchback owner) {
         this.ownerId = owner.getUUID();
+        cn.blockforge.generated.goetysupreme.util.SpellLineage.remember(this,owner);
     }
 
     @Override

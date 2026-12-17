@@ -30,7 +30,7 @@ public final class NamelessBoltRenderer extends EntityRenderer<NamelessBeam> {
         ClientMissileEffects.head(pose,buffers,BASE,0.75F);
         ClientMissileEffects.head(pose,buffers,MID,0.75F);
         pose.mulPose(Axis.ZP.rotation(-rotation*0.5F));
-        ClientMissileEffects.head(pose,buffers,TOP,bolt.getGlow*0.75F);
+        ClientMissileEffects.head(pose,buffers,TOP,Math.max(1F,bolt.getGlow)*0.75F);
         pose.popPose();
     }
 }

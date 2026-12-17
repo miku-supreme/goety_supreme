@@ -114,6 +114,7 @@ public class SakuraSpiritServant extends Summoned implements ISakuraSpirit, ISak
         this.goalSelector.addGoal(3, new LookAtPlayerGoal(this, Player.class, 8.0F));
         this.goalSelector.addGoal(3, new RandomLookAroundGoal(this));
         this.followGoal();
+        this.targetSelector.addGoal(0, new cn.blockforge.generated.goetysupreme.ai.ServantOwnerTargetGoal.Hurt<>(this));
         this.targetRetaliateGoal();
         this.targetSelector.addGoal(2, new SummonTargetGoal(this));
     }

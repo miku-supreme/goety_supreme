@@ -1292,6 +1292,8 @@ new Keyframe(1.0F, KeyframeAnimations.degreeVec(0.0F, 0.0F, -70.0F), AnimationCh
     private static final class PoseHistory {
         float[][] last, from;
         float started;
+        float clipStart;
+        int window;
         int cast = -1;
         boolean moving;
     }
@@ -1337,6 +1339,12 @@ new Keyframe(1.0F, KeyframeAnimations.degreeVec(0.0F, 0.0F, -70.0F), AnimationCh
         boolean moving = entity.isMovingForAnimation();
         int cast = entity.getCastAnimation();
         PoseHistory history=histories.computeIfAbsent(entity, ignored -> new PoseHistory());
+        int window=entity.chargeWindow();
+        if(cast!=history.cast || window!=history.window){
+            int length=cast==AbstractGreenSmith.CAST_FORWARD?80:window>0?window+20:Math.max(60,-window);
+            history.clipStart=entity.tickCount-Math.max(0,length-entity.getCastAnimationTick());
+            history.window=window;
+        }
         if (cast != history.cast || (cast == AbstractGreenSmith.CAST_NONE && moving != history.moving)) {
             float[][] spare=history.from;
             history.from=history.last;
@@ -1360,12 +1368,15 @@ new Keyframe(1.0F, KeyframeAnimations.degreeVec(0.0F, 0.0F, -70.0F), AnimationCh
                 case AbstractGreenSmith.CAST_SUMMON ->
                         this.animate(entity.castAnimationState, SUMMON, ageInTicks);
                 case AbstractGreenSmith.CAST_CAST -> {
-                    float frame=entity.chargeFrame(ageInTicks-entity.tickCount);
+                    // 仅入段对表，后续连续采样客户端时钟，避免同步包停顿后跳帧。
+                    float elapsed=Math.max(0,ageInTicks-history.clipStart);
+                    float frame=window==0?-1:window<0?Math.min(45,elapsed*45/-window):
+                            elapsed<window?elapsed*40/window:Math.min(60,40+elapsed-window);
                     if(frame<0)this.animate(entity.castAnimationState,CAST,ageInTicks);
                     else KeyframeAnimations.animate(this,CAST,(long)(frame*50),1,new org.joml.Vector3f());
                 }
                 case AbstractGreenSmith.CAST_FORWARD -> {
-                    float frame=Math.max(0,80-entity.getCastAnimationTick()+ageInTicks-entity.tickCount);
+                    float frame=Mth.clamp(ageInTicks-history.clipStart,0,80);
                     KeyframeAnimations.animate(this,CAST_FORWARD,(long)(frame*50),1,new org.joml.Vector3f());
                 }
                 case AbstractGreenSmith.CAST_WIND ->

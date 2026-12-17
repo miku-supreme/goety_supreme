@@ -37,6 +37,7 @@ public class CorrosiveSnowCloudServantEntity extends Entity {
 
     public void setOwner(LivingEntity owner) {
         this.owner = owner;
+        cn.blockforge.generated.goetysupreme.util.SpellLineage.remember(this,owner);
     }
 
     public void setDuration(int ticks) {
@@ -91,7 +92,8 @@ public class CorrosiveSnowCloudServantEntity extends Entity {
             int amplitude = Math.max(0, (int) Math.ceil(this.spellLevel / 2.0D) - 1);
             MobEffect corrosive = jerotesCorrosive();
             for (LivingEntity victim : server.getEntitiesOfClass(LivingEntity.class, area)) {
-                if (victim == this.owner || this.owner.isAlliedTo(victim)) {
+                if (victim == this.owner || this.owner.isAlliedTo(victim)
+                        || cn.blockforge.generated.goetysupreme.util.SpellLineage.protects(this,victim)) {
                     continue;
                 }
                 if (victim.distanceToSqr(this) > 128.0D * 128.0D) {

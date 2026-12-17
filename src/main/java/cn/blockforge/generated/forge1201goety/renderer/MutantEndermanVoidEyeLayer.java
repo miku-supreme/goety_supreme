@@ -26,6 +26,7 @@ public final class MutantEndermanVoidEyeLayer extends RenderLayer<MutantEnderman
         eye=com.Polarice3.Goety.client.render.model.EndersentModel.createBodyLayer().bakeRoot()
                 .getChild("endersent").getChild("upperBody").getChild("ender_eye");
         eye.setPos(0,-8,-3);
+        eye.xScale=eye.yScale=eye.zScale=0.65F;
     }
 
     @Override

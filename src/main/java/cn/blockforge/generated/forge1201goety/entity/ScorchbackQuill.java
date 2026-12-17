@@ -68,6 +68,7 @@ public class ScorchbackQuill extends Entity implements net.minecraftforge.entity
 
     public void launch(Scorchback owner, Vec3 origin, Vec3 target, int volley, int shot) {
         this.ownerId = owner.getUUID();
+        cn.blockforge.generated.goetysupreme.util.SpellLineage.remember(this,owner);
         this.aim = target;
         this.turnAt = this.level().getGameTime() + ScorchbackCombatMath.ASCENT_TICKS;
         this.diving = false;
@@ -81,6 +82,7 @@ public class ScorchbackQuill extends Entity implements net.minecraftforge.entity
 
     public void plant(Scorchback owner, Vec3 ground, float yaw, int lane) {
         this.ownerId = owner.getUUID();
+        cn.blockforge.generated.goetysupreme.util.SpellLineage.remember(this,owner);
         this.setPos(ground.add(0.0D, -0.04D, 0.0D));
         this.setYRot(yaw + (lane - 2) * 14.0F);
         this.setXRot(68.0F + (lane & 1) * 9.0F);

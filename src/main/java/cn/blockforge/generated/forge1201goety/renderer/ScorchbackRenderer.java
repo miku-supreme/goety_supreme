@@ -55,15 +55,16 @@ public class ScorchbackRenderer extends MobRenderer<Scorchback, ScorchbackModel>
             var point=cn.blockforge.generated.goetysupreme.util.ScorchbackCombatMath.localToWorld(
                     cn.blockforge.generated.goetysupreme.util.ScorchbackComboSweep.localPosition(at),
                     net.minecraft.world.phys.Vec3.ZERO,beast.getActionYaw(),scale);
+            point=point.multiply(1.5,1,1.5);
             var outward=point.multiply(1,0,1).normalize();
             if(prev!=null) {
                 for(int side=-1;side<=1;side++) {
-                    var a=prev.add(prior.scale(side*scale*0.3));var b=point.add(outward.scale(side*scale*0.3));
+                    var a=prev.add(prior.scale(side*scale*0.6));var b=point.add(outward.scale(side*scale*0.6));
                     ClientMissileEffects.strip(ps.last(),out,a,b,CombatEdges.Y,CombatEdges.Y,
-                            scale*previous*0.8,scale*w*0.8,opacity*previous*0.55F,opacity*w*0.55F,
+                            scale*previous*1.6,scale*w*1.6,opacity*previous*0.55F,opacity*w*0.55F,
                             side==1?0xFF8A00:0xD25A00,4,0.5F,0.5F);
                 }
-                ClientMissileEffects.strip(ps.last(),out,prev,point,prior,outward,scale*previous,scale*w,
+                ClientMissileEffects.strip(ps.last(),out,prev,point,prior,outward,2*scale*previous,2*scale*w,
                         opacity*previous*0.35F,opacity*w*0.35F,0xFFAE65,4,0.5F,0.5F);
             }
             prev=point;prior=outward;previous=w;

@@ -112,7 +112,6 @@ public class EndermanServant extends Summoned implements IServant, OwnableEntity
 
     private static final int COMBO_RESCAN_INTERVAL = 5;
 
-    private static final int COMBO_STRIKE_INTERVAL = 4;
 
     private static final int COMBO_EXTRA_MAX = 16;
 
@@ -155,7 +154,6 @@ public class EndermanServant extends Summoned implements IServant, OwnableEntity
 
     private final List<LivingEntity> comboQueue = new ArrayList<>();
 
-    private int comboStrikeTicks;
 
     private boolean comboTrailActive;
 
@@ -536,11 +534,7 @@ public class EndermanServant extends Summoned implements IServant, OwnableEntity
             --comboCooldown;
         }
         if (!comboQueue.isEmpty()) {
-            if (comboStrikeTicks > 0) {
-                --comboStrikeTicks;
-                return;
-            }
-            comboStrikeTicks = COMBO_STRIKE_INTERVAL;
+            // 每个服务端游戏刻只取一个目标，不在两次攻击之间插入空刻。
             strikeComboVictim(comboQueue.remove(0));
             if (comboQueue.isEmpty()) {
                 comboRescanTicks = COMBO_RESCAN_WINDOW;
@@ -554,7 +548,6 @@ public class EndermanServant extends Summoned implements IServant, OwnableEntity
                 if (!fresh.isEmpty()) {
                     comboExtraHits += fresh.size();
                     comboQueue.addAll(fresh);
-                    comboStrikeTicks = 0;
                     comboRescanTicks = 0;
                 }
             }
@@ -573,7 +566,6 @@ public class EndermanServant extends Summoned implements IServant, OwnableEntity
         comboExtraHits = 0;
         comboHitIds.clear();
         comboQueue.addAll(findFreshComboVictims(Integer.MAX_VALUE));
-        comboStrikeTicks = 0;
         comboCooldown = COMBO_COOLDOWN;
         comboRescanTicks = 0;
         if (!comboQueue.isEmpty()) {
@@ -587,7 +579,6 @@ public class EndermanServant extends Summoned implements IServant, OwnableEntity
         comboActive = false;
         comboQueue.clear();
         comboRescanTicks = 0;
-        comboStrikeTicks = 0;
         Vec3 origin = comboOrigin;
         String originDim = comboOriginDim;
         comboOrigin = null;
@@ -644,7 +635,6 @@ public class EndermanServant extends Summoned implements IServant, OwnableEntity
                 || victim.level() != level() || RagingStarSupport.isFriendlyUnit(this, victim)) {
             return;
         }
-        comboHitIds.add(victim.getUUID());
         comboTrailActive = true;
         try {
             servantTeleportToEntity(victim);
@@ -652,7 +642,8 @@ public class EndermanServant extends Summoned implements IServant, OwnableEntity
         } finally {
             comboTrailActive = false;
         }
-        doHurtTarget(victim);
+        // 被无敌帧或事件拒绝的攻击仍可参与原有的有限补扫。
+        if (doHurtTarget(victim)) comboHitIds.add(victim.getUUID());
         swing(InteractionHand.MAIN_HAND);
     }
 

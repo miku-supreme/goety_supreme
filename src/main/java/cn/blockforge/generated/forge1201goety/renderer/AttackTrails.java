@@ -46,7 +46,7 @@ public final class AttackTrails {
     private record Dash(MissilePath track,int color,float width) {}
     public static void shortDash(ClientLevel level,Vec3 from,Vec3 to,float width){
         bind(level);
-        MissilePath path=new MissilePath(MissilePath.FADE);
+        MissilePath path=new MissilePath(2*MissilePath.FADE);
         path.sample(from);path.sample(from.lerp(to,0.5));path.sample(to);path.stop(clock);
         fading.add(new Dash(path,0x57FFFF,width));
     }
@@ -81,7 +81,11 @@ public final class AttackTrails {
         int tint=color(e);
         if(tint==0)return;
         bind(level);
-        running.computeIfAbsent(e,key->new Dash(new MissilePath(MissilePath.FADE),tint,key.getBbWidth()));
+        running.computeIfAbsent(e,key->{
+            var path=new MissilePath(2*MissilePath.FADE);
+            path.sample(key.getPosition(0).add(0,key.getBbHeight()*0.5,0));
+            return new Dash(path,tint,key.getBbWidth());
+        });
     }
     static void beam(com.Polarice3.Goety.common.entities.projectiles.CorruptedBeam beam,Vec3 to,boolean green) {
         if(!(beam.level() instanceof ClientLevel level))return;
@@ -152,17 +156,17 @@ public final class AttackTrails {
             Vec3 a=samples[i-1],b=samples[i];
             Vec3 side=MissilePath.side(b.subtract(a).normalize(),a,previous);
             if(previous==null)previous=side;
-            float start=fade*(1-(i-1f)/(n-1)),end=fade*(1-i/(float)(n-1));
-            if(d.color==0x57FFFF){
-                ClientMissileEffects.strip(pose,out,a,b,previous,side,d.width*start*0.5,d.width*end*0.5,
-                        start*0.65F,end*0.65F,0x106E83,2,0,1);
-                ClientMissileEffects.strip(pose,out,a,b,previous,side,d.width*start*0.15,d.width*end*0.15,
-                        start,end,0xBBFFFF,2,0,1);
-            }
+            float p=(i-1f)/(n-1),q=i/(float)(n-1);
+            float start=fade*(1-p*p),end=fade*(1-q*q);
+            boolean reaper=d.color==0x57FFFF;
+            ClientMissileEffects.strip(pose,out,a,b,previous,side,d.width*start,d.width*end,
+                    start,end,reaper?0x106E83:d.color,2,0,1);
+            ClientMissileEffects.strip(pose,out,a,b,previous,side,d.width*start*0.3,d.width*end*0.3,
+                    start,end,reaper?0xBBFFFF:net.minecraft.util.FastColor.ARGB32.lerp(0.5F,d.color,0xFFFFFF),2,0,1);
             for(int sign=-1;sign<=1;sign+=2) {
-                double off=d.width*sign*0.35;
+                double off=d.width*sign*0.7;
                 ClientMissileEffects.strip(pose,out,a.add(previous.scale(off)),b.add(side.scale(off)),previous,side,
-                        d.width*start*0.15,d.width*end*0.15,start*0.65F,end*0.65F,d.color,2,0,1);
+                        d.width*start*0.3,d.width*end*0.3,start,end,d.color,2,0,1);
             }
             previous=side;
         }
