@@ -34,6 +34,8 @@ public final class ClientMissileEffects {
     private static final Map<Entity,Flight> active=new IdentityHashMap<>();
     private static final List<Flight> fading=new ArrayList<>();
     private static final List<Burst> bursts=new ArrayList<>();
+    private static final List<AnnihilationWave> waves=new ArrayList<>();
+    private static final Map<cn.blockforge.generated.goetysupreme.entity.WitherServant,Long> charging=new IdentityHashMap<>();
     private static final int VIOLET=0xA557FF, PALE=0xEFDAFF, INK=0x0B0617;
     private static final int STEPS=3;
     private static final Vec3[] path=new Vec3[MissilePath.LIMIT*STEPS];
@@ -49,7 +51,7 @@ public final class ClientMissileEffects {
 
     private static void bind(ClientLevel level) {
         if (world==level) return;
-        active.clear(); fading.clear(); bursts.clear(); clock=0; world=level;
+        active.clear(); fading.clear(); bursts.clear(); waves.clear(); charging.clear(); clock=0; world=level;
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload e) {
         if(e.getLevel()==world) bind(null);
@@ -81,13 +83,34 @@ public final class ClientMissileEffects {
         });
         fading.removeIf(f->f.track.fade(clock,0)<=0);
         bursts.removeIf(b->clock-b.start>=MissilePath.LIMIT);
+        waves.removeIf(w->clock-w.start>=AnnihilationWave.LIFE);
+        charging.entrySet().removeIf(e->e.getKey().isRemoved() || !e.getKey().isAnnihilating() || clock>=e.getValue());
     }
 
     // 由原版 count=0 粒子包触发，只登记一次；没有额外的游戏实体、爆炸或伤害。
     public static Particle impact(SimpleParticleType type,ClientLevel level,double x,double y,double z,
-                                  double power,double enhanced,double unused) {
+                                  double power,double enhanced,double waveRadius) {
         if(level!=Minecraft.getInstance().level) return null;
         bind(level);
+        if(waveRadius<0) {
+            if(level.getEntity((int)enhanced) instanceof cn.blockforge.generated.goetysupreme.entity.WitherServant caster)
+                charging.put(caster,clock+MissilePath.FADE);
+            return null;
+        }
+        if(waveRadius>0 && Double.isFinite(waveRadius)) {
+            Vec3 center=new Vec3(x,y,z);
+            AnnihilationWave wave=new AnnihilationWave(center,clock,waveRadius,power);
+            waves.add(wave);
+            // 复用头骨的爆裂材质和时间轴，寂灭的核心采用实际爆炸威力和大招六簇放射方向。
+            Vec3[] rays=new Vec3[6*12];
+            for(int i=0;i<rays.length;i++){
+                var shard=wave.shards[i*wave.shards.length/rays.length];
+                double dy=(2*shard.offset()-1);
+                rays[i]=shard.radial().scale(Math.sqrt(1-dy*dy)).add(0,dy,0).scale(shard.length());
+            }
+            bursts.add(new Burst(center,clock,(float)power,rays));
+            return null;
+        }
         boolean strong=enhanced>0;
         // 星屑每级 12、陨石碎屑 16；半径以实际威力为基准，上限为陨石的 3 格。
         Vec3[] rays=new Vec3[strong?16:12];
@@ -102,7 +125,7 @@ public final class ClientMissileEffects {
 
     @SubscribeEvent public static void render(RenderLevelStageEvent event) {
         if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES || world==null
-                || world!=Minecraft.getInstance().level || active.isEmpty() && fading.isEmpty() && bursts.isEmpty()) return;
+                || world!=Minecraft.getInstance().level || active.isEmpty() && fading.isEmpty() && bursts.isEmpty() && waves.isEmpty() && charging.isEmpty()) return;
         var buffers=Minecraft.getInstance().renderBuffers().bufferSource();
         RenderType layer=RenderType.entityTranslucentEmissive(ATLAS,false);
         VertexConsumer out=buffers.getBuffer(layer);
@@ -112,13 +135,62 @@ public final class ClientMissileEffects {
         Vec3 up=new Vec3(event.getCamera().getUpVector());
         float partial=event.getPartialTick();
         float time=clock%1200+partial;
+        for(var entry:charging.entrySet()) {
+            var caster=entry.getKey();
+            if(!caster.isAnnihilating() || caster.isInvisible()) continue;
+            Vec3 core=caster.getPosition(partial).add(0,caster.getBbHeight()*0.5,0).subtract(camera);
+            double left=(entry.getValue()-clock-partial)/MissilePath.FADE;
+            for(int i=0;i<16;i++) {
+                double a=i*Math.PI*2/16+left;
+                Vec3 dir=new Vec3(Math.cos(a)*3.2,Math.sin(3*a)*2.4,Math.sin(a)*3.2);
+                Vec3 side=MissilePath.side(dir.normalize(),core,right);
+                strip(matrix,out,core.add(dir.scale(left)),core.add(dir.scale(left*0.5)),side,side,
+                        0,0.12,0,0.88F,VIOLET,2,0,1);
+            }
+        }
         for(Flight f:active.values()) drawFlight(f,event,matrix,out,camera,right,up,partial,time);
         for(Flight f:fading) drawFlight(f,event,matrix,out,camera,right,up,partial,time);
         for(Burst b:bursts) {
             if(event.getFrustum().isVisible(new AABB(b.center,b.center).inflate(b.radius*2)))
                 drawBurst(b,matrix,out,camera,right,up,(clock-b.start+partial)/MissilePath.LIMIT);
         }
+        for(AnnihilationWave wave:waves) {
+            drawAnnihilation(wave,event,matrix,out,camera,right,up,clock-wave.start+partial);
+        }
         buffers.endBatch(layer);
+    }
+
+    private static void drawAnnihilation(AnnihilationWave wave, RenderLevelStageEvent event, PoseStack.Pose m,
+                                         VertexConsumer out,Vec3 camera,Vec3 right,Vec3 up,float age) {
+        float alpha=wave.alpha(age);
+        if(alpha<=0) return;
+        double front=wave.front(age);
+        double span=Math.min(wave.power,front*2*Math.PI/AnnihilationWave.SECTORS);
+        Vec3 origin=wave.center.subtract(camera);
+        float progress=Math.min(1,age/AnnihilationWave.TRAVEL);
+        for(var shard:wave.shards) {
+            Vec3 delta=wave.tip(shard,age);
+            Vec3 worldPoint=wave.center.add(delta);
+            if(!event.getFrustum().isVisible(new AABB(worldPoint,worldPoint).inflate(wave.power*2))) continue;
+            Vec3 end=origin.add(delta);
+            double half=span*shard.length()*0.5;
+            double height=shard.lift()*progress*0.5;
+            Vec3 edge=shard.tangent().scale(half).add(0,height*0.12,0);
+            Vec3 side=MissilePath.side(edge.normalize(),end,up);
+            double width=half*(1-progress*0.55);
+            // 独立破片而非闭合圆环。侧视也能读出波峰，灰烬随前沿衰减而下落。
+            float energy=alpha*(1-progress*0.55F);
+            strip(m,out,end.subtract(edge),end.add(edge),side,side,width,width*0.35,
+                    energy,energy,VIOLET,2,0,1);
+            if(shard.offset()<0.5) {
+                Vec3 tail=end.subtract(shard.radial().scale(Math.min(front,wave.power)*shard.length())).add(0,-height,0);
+                Vec3 axis=MissilePath.side(end.subtract(tail).normalize(),end,right);
+                strip(m,out,tail,end,axis,axis,0,width*0.35,0,energy,PALE,2,0,1);
+            }
+            double size=shard.length()*0.5;
+            sprite(m,out,end,right,up,size,size,INK,alpha,5);
+            sprite(m,out,end.add(0,size*0.5,0),right,up,size,size*0.35,PALE,energy,5);
+        }
     }
 
     private static void drawFlight(Flight f, RenderLevelStageEvent event, PoseStack.Pose matrix, VertexConsumer out,

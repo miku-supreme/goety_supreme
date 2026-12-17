@@ -585,6 +585,11 @@ public class WitherServant extends AbstractWitherServantBase
                         FACE_SNAP_YAW, FACE_SNAP_PITCH);
             }
             emitAnnihilationSmoke();
+            // 最后 8 刻的短收束只跟随正在蓄力的实体，不由取消蓄力触发爆炸。
+            if (annTicks == 8 && level() instanceof ServerLevel server) {
+                server.sendParticles(GeneratedMod.ASTRAL_IMPACT.get(), getX(), getY(), getZ(),
+                        0, 0, getId(), -annTicks, 1);
+            }
             if (annTicks == 0) {
                 setAnnihilating(false);
                 detonateAnnihilation();
@@ -703,7 +708,18 @@ public class WitherServant extends AbstractWitherServantBase
             probeAnnihilationCandidates(area, radius);
             probeGoetyGates("爆炸前", area);
         }
-        level().explode(this, getX(), getY(), getZ(), 7.0F, false, Level.ExplosionInteraction.MOB);
+        final float blastPower = 7.0F;
+        level().explode(this, getX(), getY(), getZ(), blastPower, false, Level.ExplosionInteraction.MOB);
+        if (level() instanceof ServerLevel server) {
+            // 沿用星核命中通知，第三分量为寂灭半径。仅发送一次，实际伤害仍在本刻结算。
+            double reach = Math.max(32.0D, radius + blastPower);
+            for (var viewer : server.players()) {
+                if (distanceToSqr(viewer) <= reach * reach) {
+                    server.sendParticles(viewer, GeneratedMod.ASTRAL_IMPACT.get(), true,
+                            getX(), getY(), getZ(), 0, blastPower, 0, radius, 1);
+                }
+            }
+        }
         if (AnnihilationProbe.isEnabled()) {
             probeGoetyGates("爆炸后", area);
         }
