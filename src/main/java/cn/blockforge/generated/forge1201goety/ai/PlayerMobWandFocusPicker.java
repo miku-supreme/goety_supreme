@@ -240,6 +240,10 @@ final class PlayerMobWandFocusPicker {
         if (entry.isNecroShield()) {
             return goal.necroShieldUsable(target);
         }
+        if(cn.blockforge.generated.goetysupreme.util.SpellArc.supports(entry.spell())) {
+            return target!=null && cn.blockforge.generated.goetysupreme.util.SpellArc.find(goal.mob,target,entry.spell(),
+                    PlayerMobWandCasting.buildStats(entry.spell(),goal.master()))!=null;
+        }
         if (target != null && entry.isSelfCenteredAoe() && !goal.inFocusRadius(entry, target)) {
             return false;
         }

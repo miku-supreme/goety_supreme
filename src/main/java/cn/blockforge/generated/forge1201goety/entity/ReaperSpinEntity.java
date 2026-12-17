@@ -163,6 +163,7 @@ public class ReaperSpinEntity extends Projectile {
             --this.contactCooldown;
         }
         if (this.level().isClientSide) {
+            setPos(position().add(getDeltaMovement()));
             return;
         }
         this.tickFlight();
@@ -193,6 +194,7 @@ public class ReaperSpinEntity extends Projectile {
         }
 
         Vec3 next = this.steer(this.getDeltaMovement());
+        if(!next.equals(getDeltaMovement()))hurtMarked=true;
         this.setDeltaMovement(next);
 
         if (next.lengthSqr() > 1.0E-6D) {

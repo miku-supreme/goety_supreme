@@ -16,9 +16,16 @@ import cn.blockforge.generated.goetysupreme.renderer.MutantEndermanVoidEyeLayer;
 public final class MutantEndermanVoidEyeLayer extends RenderLayer<MutantEnderman, EntityModel<MutantEnderman>> {
     private static final ResourceLocation GLINT =
             ResourceLocation.fromNamespaceAndPath("goety", "textures/entity/enderling/endersent_glint.png");
+    private static final ResourceLocation EYE=ResourceLocation.fromNamespaceAndPath("goety","textures/entity/enderling/endersent_eye.png");
+    private final net.minecraft.client.model.geom.ModelPart eye;
+    private net.minecraft.client.model.geom.ModelPart pelvis;
+    private EntityModel<?> current;
 
     public MutantEndermanVoidEyeLayer(RenderLayerParent<MutantEnderman, EntityModel<MutantEnderman>> parent) {
         super(parent);
+        eye=com.Polarice3.Goety.client.render.model.EndersentModel.createBodyLayer().bakeRoot()
+                .getChild("endersent").getChild("upperBody").getChild("ender_eye");
+        eye.setPos(0,-8,-3);
     }
 
     @Override
@@ -30,5 +37,20 @@ public final class MutantEndermanVoidEyeLayer extends RenderLayer<MutantEnderman
         getParentModel().renderToBuffer(poses, buffers.getBuffer(RenderType.energySwirl(GLINT,
                 Mth.cos(time * 0.02F) * 3.0F % 1.0F, time * 0.01F % 1.0F)), light,
                 OverlayTexture.NO_OVERLAY, 0.5F, 0.5F, 0.5F, 1.0F);
+        // 仅在突变模组的专属渲染器加载。委托模型可能临时换成分身，不能沿用上一次的骨架。
+        if(current!=getParentModel()) {
+            current=getParentModel();pelvis=null;
+            if(current instanceof fuzs.mutantmonsters.client.model.MutantEndermanModel)try {
+                var field=fuzs.mutantmonsters.client.model.MutantEndermanModel.class.getDeclaredField("pelvis");
+                if(field.trySetAccessible())pelvis=(net.minecraft.client.model.geom.ModelPart)field.get(current);
+            } catch(ReflectiveOperationException ignored) { }
+        }
+        if(pelvis==null || !pelvis.hasChild("abdomen"))return;
+        var abdomen=pelvis.getChild("abdomen");
+        if(!abdomen.hasChild("chest"))return;
+        poses.pushPose();
+        pelvis.translateAndRotate(poses);abdomen.translateAndRotate(poses);abdomen.getChild("chest").translateAndRotate(poses);
+        eye.render(poses,buffers.getBuffer(RenderType.entityCutoutNoCull(EYE)),15728640,OverlayTexture.NO_OVERLAY);
+        poses.popPose();
     }
 }

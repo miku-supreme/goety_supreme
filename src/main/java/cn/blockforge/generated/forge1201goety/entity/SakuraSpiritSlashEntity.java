@@ -46,6 +46,11 @@ public class SakuraSpiritSlashEntity extends Projectile {
     @Nullable
     private LivingEntity shooter;
     private double travelled;
+    public float visualFade(float partial) {
+        double speed=getDeltaMovement().length();
+        double left=Math.min(MAX_AGE-tickCount,speed>1E-6?(MAX_TRAVEL-travelled)/speed:MAX_AGE);
+        return Mth.clamp((float)((left+1-partial)/4),0,1);
+    }
     private float damage = 0.0F;
 
     public void setDamage(float damage) {
@@ -120,8 +125,8 @@ public class SakuraSpiritSlashEntity extends Projectile {
     @Override
     public void tick() {
         super.tick();
+        this.travelled += this.getDeltaMovement().length();
         if (!this.level().isClientSide) {
-            this.travelled += this.getDeltaMovement().length();
             if (this.travelled > MAX_TRAVEL || this.tickCount > MAX_AGE) {
                 this.discard();
                 return;

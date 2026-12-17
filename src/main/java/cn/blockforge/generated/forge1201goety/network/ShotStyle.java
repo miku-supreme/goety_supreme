@@ -20,22 +20,42 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.network.NetworkEvent;
 import net.minecraftforge.network.PacketDistributor;
 
-/** Forge 生成包不保证带有原版投射者 ID。只同步渲染分类，不在客户端改写 owner。 */
+/** 补充外观分类及实际初速、推力。只在开始追踪时传递，不改写 owner。 */
 @Mod.EventBusSubscriber(modid=GeneratedMod.MOD_ID)
-public record ShotStyle(int id,UUID uuid,int style) {
+public record ShotStyle(int id,UUID uuid,int style,net.minecraft.world.phys.Vec3 velocity,net.minecraft.world.phys.Vec3 power) {
+    private ShotStyle(Entity e,int style){
+        this(e.getId(),e.getUUID(),style,e.getDeltaMovement(),e instanceof net.minecraft.world.entity.projectile.AbstractHurtingProjectile h
+                ?new net.minecraft.world.phys.Vec3(h.xPower,h.yPower,h.zPower):null);
+    }
     private static final String KEY="goety_supreme:shot_style";
     public static boolean is(Entity e,int value){return e.getPersistentData().getInt(KEY)==value;}
     @SubscribeEvent public static void tracking(PlayerEvent.StartTracking event) {
-        if(!(event.getEntity() instanceof ServerPlayer player) || !(event.getTarget() instanceof Projectile p))return;
+        if(!(event.getEntity() instanceof ServerPlayer player))return;
+        var entity=event.getTarget();
+        if(entity instanceof Projectile && (entity.getPersistentData().getBoolean("GoetySupremeNovaIce") || entity.getPersistentData().getBoolean("GoetySupremeSoulCharged"))) {
+            int effect=entity.getPersistentData().getBoolean("GoetySupremeNovaIce")?4:5;
+            ModNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(()->player),new ShotStyle(entity,effect));
+            return;
+        }
+        if(!(entity instanceof Projectile p))return;
         int style;
         if(p.getClass()==NecroBolt.class && p.getOwner() instanceof AbstractGreenSmith) style=1;
         else if(p instanceof HauntedSkullProjectile && p.getOwner() instanceof GraveGolem g && GraveSoulBoundEnhancements.stages(g)>0)style=2;
         else if(p instanceof ServantWitherSkull && p.getOwner() instanceof NamelessWither)style=3;
+        else if(p instanceof EnhancedWitherSkull || p instanceof FurnaceGolemFireball || p instanceof MagmaGolemFireball
+                || p instanceof HauntSoulBolt || p instanceof NamelessBeam || p instanceof LightningWormThunderstormEntity
+                || p instanceof LightningWormChainLightningEntity || p instanceof ReaperSpinEntity)style=0;
         else return;
-        ModNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(()->player),new ShotStyle(p.getId(),p.getUUID(),style));
+        ModNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(()->player),new ShotStyle(p,style));
     }
-    void write(FriendlyByteBuf b){b.writeVarInt(id);b.writeUUID(uuid);b.writeByte(style);}
-    static ShotStyle read(FriendlyByteBuf b){return new ShotStyle(b.readVarInt(),b.readUUID(),b.readUnsignedByte());}
+    void write(FriendlyByteBuf b){
+        b.writeVarInt(id);b.writeUUID(uuid);b.writeByte(style);
+        b.writeDouble(velocity.x).writeDouble(velocity.y).writeDouble(velocity.z);
+        b.writeBoolean(power!=null);if(power!=null)b.writeDouble(power.x).writeDouble(power.y).writeDouble(power.z);
+    }
+    static ShotStyle read(FriendlyByteBuf b){return new ShotStyle(b.readVarInt(),b.readUUID(),b.readUnsignedByte(),
+            new net.minecraft.world.phys.Vec3(b.readDouble(),b.readDouble(),b.readDouble()),
+            b.readBoolean()?new net.minecraft.world.phys.Vec3(b.readDouble(),b.readDouble(),b.readDouble()):null);}
     void handle(Supplier<NetworkEvent.Context> ctx){
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->Client.accept(this));
         ctx.get().setPacketHandled(true);
@@ -45,7 +65,14 @@ public record ShotStyle(int id,UUID uuid,int style) {
             var level=net.minecraft.client.Minecraft.getInstance().level;
             if(level==null)return;
             var e=level.getEntity(p.id);
-            if(e instanceof Projectile && e.getUUID().equals(p.uuid))e.getPersistentData().putInt(KEY,p.style);
+            if(e!=null && e.getUUID().equals(p.uuid)) {
+                e.setDeltaMovement(p.velocity);
+                if(p.power!=null && e instanceof net.minecraft.world.entity.projectile.AbstractHurtingProjectile h){
+                    h.xPower=p.power.x;h.yPower=p.power.y;h.zPower=p.power.z;
+                }
+                if(p.style!=0)e.getPersistentData().putInt(KEY,p.style);
+                if(p.style==4 || p.style==5)cn.blockforge.generated.goetysupreme.renderer.ClientMissileEffects.special(e,p.style);
+            }
         }
     }
 }

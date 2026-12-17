@@ -211,6 +211,8 @@ public class GoetyZombieServant extends ZombieServant implements RagingStarServa
                 setSprinting(false);
                 setDeltaMovement(0.0D, getDeltaMovement().y, 0.0D);
                 setXRot(roarTicks > ROAR_SUMMON_TICK ? 35.0F : -50.0F);
+                if(roarTicks<=ROAR_SUMMON_TICK && (ROAR_SUMMON_TICK-roarTicks)%10==0)
+                    cn.blockforge.generated.goetysupreme.client.particles.TintedRoarWaveOption.gray(this);
                 roarYellDamage();
             }
             if (roarTicks == ROAR_SUMMON_TICK) {

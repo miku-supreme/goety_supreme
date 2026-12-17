@@ -49,6 +49,15 @@ public class EnhancedWitherSkull extends ServantWitherSkull {
     }
 
     @Override
+    public void recreateFromPacket(net.minecraft.network.protocol.game.ClientboundAddEntityPacket packet) {
+        super.recreateFromPacket(packet);
+        // 原版把生成包中的真实推力硬归一为 0.1；保留包中三轴值，兼容反弹后重新追踪。
+        xPower=packet.getXa();
+        yPower=packet.getYa();
+        zPower=packet.getZa();
+    }
+
+    @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putFloat("ExplosionPower", this.explosionPower);

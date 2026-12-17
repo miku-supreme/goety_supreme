@@ -33,20 +33,24 @@ public class SakuraSpiritSlashRenderer extends EntityRenderer<SakuraSpiritSlashE
     @Override
     public void render(SakuraSpiritSlashEntity slash, float entityYaw, float partialTick, PoseStack poseStack,
             MultiBufferSource bufferSource, int packedLight) {
-        ++slash.animationTime;
+        slash.animationTime=slash.tickCount;
+        float fade=slash.visualFade(partialTick);
         poseStack.pushPose();
         poseStack.mulPose(Axis.YP.rotationDegrees(Mth.lerp(partialTick, slash.yRotO, slash.getYRot())));
         poseStack.mulPose(Axis.XP.rotationDegrees(180.0F - Mth.lerp(partialTick, slash.xRotO, slash.getXRot())));
         float previousWidth = slash.previousWidth;
         float width = previousWidth + (slash.getBbWidth() - previousWidth) * Math.min(partialTick, 1.0F);
-        float radius = width * 0.5F;
+        float radius = width * 0.5F*(0.8F+0.2F*fade);
         PoseStack.Pose pose = poseStack.last();
         ResourceLocation bodyFrame = SLASH_FRAMES[slash.animationTime / 4 % SLASH_FRAMES.length];
-        ResourceLocation glowFrame = SLASH_FRAMES[(slash.animationTime / 6 + 1) % SLASH_FRAMES.length];
-        drawSlashQuad(bufferSource.getBuffer(RenderType.entityTranslucent(bodyFrame)), pose, radius, packedLight, 1.0F);
-        drawSlashQuad(bufferSource.getBuffer(RenderType.entityTranslucentEmissive(glowFrame)), pose, radius, 15728880, 1.0F);
+        drawSlashQuad(bufferSource.getBuffer(RenderType.entityTranslucent(bodyFrame)),pose,radius,packedLight,fade);
+        drawSlashQuad(bufferSource.getBuffer(RenderType.entityTranslucentEmissive(bodyFrame,false)),pose,radius,15728880,fade);
         poseStack.popPose();
         super.render(slash, entityYaw, partialTick, poseStack, bufferSource, packedLight);
+    }
+
+    static void residue(MultiBufferSource buffers,PoseStack.Pose pose,int frame,float radius,float alpha) {
+        drawSlashQuad(buffers.getBuffer(RenderType.entityTranslucentEmissive(SLASH_FRAMES[frame/4%SLASH_FRAMES.length],false)),pose,radius,15728880,alpha);
     }
 
     private static void drawSlashQuad(VertexConsumer consumer, PoseStack.Pose pose, float radius,

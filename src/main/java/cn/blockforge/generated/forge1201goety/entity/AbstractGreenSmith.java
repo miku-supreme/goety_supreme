@@ -522,6 +522,8 @@ public abstract class AbstractGreenSmith extends Summoned implements UndeadCapeB
             SynchedEntityData.defineId(AbstractGreenSmith.class, EntityDataSerializers.INT);
     static final EntityDataAccessor<Integer> DATA_CAST_TICKS =
             SynchedEntityData.defineId(AbstractGreenSmith.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> CHARGE_WINDOW =
+            SynchedEntityData.defineId(AbstractGreenSmith.class, EntityDataSerializers.INT);
     static final EntityDataAccessor<Integer> DATA_ANTI_HEAL =
             SynchedEntityData.defineId(AbstractGreenSmith.class, EntityDataSerializers.INT);
     static final EntityDataAccessor<Boolean> DATA_FIELD_ACTIVE =
@@ -771,6 +773,7 @@ public abstract class AbstractGreenSmith extends Summoned implements UndeadCapeB
         super.defineSynchedData();
         this.entityData.define(DATA_CAST_ANIMATION, CAST_NONE);
         this.entityData.define(DATA_CAST_TICKS, 0);
+        this.entityData.define(CHARGE_WINDOW,0);
         this.entityData.define(DATA_ANTI_HEAL, 0);
         this.entityData.define(DATA_FIELD_ACTIVE, false);
         this.entityData.define(DATA_ATTACK_SPEED, DEFAULT_ATTACK_SPEED);
@@ -1411,6 +1414,7 @@ public abstract class AbstractGreenSmith extends Summoned implements UndeadCapeB
     }
 
     void setCastAnimation(int animation, int length) {
+        this.entityData.set(CHARGE_WINDOW,0);
         this.castAnimation = animation;
         this.castLength = length;
         this.castElapsed = 0;
@@ -1449,9 +1453,31 @@ public abstract class AbstractGreenSmith extends Summoned implements UndeadCapeB
         this.castUnstoppable = unstoppable;
         this.castEffect = effect;
         this.setCastAnimation(animation, CAST_LENGTHS[animation]);
-        if (!this.isNonChargeCast(animation)) {
+        if(effect==EFFECT_BORROW || effect==EFFECT_CLONE_BORROW) {
+            syncChargeWindow(scaledCharge(cn.blockforge.generated.goetysupreme.config.SupremeMobsConfig.GREEN_SMITH_BORROW_CHARGE_TICKS.get()),true);
+        } else if(effect==EFFECT_LASER_CHARGE) {
+            syncChargeWindow(scaledLaserCharge(cn.blockforge.generated.goetysupreme.config.SupremeMobsConfig.GREEN_SMITH_LASER_CHARGE_TICKS.get()),false);
+        } else if (animation!=CAST_WIND && !this.isNonChargeCast(animation)) {
             this.castImpact = this.scaledCharge(this.castImpact);
         }
+    }
+
+    // 正值表示借力，负值表示激光蓄力。只有真正进入施法时才设置，排队不干扰当前动作。
+    void syncChargeWindow(int front,boolean borrow) {
+        castImpact=front;
+        castLength=borrow?front+20:Math.max(CAST_LENGTHS[CAST_CAST],front);
+        entityData.set(CHARGE_WINDOW,borrow?front:-front);
+        entityData.set(DATA_CAST_TICKS,castLength);
+    }
+
+    public float chargeFrame(float partial) {
+        int window=entityData.get(CHARGE_WINDOW);
+        if(window==0 || getCastAnimation()!=CAST_CAST)return -1;
+        int front=Math.abs(window);
+        int length=window>0?front+20:Math.max(CAST_LENGTHS[CAST_CAST],front);
+        float elapsed=Math.max(0,length-getCastAnimationTick()+partial);
+        if(window<0)return Math.min(45,elapsed*45/front);
+        return elapsed<front?elapsed*40/front:40+elapsed-front;
     }
 
     void flushQueuedCast() {

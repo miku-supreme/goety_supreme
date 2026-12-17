@@ -72,6 +72,7 @@ public class LightningWormThunderstormEntity extends AbstractHurtingProjectile {
         Vec3 to = this.target.position().add(0.0D, this.target.getBbHeight() * 0.7D, 0.0D)
                 .subtract(this.position()).normalize().scale(0.6D);
         this.setDeltaMovement(this.getDeltaMovement().add(to).scale(0.6D));
+        hurtMarked=true;
         if (this.distanceToSqr(this.target) < 1.5D * 1.5D) {
             this.strike(this.target);
             this.discard();
@@ -87,11 +88,7 @@ public class LightningWormThunderstormEntity extends AbstractHurtingProjectile {
             victim.hurt(JerotesMagicDamage.lightningMagic(this, owner), damage);
         }
         this.playSound(SoundEvents.LIGHTNING_BOLT_IMPACT, 3.0F, 1.0F);
-        if (this.level() instanceof ServerLevel serverLevel) {
-            Vec3 center = this.position().add(0.0D, this.getBbHeight() * 0.4D, 0.0D);
-            JerotesParticleFx.rayHitBurst(serverLevel, center, this.getDeltaMovement(),
-                    this.getTrailParticle());
-        }
+        // J 村的雷暴明确关闭 showHitParticle，仍保留连锁子弹体。
         this.spawnChildren(victim);
     }
 

@@ -14,6 +14,7 @@ public final class RoarWaveParticle extends TextureSheetParticle {
     private static final int LIFETIME = 10;
 
     private static final float START_SIZE = 1.0F;
+    private float sizeFactor=1;
 
     private static final float GROWTH = 0.8F;
 
@@ -54,7 +55,7 @@ public final class RoarWaveParticle extends TextureSheetParticle {
         if (this.removed) {
             return;
         }
-        this.quadSize = Math.min(this.quadSize + GROWTH, MAX_SIZE);
+        this.quadSize = Math.min(this.quadSize + GROWTH*sizeFactor, MAX_SIZE*sizeFactor);
         this.alpha = START_ALPHA * (1.0F - this.age / (float) this.lifetime);
     }
 
@@ -80,8 +81,13 @@ public final class RoarWaveParticle extends TextureSheetParticle {
         @Override
         public Particle createParticle(cn.blockforge.generated.goetysupreme.client.particles.TintedRoarWaveOption option,
                 ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
-            return new RoarWaveParticle(level, x, y, z, this.sprites,
+            var wave=new RoarWaveParticle(level, x, y, z, this.sprites,
                     option.r() / 255.0F, option.g() / 255.0F, option.b() / 255.0F);
+            if(option.r()==128 && option.g()==128 && option.b()==128 && xSpeed>0 && ySpeed==0 && zSpeed==0) {
+                wave.sizeFactor=(float)xSpeed;
+                wave.quadSize=START_SIZE*wave.sizeFactor;
+            }
+            return wave;
         }
     }
 

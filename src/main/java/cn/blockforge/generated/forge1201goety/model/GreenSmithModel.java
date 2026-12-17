@@ -1321,9 +1321,9 @@ new Keyframe(1.0F, KeyframeAnimations.degreeVec(0.0F, 0.0F, -70.0F), AnimationCh
             part.x = Mth.lerp(t, f[0], part.x);
             part.y = Mth.lerp(t, f[1], part.y);
             part.z = Mth.lerp(t, f[2], part.z);
-            part.xRot = Mth.lerp(t, f[3], part.xRot);
-            part.yRot = Mth.lerp(t, f[4], part.yRot);
-            part.zRot = Mth.lerp(t, f[5], part.zRot);
+            part.xRot = Mth.lerp(t, f[3], part.xRot+AnimationHandoff.branch(f[3],part.xRot));
+            part.yRot = Mth.lerp(t, f[4], part.yRot+AnimationHandoff.branch(f[4],part.yRot));
+            part.zRot = Mth.lerp(t, f[5], part.zRot+AnimationHandoff.branch(f[5],part.zRot));
         }
     }
 
@@ -1359,10 +1359,15 @@ new Keyframe(1.0F, KeyframeAnimations.degreeVec(0.0F, 0.0F, -70.0F), AnimationCh
                         this.animate(entity.castAnimationState, ATTACK, ageInTicks, entity.getAttackSpeed());
                 case AbstractGreenSmith.CAST_SUMMON ->
                         this.animate(entity.castAnimationState, SUMMON, ageInTicks);
-                case AbstractGreenSmith.CAST_CAST ->
-                        this.animate(entity.castAnimationState, CAST, ageInTicks);
-                case AbstractGreenSmith.CAST_FORWARD ->
-                        this.animate(entity.castAnimationState, CAST_FORWARD, ageInTicks);
+                case AbstractGreenSmith.CAST_CAST -> {
+                    float frame=entity.chargeFrame(ageInTicks-entity.tickCount);
+                    if(frame<0)this.animate(entity.castAnimationState,CAST,ageInTicks);
+                    else KeyframeAnimations.animate(this,CAST,(long)(frame*50),1,new org.joml.Vector3f());
+                }
+                case AbstractGreenSmith.CAST_FORWARD -> {
+                    float frame=Math.max(0,80-entity.getCastAnimationTick()+ageInTicks-entity.tickCount);
+                    KeyframeAnimations.animate(this,CAST_FORWARD,(long)(frame*50),1,new org.joml.Vector3f());
+                }
                 case AbstractGreenSmith.CAST_WIND ->
                         this.animate(entity.castAnimationState, WIND, ageInTicks);
                 case AbstractGreenSmith.CAST_RALLY ->
@@ -1386,8 +1391,9 @@ new Keyframe(1.0F, KeyframeAnimations.degreeVec(0.0F, 0.0F, -70.0F), AnimationCh
         }
 
         // 过渡：上一帧姿势 → 当前动画姿势，smoothstep 缓动。
-        if (history.from != null && ageInTicks-history.started < TRANSITION_TICKS && entity.deathTime<=0) {
-            float t = Mth.clamp((ageInTicks-history.started)/TRANSITION_TICKS,0,1);
+        int duration=cast==AbstractGreenSmith.CAST_FORWARD?15:TRANSITION_TICKS;
+        if (history.from != null && ageInTicks-history.started < duration && entity.deathTime<=0) {
+            float t = Mth.clamp((ageInTicks-history.started)/duration,0,1);
             t = t * t * (3.0F - 2.0F * t);
             this.applyBlend(history.from, t);
         }

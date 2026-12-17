@@ -66,6 +66,7 @@ public class TrackingIceSpike extends IceSpike {
             return;
         }
         this.setDeltaMovement(steered.normalize().scale(Math.max(speed, MIN_SPEED)));
+        if(!velocity.equals(getDeltaMovement()))hurtMarked=true;
     }
 
     @NotNull

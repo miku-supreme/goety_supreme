@@ -245,6 +245,7 @@ public class WarlordHellfireSlash extends Projectile {
                 motion, wanted, cn.blockforge.generated.goetysupreme.util.HomingTurn.DEGREES_PER_TICK)
                 .normalize().scale(SPEED);
         this.setDeltaMovement(blended);
+        if(!motion.equals(blended))hurtMarked=true;
     }
 
     @Nullable

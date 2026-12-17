@@ -54,9 +54,7 @@ public class SerponFireballRenderer extends EntityRenderer<SerponFireballEntity>
             pitch = entity.getXRot();
         }
         this.model.setupAnim(entity, 0.0F, 0.0F, ageInTicks, yaw, pitch);
-        VertexConsumer base = buffer.getBuffer(RenderType.entityTranslucentEmissive(TEXTURE));
-        VertexConsumer consumer = new ScrollUvVertexConsumer(base,
-                Mth.frac(ageInTicks * UV_SCROLL_PER_TICK));
+        VertexConsumer consumer=JerotesFlow.consumer(buffer,TEXTURE,Mth.frac(ageInTicks*UV_SCROLL_PER_TICK));
         this.model.renderToBuffer(poseStack, consumer, LightTexture.FULL_BRIGHT,
                 OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 0.5F);
         poseStack.popPose();

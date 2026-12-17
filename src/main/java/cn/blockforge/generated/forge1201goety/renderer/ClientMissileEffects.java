@@ -54,6 +54,7 @@ public final class ClientMissileEffects {
         final MissilePath track;
         final boolean bolt, strong, snow;
         boolean spirit, grave;
+        int special;
         Flight(Entity e) {
             bolt=e instanceof NecroBolt; strong=e instanceof EnhancedWitherSkull;
             snow=e instanceof AbominableSnowGolemSnowBlock;
@@ -78,6 +79,11 @@ public final class ClientMissileEffects {
                 || e instanceof HauntedSkullProjectile || e instanceof ServantWitherSkull || e instanceof AbominableSnowGolemSnowBlock)) return;
         bind(level);
         active.put(e,new Flight(e));
+    }
+    public static void special(Entity entity,int style){
+        if(!(entity.level() instanceof ClientLevel level) || level!=Minecraft.getInstance().level)return;
+        bind(level);
+        active.computeIfAbsent(entity,Flight::new).special=style;
     }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
         if(event.phase!=TickEvent.Phase.END) return;
@@ -288,6 +294,24 @@ public final class ClientMissileEffects {
         boolean near=camera.distanceToSqr(head)<32*32;
         int n=history.interpolate(path,camera,partial,near?STEPS:1,fade);
         if(n<2) return;
+        if(f.special!=0) {
+            boolean ice=f.special==4;
+            Vec3 prev=null;
+            for(int i=1;i<n;i++) {
+                Vec3 a=path[i-1],b=path[i];
+                Vec3 side=MissilePath.side(b.subtract(a).normalize(),a,prev);
+                if(prev==null)prev=side;
+                float w=(1-i/(float)n)*fade;
+                double half=(ice?0.5:0.11)*w;
+                strip(matrix,out,a,b,prev,side,half,half,w,w*0.8F,ice?0x96DFFF:0x57FFFF,2,0,1);
+                if(ice && near && i%STEPS==0){
+                    Vec3 shard=b.add(side.scale(Math.sin(i*2.4)*0.5));
+                    sprite(matrix,out,shard,right,up,half*0.25,half*0.5,0xDBFAFF,w,5);
+                }
+                prev=side;
+            }
+            return;
+        }
         if(f.snow) {
             Vec3 oldSide=null;
             for(int i=1;i<n;i++) {

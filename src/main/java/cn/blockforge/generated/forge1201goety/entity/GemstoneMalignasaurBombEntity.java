@@ -75,6 +75,10 @@ public class GemstoneMalignasaurBombEntity extends JerotesMagicProjectile {
             this.playSound(SoundEvents.BUBBLE_COLUMN_BUBBLE_POP, 3.0F, 1.0F);
         }
         super.tick();
+        if(level().isClientSide) {
+            trail.add(new Point(new Vec3(xOld,yOld,zOld).add(0,0.1875,0),position().add(0,0.1875,0),getLife()));
+            while(trail.size()>6 || !trail.isEmpty() && getLife()-trail.get(0).age()>6)trail.remove(0);
+        }
         if (!this.level().isClientSide() && this.getOwner() instanceof LivingEntity owner) {
             float radius = Math.max(0.5F, this.spellLevelExplode);
             List<LivingEntity> list = this.level().getEntitiesOfClass(LivingEntity.class,
@@ -101,6 +105,10 @@ public class GemstoneMalignasaurBombEntity extends JerotesMagicProjectile {
             this.setDeltaMovement(movement.x, 0.15D, movement.z);
         }
     }
+
+    public record Point(Vec3 prev,Vec3 now,int age) {}
+    private final List<Point> trail=new java.util.ArrayList<>(6);
+    public List<Point> trail(){return trail;}
 
     private void explode() {
         if (this.level().isClientSide()) {

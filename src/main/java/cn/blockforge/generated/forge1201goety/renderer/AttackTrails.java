@@ -27,6 +27,15 @@ public final class AttackTrails {
     private static final Map<LivingEntity,Dash> running=new IdentityHashMap<>();
     private static final List<Dash> fading=new ArrayList<>();
     private static final List<Edge> blades=new ArrayList<>();
+    private record Petals(Vec3 point,float yaw,float pitch,int frame,float radius,float alpha,long born) {}
+    private static final List<Petals> petals=new ArrayList<>();
+    @SubscribeEvent public static void vanish(net.minecraftforge.event.entity.EntityLeaveLevelEvent event) {
+        if(event.getLevel()==world && event.getEntity() instanceof SakuraSpiritSlashEntity slash && !slash.isInvisible()
+                && slash.getRemovalReason()==Entity.RemovalReason.DISCARDED) {
+            petals.add(new Petals(slash.position(),slash.getYRot(),slash.getXRot(),slash.tickCount,slash.getBbWidth()*0.5F,
+                    slash.visualFade(1),clock));
+        }
+    }
     private record Sweep(Vec3 from,Vec3 end,boolean green,long born) {}
     private static final ArrayDeque<Sweep> sweeps=new ArrayDeque<>();
     private static final Set<WarlordHellfireSlash> slashes=Collections.newSetFromMap(new IdentityHashMap<>());
@@ -37,7 +46,7 @@ public final class AttackTrails {
     private record Dash(MissilePath track,int color,float width) {}
     private static void bind(ClientLevel level) {
         if(world==level) return;
-        running.clear();fading.clear();blades.clear();sweeps.clear();slashes.clear();world=level;clock=0;
+        running.clear();fading.clear();blades.clear();petals.clear();sweeps.clear();slashes.clear();world=level;clock=0;
     }
     @SubscribeEvent public static void leave(LevelEvent.Unload event){if(event.getLevel()==world) bind(null);}
     @SubscribeEvent public static void join(EntityJoinLevelEvent event){
@@ -92,11 +101,19 @@ public final class AttackTrails {
         slashes.removeIf(Entity::isRemoved);
         for(var s:slashes) if(!s.isInvisible())blades.add(new Edge(s.position(),s.getYRot(),-s.getXRot(),s.getRadius(),clock,false));
         blades.removeIf(e->clock-e.born>=MissilePath.FADE);
+        petals.removeIf(e->clock-e.born>=MissilePath.FADE);
     }
     @SubscribeEvent public static void render(RenderLevelStageEvent event){
         if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES || world==null || world!=Minecraft.getInstance().level
-                || running.isEmpty() && fading.isEmpty() && blades.isEmpty() && sweeps.isEmpty())return;
+                || running.isEmpty() && fading.isEmpty() && blades.isEmpty() && sweeps.isEmpty() && petals.isEmpty())return;
         var ps=event.getPoseStack();var buffers=Minecraft.getInstance().renderBuffers().bufferSource();
+        for(var p:petals){
+            var at=p.point.subtract(event.getCamera().getPosition());float w=1-(clock-p.born+event.getPartialTick())/MissilePath.FADE;
+            ps.pushPose();ps.translate(at.x,at.y,at.z);
+            ps.mulPose(com.mojang.math.Axis.YP.rotationDegrees(p.yaw));ps.mulPose(com.mojang.math.Axis.XP.rotationDegrees(180-p.pitch));
+            SakuraSpiritSlashRenderer.residue(buffers,ps.last(),p.frame,p.radius*(0.8F+0.2F*w),w*p.alpha);
+            ps.popPose();
+        }
         var out=ClientMissileEffects.effects(buffers);var cam=event.getCamera().getPosition();float partial=event.getPartialTick();
         for(var s:sweeps) {
             float weight=1-(clock-s.born+partial)/MissilePath.FADE;

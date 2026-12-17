@@ -34,9 +34,44 @@ public final class EndermanServantRenderer
     private static final float ENDERMAN_STAR_HALF_PX = 2.0F;
 
     private final RandomSource random = RandomSource.create();
+    private record Echo(Vec3 at,float yaw,int frame,long born,float phase) {}
+    private static final java.util.List<Echo> echoes=new java.util.ArrayList<>();
+    private static EndermanModel<EndermanServant> ghost;
+    private static net.minecraft.client.multiplayer.ClientLevel scene;
+    public static void trace(cn.blockforge.generated.goetysupreme.network.BlinkTrace trace){
+        var level=net.minecraft.client.Minecraft.getInstance().level;
+        if(level==null)return;
+        if(scene!=level){echoes.clear();scene=level;}
+        double distance=trace.from().distanceTo(trace.to());
+        int n=Math.max(1,Math.min(48,(int)Math.ceil(distance/EndermanServant.starHeightScale()/2)));
+        for(int i=0;i<n;i++) {
+            float t=(float)i/n;
+            echoes.add(new Echo(trace.from().lerp(trace.to(),t),trace.yaw(),trace.frame(),level.getGameTime(),t));
+        }
+    }
+    public static void clearEchoes(){scene=null;echoes.clear();}
+    public static void drawEchoes(PoseStack ps,MultiBufferSource buffers,float partial){
+        if(scene==null || scene!=net.minecraft.client.Minecraft.getInstance().level){clearEchoes();return;}
+        if(ghost==null)return;
+        long now=scene.getGameTime();
+        echoes.removeIf(e->now-e.born>MissilePath.LIMIT || now<e.born);
+        for(var e:echoes){
+            float t=(now-e.born+partial)/(MissilePath.FADE*(1+e.phase));
+            if(t>=1)continue;
+            ps.pushPose();ps.translate(e.at.x,e.at.y,e.at.z);
+            ps.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180-e.yaw));
+            ps.scale(-EndermanServant.starWidthScale(),-EndermanServant.starHeightScale(),EndermanServant.starWidthScale());
+            ps.translate(0,-1.501,0);
+            var tex=VOID_FRAMES[Math.floorMod(e.frame/FRAME_TICKS,FRAME_COUNT)];
+            ghost.renderToBuffer(ps,buffers.getBuffer(net.minecraft.client.renderer.RenderType.entityTranslucentEmissive(tex,false)),
+                    15728880,net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY,0.65F,0.45F,1,(1-t)*0.65F);
+            ps.popPose();
+        }
+    }
 
     public EndermanServantRenderer(EntityRendererProvider.Context context) {
         super(context, new EndermanModel<>(context.bakeLayer(ModelLayers.ENDERMAN)), 0.5F);
+        ghost=new EndermanModel<>(context.bakeLayer(ModelLayers.ENDERMAN));
         addLayer(new EnderEyesLayer<>(this));
         addLayer(new ServantEmissiveGlowLayer<>(this, VOID_GLOW_TEXTURE));
         addLayer(new RagingStarChestLayer<>(this, ENDERMAN_STAR_HALF_PX));

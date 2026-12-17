@@ -29,7 +29,7 @@ import cn.blockforge.generated.goetysupreme.util.UnholyHellfireSupport;
 import cn.blockforge.generated.goetysupreme.entity.SerponFireballEntity;
 import cn.blockforge.generated.goetysupreme.entity.SerponFlameWizard;
 
-public class SerponFireballEntity extends Projectile {
+public class SerponFireballEntity extends Projectile implements net.minecraftforge.entity.IEntityAdditionalSpawnData {
 
     public static final int MAX_LIFE = 90;
 
@@ -85,7 +85,10 @@ public class SerponFireballEntity extends Projectile {
     public void tick() {
         super.tick();
         if (level().isClientSide) {
-            spawnParticles();
+            Vec3 motion=getDeltaMovement().add(ax,ay,az);
+            setDeltaMovement(motion);
+            setPos(position().add(motion));
+            level().addParticle(ParticleTypes.FLAME,getX(),getY(0.5),getZ(),0,0,0);
             return;
         }
         Entity owner = getOwner();
@@ -114,15 +117,6 @@ public class SerponFireballEntity extends Projectile {
         }
         setDeltaMovement(motion);
         setPos(next);
-    }
-
-    private void spawnParticles() {
-        for (int i = 0; i < 3; ++i) {
-            level().addParticle(ParticleTypes.FLAME,
-                    getRandomX(0.3D), getRandomY(), getRandomZ(0.3D), 0.0D, 0.0D, 0.0D);
-        }
-        level().addParticle(ParticleTypes.LAVA,
-                getRandomX(0.2D), getRandomY(), getRandomZ(0.2D), 0.0D, 0.0D, 0.0D);
     }
 
     @Override
@@ -261,5 +255,18 @@ public class SerponFireballEntity extends Projectile {
         this.ax = tag.getDouble("AccelX");
         this.ay = tag.getDouble("AccelY");
         this.az = tag.getDouble("AccelZ");
+    }
+    @Override public net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> getAddEntityPacket(){
+        return net.minecraftforge.network.NetworkHooks.getEntitySpawningPacket(this);
+    }
+    @Override public void writeSpawnData(net.minecraft.network.FriendlyByteBuf buffer){
+        buffer.writeInt(getOwner()==null?0:getOwner().getId());
+        Vec3 v=getDeltaMovement();buffer.writeDouble(v.x).writeDouble(v.y).writeDouble(v.z);
+        buffer.writeDouble(ax).writeDouble(ay).writeDouble(az);
+    }
+    @Override public void readSpawnData(net.minecraft.network.FriendlyByteBuf buffer){
+        int ownerId=buffer.readInt();if(ownerId!=0)setOwner(level().getEntity(ownerId));
+        setDeltaMovement(buffer.readDouble(),buffer.readDouble(),buffer.readDouble());
+        ax=buffer.readDouble();ay=buffer.readDouble();az=buffer.readDouble();
     }
 }

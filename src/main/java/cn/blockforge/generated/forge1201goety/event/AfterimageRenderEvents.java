@@ -23,6 +23,9 @@ public final class AfterimageRenderEvents {
 
     private AfterimageRenderEvents() {
     }
+    @SubscribeEvent public static void unload(net.minecraftforge.event.level.LevelEvent.Unload event){
+        if(event.getLevel().isClientSide())cn.blockforge.generated.goetysupreme.renderer.EndermanServantRenderer.clearEchoes();
+    }
 
     @SubscribeEvent
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
@@ -41,6 +44,7 @@ public final class AfterimageRenderEvents {
         poseStack.pushPose();
         // 事件给的是相机相对坐标，先平移到世界原点
         poseStack.translate(-cam.x, -cam.y, -cam.z);
+        cn.blockforge.generated.goetysupreme.renderer.EndermanServantRenderer.drawEchoes(poseStack,buffer,event.getPartialTick());
 
         float age = minecraft.level.getGameTime()
                 + minecraft.getFrameTime();

@@ -111,14 +111,12 @@ public final class AbstractGreenSmithGoals {
                 }
                 case AbstractGreenSmith.SPELL_BORROW -> {
                     this.mob.borrowCooldown = SupremeMobsConfig.GREEN_SMITH_BORROW_COOLDOWN.get();
-                    this.mob.borrowedSkill = this.mob.getRandom().nextInt(AbstractGreenSmith.BORROW_SKILLS);
+                    this.mob.borrowedSkill = GreenSmithBorrowSkill.reachableBorrow(mob,mob.getRandom().nextInt(AbstractGreenSmith.BORROW_SKILLS));
                     this.mob.startCast(AbstractGreenSmith.CAST_CAST, AbstractGreenSmith.EFFECT_BORROW, false);
-                    this.mob.castImpact = this.mob.scaledCharge(SupremeMobsConfig.GREEN_SMITH_BORROW_CHARGE_TICKS.get());
                 }
                 case AbstractGreenSmith.SPELL_LASER -> {
                     this.mob.laserCooldown = SupremeMobsConfig.GREEN_SMITH_LASER_COOLDOWN.get();
                     this.mob.startCast(AbstractGreenSmith.CAST_CAST, AbstractGreenSmith.EFFECT_LASER_CHARGE, false);
-                    this.mob.castImpact = this.mob.scaledLaserCharge(SupremeMobsConfig.GREEN_SMITH_LASER_CHARGE_TICKS.get());
                 }
                 case AbstractGreenSmith.SPELL_WIND -> {
                     this.mob.windCooldown = SupremeMobsConfig.GREEN_SMITH_WIND_COOLDOWN.get();

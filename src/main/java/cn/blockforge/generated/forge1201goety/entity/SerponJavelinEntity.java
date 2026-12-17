@@ -49,10 +49,10 @@ public class SerponJavelinEntity extends AbstractArrow {
 
     @Override
     public void tick() {
-        super.tick();
-        if (!inGround) {
-            level().addParticle(ParticleTypes.FLAME, getX(), getY(), getZ(), 0.0D, 0.0D, 0.0D);
+        if (!inGround && getPersistentData().getBoolean("SupremeSummonedPike") && level() instanceof net.minecraft.server.level.ServerLevel server) {
+            server.sendParticles(ParticleTypes.FLAME,getX(),getY(),getZ(),0,0,0,0,0);
         }
+        super.tick();
     }
 
     @Override

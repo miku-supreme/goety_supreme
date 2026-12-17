@@ -518,10 +518,6 @@ public class Scorchback extends Summoned implements SupremeChargeAuraHolder {
                     0, forward.x * 0.025D, 0.01D, forward.z * 0.025D, 1.0D);
         }
         if (age == 0) {
-            Vec3 at = ScorchbackCombatMath.localToWorld(ScorchbackComboSweep.localPosition(tick),
-                    this.position(), this.getActionYaw(), size);
-            server.sendParticles(ParticleTypes.SWEEP_ATTACK, at.x, at.y, at.z,
-                    0, 0.0D, 0.0D, 0.0D, 0.0D);
             this.playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 1.15F, reverse ? 0.8F : 0.95F);
         }
     }

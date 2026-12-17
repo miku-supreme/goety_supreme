@@ -909,6 +909,7 @@ public class MutantSnowGolemServant extends AbstractMutantServant implements ISe
         standIn.yBodyRot = getYRot();
 
         MutantSnowGolemServantIceBlock ice = new MutantSnowGolemServantIceBlock(standIn, this);
+        if(hasFrostNovaUpgrade())ice.getPersistentData().putBoolean("GoetySupremeNovaIce",true);
         float inaccuracy = MutantSnowGolemServantConfig.THROW_INACCURACY.get().floatValue();
         if (MutantSnowGolemServantConfig.AIM_CORRECTION.get()) {
             Vec3 from = ice.position();

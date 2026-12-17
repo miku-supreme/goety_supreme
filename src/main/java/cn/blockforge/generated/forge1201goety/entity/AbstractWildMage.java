@@ -900,7 +900,7 @@ public abstract class AbstractWildMage extends Summoned implements RangedAttackM
         if (this.entangleCooldown <= 0) {
             return CAST_ENTANGLE;
         }
-        if (this.mineCooldown <= 0 && (isAquatic() || this.hasBlossom())) {
+        if (this.mineCooldown <= 0 && (isAquatic() || this.hasBlossom() && canReachBlossom(target))) {
             return CAST_MINES;
         }
         if (this.largeSummonCooldown <= 0 && this.hasLargeSummon()) {
@@ -1503,6 +1503,11 @@ public abstract class AbstractWildMage extends Summoned implements RangedAttackM
 
     private static final int BLOSSOM_POTENCY_PER_UPGRADE = 3;
 
+    private boolean canReachBlossom(LivingEntity target){
+        BlossomSpell spell=new BlossomSpell();
+        return cn.blockforge.generated.goetysupreme.util.SpellArc.find(this,target,spell,spell.defaultStats())!=null;
+    }
+
     private void castBlossom(@Nullable LivingEntity target) {
         if (!(this.level() instanceof ServerLevel level) || target == null) {
             return;
@@ -1510,8 +1515,11 @@ public abstract class AbstractWildMage extends Summoned implements RangedAttackM
         this.getLookControl().setLookAt(target, 360.0F, 360.0F);
         this.lookAt(target, 360.0F, 360.0F);
         BlossomSpell blossom = new BlossomSpell();
-        blossom.SpellResult(level, this, ItemStack.EMPTY,
-                blossom.defaultStats().increasePotency(this.soulJarUpgrades * BLOSSOM_POTENCY_PER_UPGRADE));
+        var stats=blossom.defaultStats().increasePotency(this.soulJarUpgrades * BLOSSOM_POTENCY_PER_UPGRADE);
+        Vec3 arc=cn.blockforge.generated.goetysupreme.util.SpellArc.find(this,target,blossom,stats);
+        if(arc==null){getNavigation().moveTo(target,1);return;}
+        cn.blockforge.generated.goetysupreme.util.SpellArc.face(this,arc);
+        blossom.SpellResult(level,this,ItemStack.EMPTY,stats);
     }
 
     private void castHeal() {

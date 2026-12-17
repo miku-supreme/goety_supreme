@@ -74,6 +74,7 @@ public final class PikeRainFocusSpell extends Spell {
             double z = aim.z + (caster.getRandom().nextDouble() - 0.5D) * spread * 2.0D;
             double y = aim.y + 12.0D;
             SerponJavelinEntity javelin = new SerponJavelinEntity(level, caster, pikeStack);
+            javelin.getPersistentData().putBoolean("SupremeSummonedPike",true);
             javelin.setNoBlockFire(caster.isShiftKeyDown());
             javelin.setPos(x, y, z);
             javelin.setDeltaMovement((caster.getRandom().nextDouble() - 0.5D) * 0.05D, -0.75D,

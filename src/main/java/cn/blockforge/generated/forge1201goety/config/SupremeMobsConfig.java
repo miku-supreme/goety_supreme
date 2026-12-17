@@ -199,7 +199,8 @@ public final class SupremeMobsConfig {
         GREEN_SMITH_LASER_CHARGE_TICKS = builder
                 .defineInRange("laser_charge_ticks", 45, 0, 2000);
         GREEN_SMITH_BORROW_CHARGE_TICKS = builder
-                .defineInRange("borrow_charge_ticks", 20, 0, 2000);
+                .comment("阴司借力基础前摇，缩减只作用于前摇；释放后固定20刻。")
+                .defineInRange("borrow_charge_ticks", 40, 0, 2000);
         GREEN_SMITH_ANTI_HEAL_TICKS = builder
                 .defineInRange("anti_heal_ticks", 100, 0, 20000);
         builder.pop();

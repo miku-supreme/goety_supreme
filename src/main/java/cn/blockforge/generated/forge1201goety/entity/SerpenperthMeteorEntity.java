@@ -233,6 +233,10 @@ public class SerpenperthMeteorEntity extends Entity implements ModExplosionOwner
         }
         int life = getLife() + 1;
         setLife(life);
+        if(life==1 && level() instanceof ServerLevel server){
+            for(String id:new String[]{"serpon_javelin","serpon_javelin_down"})
+                server.sendParticles(AbstractJerotesServant.jerotesParticle(id,ParticleTypes.CRIT),startPos.x,startPos.y,startPos.z,0,0,0,0,0);
+        }
         float startLife = (life - 5) * 10.0F;
         if (startLife < 0.0F) {
             return;

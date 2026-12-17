@@ -83,6 +83,16 @@ final class PlayerMobWandCastFinish {
             return;
         }
         ISpell spell = goal.castingSpell;
+        if(fireResult && cn.blockforge.generated.goetysupreme.util.SpellArc.supports(spell)) {
+            var target=goal.mob.getTarget();
+            var arc=cn.blockforge.generated.goetysupreme.util.SpellArc.find(goal.mob,target,spell,goal.castingStats);
+            if(arc==null) {
+                goal.interruptCast();goal.state=State.IDLE;
+                if(target!=null && target.isAlive())goal.mob.getNavigation().moveTo(target,1.2D);
+                return;
+            }
+            cn.blockforge.generated.goetysupreme.util.SpellArc.face(goal.mob,arc);
+        }
         boolean healInterludeCast = goal.mob.isHealInterlude() && spell != null
                 && "SoulHealSpell".equals(spell.getClass().getSimpleName());
         boolean weakeningInterludeCast = goal.mob.isWeakeningInterlude() && spell != null

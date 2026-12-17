@@ -155,14 +155,13 @@ public final class GreenSmithClones {
             }
             case AbstractGreenSmith.SPELL_BORROW -> {
                 smith.borrowCooldown = SupremeMobsConfig.GREEN_SMITH_BORROW_COOLDOWN.get();
+                borrowSkill=GreenSmithBorrowSkill.reachableBorrow(smith,borrowSkill);
                 smith.borrowedSkill = borrowSkill;
                 smith.startCast(AbstractGreenSmith.CAST_CAST, AbstractGreenSmith.EFFECT_BORROW, false);
-                smith.castImpact = smith.scaledCharge(SupremeMobsConfig.GREEN_SMITH_BORROW_CHARGE_TICKS.get());
             }
             case AbstractGreenSmith.SPELL_LASER -> {
                 smith.laserCooldown = SupremeMobsConfig.GREEN_SMITH_LASER_COOLDOWN.get();
                 smith.startCast(AbstractGreenSmith.CAST_CAST, AbstractGreenSmith.EFFECT_LASER_CHARGE, false);
-                smith.castImpact = smith.scaledLaserCharge(SupremeMobsConfig.GREEN_SMITH_LASER_CHARGE_TICKS.get());
             }
             case AbstractGreenSmith.SPELL_RALLY -> {
                 smith.rallyCooldown = SupremeMobsConfig.GREEN_SMITH_RALLY_COOLDOWN.get();
@@ -200,6 +199,8 @@ public final class GreenSmithClones {
             }
         }
         smith.castImpact = Math.max(1, impactTicks);
+        if(spell==AbstractGreenSmith.SPELL_BORROW || spell==AbstractGreenSmith.SPELL_LASER)
+            smith.syncChargeWindow(smith.castImpact,spell==AbstractGreenSmith.SPELL_BORROW);
     }
 
     public static List<AbstractGreenSmith> livingWindClones(AbstractGreenSmith smith) {
@@ -383,6 +384,10 @@ public final class GreenSmithClones {
         quill.setSpear(false, AbstractGreenSmith.POISON_DART_PIERCE);
         quill.setExtraDamage(AbstractGreenSmith.POISON_DART_EXTRA_BASE + smith.effectiveSoulJarDamageBonus());
         quill.setDuration(0);
+        var arc=cn.blockforge.generated.goetysupreme.util.SpellArc.find(smith,smith.getTarget(),
+                1.6F*smith.soulJarProjectileSpeedScale(),cn.blockforge.generated.goetysupreme.util.BallisticAim.ARROW_GRAVITY);
+        if(arc==null)return;
+        cn.blockforge.generated.goetysupreme.util.SpellArc.face(smith,arc);
         quill.shootFromRotation(smith, smith.getXRot(), smith.getYRot(), 0.0F,
                 1.6F * smith.soulJarProjectileSpeedScale(), 1.0F);
         server.addFreshEntity(quill);

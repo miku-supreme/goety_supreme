@@ -30,7 +30,7 @@ import cn.blockforge.generated.goetysupreme.compat.JerotesMagicDamage;
 import cn.blockforge.generated.goetysupreme.util.ModEntityTypes;
 import cn.blockforge.generated.goetysupreme.entity.SerponSiroccoEntity;
 
-public class SerponSiroccoEntity extends Projectile {
+public class SerponSiroccoEntity extends Projectile implements net.minecraftforge.entity.IEntityAdditionalSpawnData {
 
     public static final int MAX_LIFE = 40;
 
@@ -99,6 +99,9 @@ public class SerponSiroccoEntity extends Projectile {
     public void tick() {
         super.tick();
         if (level().isClientSide) {
+            Vec3 motion=getDeltaMovement().add(powerX,powerY,powerZ);
+            setDeltaMovement(motion);setPos(position().add(motion));
+            spawnParticles();
             return;
         }
         Entity owner = getOwner();
@@ -112,7 +115,6 @@ public class SerponSiroccoEntity extends Projectile {
             return;
         }
         setLife(life + 1);
-        spawnParticles();
         Vec3 motion = getDeltaMovement().add(powerX, powerY, powerZ);
         setDeltaMovement(motion);
         setPos(getX() + motion.x, getY() + motion.y, getZ() + motion.z);
@@ -120,26 +122,23 @@ public class SerponSiroccoEntity extends Projectile {
     }
 
     private void spawnParticles() {
-        if (!(level() instanceof ServerLevel server)) {
-            return;
-        }
         ParticleOptions sirocco = AbstractJerotesServant.jerotesParticle(
                 "serpon_sirocco", ParticleTypes.CAMPFIRE_COSY_SMOKE);
         for (int i = 0; i < 3; ++i) {
             for (int i2 = 0; i2 < 2; ++i2) {
-                server.sendParticles(sirocco,
+                level().addParticle(sirocco,
                         getRandomX(0.75D), getY(this.random.nextDouble() * 0.5D) + 0.5D, getRandomZ(0.75D),
-                        1, 0.0D, 0.0D, 0.0D, 0.0D);
-                server.sendParticles(sirocco,
+                        0.0D, 0.0D, 0.0D);
+                level().addParticle(sirocco,
                         getRandomX(0.25D), getY((2.0D * this.random.nextDouble() - 1.0D) * 0.5D),
-                        getRandomZ(0.25D), 1, 0.0D, 0.0D, 0.0D, 0.0D);
+                        getRandomZ(0.25D), 0.0D, 0.0D, 0.0D);
             }
-            server.sendParticles(ParticleTypes.FLAME,
+            level().addParticle(ParticleTypes.FLAME,
                     getRandomX(0.75D), getY(this.random.nextDouble() * 0.5D) + 0.5D, getRandomZ(0.75D),
-                    1, 0.0D, 0.0D, 0.0D, 0.0D);
-            server.sendParticles(ParticleTypes.FLAME,
+                    0.0D, 0.0D, 0.0D);
+            level().addParticle(ParticleTypes.FLAME,
                     getRandomX(0.25D), getY((2.0D * this.random.nextDouble() - 1.0D) * 0.5D),
-                    getRandomZ(0.25D), 1, 0.0D, 0.0D, 0.0D, 0.0D);
+                    getRandomZ(0.25D), 0.0D, 0.0D, 0.0D);
         }
     }
 
@@ -241,6 +240,16 @@ public class SerponSiroccoEntity extends Projectile {
 
     @Override
     public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return new ClientboundAddEntityPacket(this);
+        return net.minecraftforge.network.NetworkHooks.getEntitySpawningPacket(this);
+    }
+    @Override public void writeSpawnData(net.minecraft.network.FriendlyByteBuf buffer){
+        buffer.writeInt(getOwner()==null?0:getOwner().getId());
+        Vec3 v=getDeltaMovement();buffer.writeDouble(v.x).writeDouble(v.y).writeDouble(v.z);
+        buffer.writeDouble(powerX).writeDouble(powerY).writeDouble(powerZ);
+    }
+    @Override public void readSpawnData(net.minecraft.network.FriendlyByteBuf buffer){
+        int ownerId=buffer.readInt();if(ownerId!=0)setOwner(level().getEntity(ownerId));
+        setDeltaMovement(buffer.readDouble(),buffer.readDouble(),buffer.readDouble());
+        powerX=buffer.readDouble();powerY=buffer.readDouble();powerZ=buffer.readDouble();
     }
 }

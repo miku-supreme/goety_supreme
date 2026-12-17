@@ -78,6 +78,14 @@ public class CorrosiveSnowCloudServantEntity extends Entity {
             }
             return;
         }
+        // J 村 OtherSpellFind 的初始半径 1，随持续时间扩张到 2，雨粒与云雾分开。
+        if(level() instanceof ServerLevel rain) {
+            float radius=1+Math.min(1F,life/(float)Math.max(1,duration));
+            for(int i=0;i<Math.PI*radius*radius;i++) {
+                double angle=random.nextFloat()*Math.PI*2,offset=Math.sqrt(random.nextFloat())*radius;
+                rain.sendParticles(ParticleTypes.SNOWFLAKE,getX()+Math.cos(angle)*offset,getY(),getZ()+Math.sin(angle)*offset,1,0,0,0,0);
+            }
+        }
         if (this.life > 20 && this.owner != null && this.level() instanceof ServerLevel server) {
             AABB area = this.getBoundingBox().inflate(1.0D, 8.0D, 1.0D).move(0.0D, -8.0D, 0.0D);
             int amplitude = Math.max(0, (int) Math.ceil(this.spellLevel / 2.0D) - 1);

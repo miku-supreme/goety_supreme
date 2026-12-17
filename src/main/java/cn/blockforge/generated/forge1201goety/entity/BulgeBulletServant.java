@@ -83,11 +83,7 @@ public class BulgeBulletServant extends ThrowableItemProjectile {
         Vec3 motion = getDeltaMovement().scale(1.0D / (isInWater() ? 0.8F : 0.99F));
         setDeltaMovement(motion.add(motion.normalize().scale(ACCELERATION)));
         if (level().isClientSide) {
-            for (int i = 0; i < 2; ++i) {
-                level().addParticle(ParticleTypes.BUBBLE,
-                        getRandomX(0.25D), getRandomY(), getRandomZ(0.25D),
-                        0.0D, 0.0D, 0.0D);
-            }
+            level().addParticle(ParticleTypes.BUBBLE,getX(),getY(0.5D),getZ(),0,0,0);
         }
     }
 

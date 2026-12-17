@@ -33,7 +33,41 @@ public class ScorchbackRenderer extends MobRenderer<Scorchback, ScorchbackModel>
     public void render(Scorchback entity, float entityYaw, float partialTicks, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight) {
         super.render(entity, entityYaw, partialTicks, poseStack, buffer, packedLight);
+        if(!entity.isInvisible() && "combo".equals(entity.currentClipKey())) {
+            float tick=entity.getActionTick()-1+partialTicks;
+            sweep(entity,poseStack,buffer,tick,cn.blockforge.generated.goetysupreme.util.ScorchbackCombatMath.COMBO_HIT_1);
+            sweep(entity,poseStack,buffer,tick,cn.blockforge.generated.goetysupreme.util.ScorchbackCombatMath.COMBO_HIT_2);
+        }
         SupremeChargeAuraRenderer.render(entity, entity.supremeChargeAura(), partialTicks, poseStack, buffer);
+    }
+
+    private static void sweep(Scorchback beast,PoseStack ps,MultiBufferSource buffers,float tick,int impact) {
+        float age=tick-impact;
+        if(age< -1 || age>5)return;
+        var out=ClientMissileEffects.effects(buffers);
+        double scale=beast.isBaby()?0.5:1;
+        float opacity=Math.min(1,Math.max(0,(5-age)/3));
+        net.minecraft.world.phys.Vec3 prev=null,prior=null;
+        float previous=0;
+        for(int i=0;i<=24;i++) {
+            float w=i/24F;
+            float at=net.minecraft.util.Mth.lerp(w,Math.max(impact-2,tick-3),tick);
+            var point=cn.blockforge.generated.goetysupreme.util.ScorchbackCombatMath.localToWorld(
+                    cn.blockforge.generated.goetysupreme.util.ScorchbackComboSweep.localPosition(at),
+                    net.minecraft.world.phys.Vec3.ZERO,beast.getActionYaw(),scale);
+            var outward=point.multiply(1,0,1).normalize();
+            if(prev!=null) {
+                for(int side=-1;side<=1;side++) {
+                    var a=prev.add(prior.scale(side*scale*0.3));var b=point.add(outward.scale(side*scale*0.3));
+                    ClientMissileEffects.strip(ps.last(),out,a,b,CombatEdges.Y,CombatEdges.Y,
+                            scale*previous*0.8,scale*w*0.8,opacity*previous*0.55F,opacity*w*0.55F,
+                            side==1?0xFF8A00:0xD25A00,4,0.5F,0.5F);
+                }
+                ClientMissileEffects.strip(ps.last(),out,prev,point,prior,outward,scale*previous,scale*w,
+                        opacity*previous*0.35F,opacity*w*0.35F,0xFFAE65,4,0.5F,0.5F);
+            }
+            prev=point;prior=outward;previous=w;
+        }
     }
 
     @Override

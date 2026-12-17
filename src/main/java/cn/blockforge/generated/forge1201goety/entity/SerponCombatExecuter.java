@@ -1653,6 +1653,7 @@ public class SerponCombatExecuter extends AbstractSerpon {
             double y = landing.getY() + PIKE_SUMMON_HEIGHT;
             SerponJavelinEntity javelin =
                     new SerponJavelinEntity(serverLevel, this, jerotesItem("serpon_javelin"));
+            javelin.getPersistentData().putBoolean("SupremeSummonedPike",true);
             javelin.setPos(x, y, z);
             javelin.setBaseDamage(12.0D);
             javelin.setDeltaMovement((random.nextDouble() - 0.5D) * 0.05D, -0.75D,

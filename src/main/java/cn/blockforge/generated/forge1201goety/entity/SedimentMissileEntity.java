@@ -162,6 +162,7 @@ public class SedimentMissileEntity extends ThrowableItemProjectile {
                 setDeltaMovement(turned.scale(HOMING_OLD_SPEED_SCALE)
                         .add(turned.normalize().scale(HOMING_ACCEL)));
                 Vec3 aim = getDeltaMovement();
+                hurtMarked=true;
                 if (aim.lengthSqr() > 1.0E-8D) {
                     setYRot((float) (Mth.atan2(aim.z, aim.x) * 180.0D / Math.PI) - 90.0F);
                     setXRot((float) (-Mth.atan2(aim.y, Math.sqrt(aim.x * aim.x + aim.z * aim.z))

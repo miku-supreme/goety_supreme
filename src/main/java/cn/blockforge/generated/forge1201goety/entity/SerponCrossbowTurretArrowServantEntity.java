@@ -77,6 +77,8 @@ public class SerponCrossbowTurretArrowServantEntity extends Arrow {
     public void tick() {
         super.tick();
         if (this.level().isClientSide) {
+            if(life<=MAX_LIFE && !inGround)level().addParticle(AbstractJerotesServant.jerotesParticle(
+                    "serpon_sirocco",net.minecraft.core.particles.ParticleTypes.FLAME),getX(),getY(),getZ(),0,0,0);
             this.life++;
             return;
         }

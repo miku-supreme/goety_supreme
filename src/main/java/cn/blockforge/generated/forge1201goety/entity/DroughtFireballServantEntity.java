@@ -19,7 +19,7 @@ import cn.blockforge.generated.goetysupreme.compat.JerotesMagicDamage;
 import cn.blockforge.generated.goetysupreme.util.ModEntityTypes;
 import cn.blockforge.generated.goetysupreme.util.UnholyHellfireSupport;
 
-public class DroughtFireballServantEntity extends SmallFireball {
+public class DroughtFireballServantEntity extends SmallFireball implements net.minecraftforge.entity.IEntityAdditionalSpawnData {
 
     private static final int MAX_LIFE_TICKS = 90;
 
@@ -92,13 +92,9 @@ public class DroughtFireballServantEntity extends SmallFireball {
             discard();
             return;
         }
-        if (level().isClientSide) {
-            level().addParticle(ParticleTypes.FLAME,
-                    getX() + (random.nextDouble() - 0.5D) * 0.2D,
-                    getY() + (random.nextDouble() - 0.5D) * 0.2D,
-                    getZ() + (random.nextDouble() - 0.5D) * 0.2D, 0.0D, 0.0D, 0.0D);
-        }
     }
+
+    @Override public net.minecraft.core.particles.ParticleOptions getTrailParticle(){return ParticleTypes.SMOKE;}
 
     @Override
     public boolean canHitEntity(Entity target) {
@@ -136,9 +132,6 @@ public class DroughtFireballServantEntity extends SmallFireball {
             igniteBlock(serverLevel, adjacent, getOwner());
             placeFire(serverLevel, hitPos, getOwner());
             placeFire(serverLevel, adjacent, getOwner());
-            serverLevel.sendParticles(ParticleTypes.FLAME, result.getLocation().x,
-                    result.getLocation().y, result.getLocation().z, 8,
-                    0.2D, 0.2D, 0.2D, 0.01D);
         }
         discard();
     }
@@ -175,5 +168,18 @@ public class DroughtFireballServantEntity extends SmallFireball {
                         net.minecraft.world.level.block.BaseFireBlock.getState(level, pos));
             }
         }
+    }
+    @Override public net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> getAddEntityPacket(){
+        return net.minecraftforge.network.NetworkHooks.getEntitySpawningPacket(this);
+    }
+    @Override public void writeSpawnData(net.minecraft.network.FriendlyByteBuf buffer){
+        buffer.writeInt(getOwner()==null?0:getOwner().getId());
+        Vec3 v=getDeltaMovement();buffer.writeDouble(v.x).writeDouble(v.y).writeDouble(v.z);
+        buffer.writeDouble(xPower).writeDouble(yPower).writeDouble(zPower);
+    }
+    @Override public void readSpawnData(net.minecraft.network.FriendlyByteBuf buffer){
+        int ownerId=buffer.readInt();if(ownerId!=0)setOwner(level().getEntity(ownerId));
+        setDeltaMovement(buffer.readDouble(),buffer.readDouble(),buffer.readDouble());
+        xPower=buffer.readDouble();yPower=buffer.readDouble();zPower=buffer.readDouble();
     }
 }

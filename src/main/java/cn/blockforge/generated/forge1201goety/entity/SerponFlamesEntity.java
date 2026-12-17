@@ -125,7 +125,7 @@ public class SerponFlamesEntity extends Projectile {
     public void tick() {
         super.tick();
         if (level().isClientSide) {
-            spawnConeParticles();
+            spawnConeParticles(getOwner(),tickCount,(float)getReach(),getSpellAngle(),spellLevel);
             return;
         }
         Entity owner = getOwner();
@@ -149,11 +149,9 @@ public class SerponFlamesEntity extends Projectile {
         }
     }
 
-    private void spawnConeParticles() {
-        Entity owner = getOwner();
-        if (owner == null) {
-            return;
-        }
+    static void spawnConeParticles(Entity owner,int tick,float range,float angle,int spellLevel) {
+        if(owner==null)return;
+        var random=owner.level().random;
         Vec3 casterPos = owner.position();
         Vec3 forward = owner.getViewVector(1.0F);
         if (forward.lengthSqr() < 1.0E-6D) {
@@ -169,11 +167,11 @@ public class SerponFlamesEntity extends Projectile {
         Vec3 up = right.cross(forward).normalize();
         Vec3 origin = casterPos.add(0.0D, owner.getBbHeight() * 0.7D, 0.0D)
                 .add(forward.scale(0.4D));
-        float range = (float) getReach();
-        float halfAngleRad = (float) Math.toRadians(SPELL_ANGLE * 0.5D * angleScale());
+
+        float halfAngleRad = (float) Math.toRadians(angle * 0.5D);
         float baseRadius = range * (float) Math.tan(halfAngleRad);
-        float progress = Mth.clamp((float) this.tickCount / (float) USE_LIFE, 0.0F, 1.0F);
-        float speedScale = 0.02F + this.spellLevel * 0.005F;
+        float progress = Mth.clamp((tick-STRIPE_START)/(12F-STRIPE_START), 0.0F, 1.0F);
+        float speedScale = 0.02F + spellLevel * 0.005F;
         for (int i = 0; i < PARTICLE_COUNT; ++i) {
             float depth = Math.min(1.0F, Math.max(0.0F, progress + (random.nextFloat() - 0.5F) * 0.3F));
             float actualDist = depth * range;
@@ -182,12 +180,14 @@ public class SerponFlamesEntity extends Projectile {
             float distFromCenter = radiusAtDepth * (float) Math.sqrt(random.nextFloat());
             Vec3 radialDir = right.scale(Math.cos(angleRad)).add(up.scale(Math.sin(angleRad)));
             Vec3 point = origin.add(forward.scale(actualDist)).add(radialDir.scale(distFromCenter));
-            level().addParticle(ParticleTypes.FLAME, point.x, point.y, point.z,
+            if(owner.level().clip(new net.minecraft.world.level.ClipContext(point,owner.getEyePosition(),
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,owner))
+                    .getType()!=net.minecraft.world.phys.HitResult.Type.MISS)continue;
+            owner.level().addParticle(ParticleTypes.FLAME, point.x, point.y, point.z,
                     (random.nextFloat() - 0.5F) * speedScale,
                     (random.nextFloat() - 0.5F) * speedScale * 0.5F,
                     (random.nextFloat() - 0.5F) * speedScale);
         }
-        level().addParticle(ParticleTypes.SMOKE, origin.x, origin.y, origin.z, 0.0D, 0.02D, 0.0D);
     }
 
     private void coneAttack(Entity owner) {

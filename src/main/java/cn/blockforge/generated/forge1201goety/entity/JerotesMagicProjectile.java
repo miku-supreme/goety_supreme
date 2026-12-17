@@ -13,7 +13,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.ForgeEventFactory;
 import cn.blockforge.generated.goetysupreme.entity.JerotesMagicProjectile;
 
-public abstract class JerotesMagicProjectile extends AbstractHurtingProjectile {
+public abstract class JerotesMagicProjectile extends AbstractHurtingProjectile implements net.minecraftforge.entity.IEntityAdditionalSpawnData {
 
     private int life;
 
@@ -117,5 +117,18 @@ public abstract class JerotesMagicProjectile extends AbstractHurtingProjectile {
 
     public float getLiquidInertia() {
         return 1.0F;
+    }
+    @Override public net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> getAddEntityPacket(){
+        return net.minecraftforge.network.NetworkHooks.getEntitySpawningPacket(this);
+    }
+    @Override public void writeSpawnData(net.minecraft.network.FriendlyByteBuf buffer){
+        buffer.writeInt(getOwner()==null?0:getOwner().getId());
+        Vec3 v=getDeltaMovement();buffer.writeDouble(v.x).writeDouble(v.y).writeDouble(v.z);
+        buffer.writeDouble(xPower).writeDouble(yPower).writeDouble(zPower);
+    }
+    @Override public void readSpawnData(net.minecraft.network.FriendlyByteBuf buffer){
+        int ownerId=buffer.readInt();if(ownerId!=0)setOwner(level().getEntity(ownerId));
+        setDeltaMovement(buffer.readDouble(),buffer.readDouble(),buffer.readDouble());
+        xPower=buffer.readDouble();yPower=buffer.readDouble();zPower=buffer.readDouble();
     }
 }

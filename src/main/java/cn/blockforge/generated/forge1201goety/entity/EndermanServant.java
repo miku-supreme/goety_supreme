@@ -609,16 +609,17 @@ public class EndermanServant extends Summoned implements IServant, OwnableEntity
     }
 
     private boolean returnToOwner() {
-        if (!isFollowing()) {
+        if (!isFollowing() || isCommanded() || isLeashed() || isPassenger() || isNoAi()) {
             return false;
         }
         LivingEntity owner = getTrueOwner();
         if (owner == null || !owner.isAlive() || owner.level() != level()) {
             return false;
         }
-        if (distanceToSqr(owner) > COMBO_SEARCH_RADIUS * COMBO_SEARCH_RADIUS) {
-            return false;
-        }
+        // 搜敌半径不能限制回主。先结束旧追击，落点失败时允许通用跟随逻辑继续重试。
+        getNavigation().stop();
+        setTarget(null);
+        teleportCooldown=Math.max(teleportCooldown,APPROACH_TELEPORT_COOLDOWN);
         return servantTeleportNear(owner);
     }
 
@@ -730,6 +731,16 @@ public class EndermanServant extends Summoned implements IServant, OwnableEntity
             return;
         }
         int samples = (int) Math.min(48.0D, Math.max(8.0D, dist / 0.75D));
+        if(isRagingStarred() && !isInvisible()) {
+            var trace=new cn.blockforge.generated.goetysupreme.network.BlinkTrace(from,to,yBodyRot,tickCount);
+            Vec3 segment=to.subtract(from);
+            for(var player:server.players()) {
+                double u=Math.max(0,Math.min(1,player.position().subtract(from).dot(segment)/segment.lengthSqr()));
+                if(player.distanceToSqr(from.lerp(to,u))<=COMBO_SEARCH_RADIUS*COMBO_SEARCH_RADIUS)
+                    cn.blockforge.generated.goetysupreme.network.ModNetwork.CHANNEL.send(
+                            net.minecraftforge.network.PacketDistributor.PLAYER.with(()->player),trace);
+            }
+        }
         double dx = to.x - from.x;
         double dy = to.y - from.y;
         double dz = to.z - from.z;
@@ -898,7 +909,7 @@ public class EndermanServant extends Summoned implements IServant, OwnableEntity
         public boolean canUse() {
             target = servant.getTarget();
             return target != null && target.isAlive() && !servant.isAlliedTo(target)
-                    && servant.teleportCooldown <= 0
+                    && !servant.comboActive && servant.teleportCooldown <= 0
                     && servant.distanceToSqr(target) > APPROACH_DISTANCE_SQR;
         }
 

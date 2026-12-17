@@ -20,6 +20,7 @@ public class MalignasaurBombRenderer extends EntityRenderer<GemstoneMalignasaurB
             "jerotesvillage", "textures/entity/projectiles/malignasaur_bomb.png");
 
     private static final float HALF = 0.125F;
+    private static final ResourceLocation RAY=ResourceLocation.fromNamespaceAndPath("jerotes","textures/entity/beam/ray.png");
 
     private static final float CENTER_Y = 0.3125F;
 
@@ -49,6 +50,29 @@ public class MalignasaurBombRenderer extends EntityRenderer<GemstoneMalignasaurB
             VertexConsumer glow = buffer.getBuffer(RenderType.lightning());
             this.renderColoredCube(glow, matrix, HALF * 1.18F, GLOW_R, GLOW_G, GLOW_B,
                     (int) (a * 0.35F));
+        }
+        var points=entity.trail();
+        if(points.size()>1) {
+            var out=buffer.getBuffer(JerotesFlow.ray(RAY));
+            var origin=entity.getPosition(partialTick);
+            for(int i=1;i<points.size();i++) {
+                var a=points.get(i-1);var b=points.get(i);
+                var start=a.prev().lerp(a.now(),partialTick).subtract(origin);
+                var end=b.prev().lerp(b.now(),partialTick).subtract(origin);
+                var delta=end.subtract(start);
+                if(delta.lengthSqr()<1E-8)continue;
+                var right=CombatEdges.Y.cross(delta.normalize());
+                if(right.lengthSqr()<1E-4)right=CombatEdges.X.cross(delta.normalize());
+                right=right.normalize();
+                float fa=1-Math.min(1,(entity.getLife()-a.age())/20F),fb=1-Math.min(1,(entity.getLife()-b.age())/20F);
+                float power=0.8F*(1-(1-entity.getLife()/120F)*0.7F);
+                float aa=Math.min(0.6F,fa*power)*200/255,ab=Math.min(0.6F,fb*power)*200/255;
+                var l=right.scale(0.12*fa);var r=right.scale(0.12*fb);
+                ClientMissileEffects.vertex(poseStack.last(),out,start.subtract(l),0,0,0x26D3FF,aa);
+                ClientMissileEffects.vertex(poseStack.last(),out,start.add(l),1,0,0x26D3FF,aa);
+                ClientMissileEffects.vertex(poseStack.last(),out,end.add(r),1,1,0x26D3FF,ab);
+                ClientMissileEffects.vertex(poseStack.last(),out,end.subtract(r),0,1,0x26D3FF,ab);
+            }
         }
         super.render(entity, entityYaw, partialTick, poseStack, buffer, packedLight);
     }

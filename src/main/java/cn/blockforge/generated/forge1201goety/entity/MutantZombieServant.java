@@ -1145,6 +1145,8 @@ public class MutantZombieServant extends AbstractMutantServant implements IServa
                 if (currentTick == 10) {
                     performRoarShockwave();
                 }
+                if(currentTick>=10 && currentTick<80 && currentTick%10==0)
+                    cn.blockforge.generated.goetysupreme.client.particles.TintedRoarWaveOption.gray(this);
                 if (currentTick >= 20 && currentTick < 80 && currentTick % 10 == 0) {
                     scheduleRoarResurrection();
                 }

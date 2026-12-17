@@ -17,6 +17,13 @@ import cn.blockforge.generated.goetysupreme.GeneratedMod;
  * 颜色走 RGB 参数、{@link #getType()} 直接返回注册实例，不依赖构造时传入的 type。
  */
 public record TintedRoarWaveOption(int r, int g, int b) implements ParticleOptions {
+    public static void gray(net.minecraft.world.entity.LivingEntity mob) {
+        if(!(mob.level() instanceof net.minecraft.server.level.ServerLevel server))return;
+        var mouth=mob.getEyePosition().add(mob.getLookAngle().scale(mob.getBbWidth()*0.5)).add(0,-mob.getBbHeight()*0.10,0);
+        var wave=new TintedRoarWaveOption(128,128,128);
+        // 单个定向粒子包传体型，沿用原声纹的贴图和寿命，不改现有 RGB 包格式。
+        for(var player:server.players())server.sendParticles(player,wave,true,mouth.x,mouth.y,mouth.z,0,mob.getBbHeight()/2,0,0,1);
+    }
 
     public static final Codec<TintedRoarWaveOption> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.fieldOf("r").forGetter(TintedRoarWaveOption::r),

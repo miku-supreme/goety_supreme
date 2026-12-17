@@ -124,9 +124,10 @@ public class HauntSoulBolt extends SmallFireball {
 
     @Override
     public void tick() {
+        if(level().isClientSide && initialSpeed==0)initialSpeed=getDeltaMovement().length();
         super.tick();
         // 父类 tick 会把速度按 power 字段重算（我们设不进去），这里拉回初速。
-        if (!this.level().isClientSide && this.initialSpeed > 1.0E-4D) {
+        if (this.initialSpeed > 1.0E-4D) {
             Vec3 motion = this.getDeltaMovement();
             double length = motion.length();
             if (length > 1.0E-6D && Math.abs(length - this.initialSpeed) > 1.0E-4D) {

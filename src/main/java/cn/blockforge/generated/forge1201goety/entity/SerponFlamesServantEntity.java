@@ -94,6 +94,7 @@ public class SerponFlamesServantEntity extends AbstractHurtingProjectile {
             setDeltaMovement(Vec3.ZERO);
         }
         ++this.life;
+        if(level().isClientSide)SerponFlamesEntity.spawnConeParticles(owner,life,(float)REACH,22.5F,spellLevelDamage);
         if (this.life > MAX_LIFE) {
             discard();
             return;
@@ -139,7 +140,6 @@ public class SerponFlamesServantEntity extends AbstractHurtingProjectile {
                 hurt.setSecondsOnFire(spellLevelFireTime);
             }
         }
-        spawnConeParticles(caster, look, origin);
     }
 
     private float rollDamage() {
@@ -149,24 +149,6 @@ public class SerponFlamesServantEntity extends AbstractHurtingProjectile {
             sum += 1 + random.nextInt(DICE_SIDES);
         }
         return sum / DICE_DIVISOR;
-    }
-
-    private void spawnConeParticles(LivingEntity caster, Vec3 look, Vec3 origin) {
-        if (!(level() instanceof ServerLevel serverLevel)) {
-            return;
-        }
-        ParticleOptions serpon = AbstractJerotesServant.jerotesCoreParticle("serpon_flames", ParticleTypes.FLAME);
-        Vec3 mouth = origin.add(look.scale(1.2D));
-        serverLevel.sendParticles(serpon, mouth.x, mouth.y, mouth.z, 14, 0.28D, 0.22D, 0.28D, 0.04D);
-        for (double dist = 1.5D; dist <= REACH; dist += 1.0D) {
-            double spread = 0.15D + dist * 0.12D;
-            Vec3 at = origin.add(look.scale(dist));
-            serverLevel.sendParticles(serpon, at.x, at.y, at.z, 6, spread, spread, spread, 0.03D);
-            serverLevel.sendParticles(ParticleTypes.FLAME, at.x, at.y, at.z,
-                    4, spread, spread, spread, 0.05D);
-        }
-        serverLevel.sendParticles(ParticleTypes.LARGE_SMOKE, mouth.x, mouth.y, mouth.z,
-                6, 0.25D, 0.2D, 0.25D, 0.02D);
     }
 
     @Override

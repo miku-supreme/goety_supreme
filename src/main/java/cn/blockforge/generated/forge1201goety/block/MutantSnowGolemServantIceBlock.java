@@ -70,6 +70,12 @@ public final class MutantSnowGolemServantIceBlock extends ThrowableBlock {
         }
         level.broadcastEntityEvent(this, (byte) 3);
         if (servant.hasFrostNovaUpgrade()) {
+            if(level instanceof net.minecraft.server.level.ServerLevel server) {
+                var hit=result.getLocation();
+                server.sendParticles(new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK,
+                        net.minecraft.world.level.block.Blocks.BLUE_ICE.defaultBlockState()),hit.x,hit.y,hit.z,40,0.5,0.5,0.5,0.25);
+                server.sendParticles(net.minecraft.core.particles.ParticleTypes.SNOWFLAKE,hit.x,hit.y,hit.z,40,2.5,0.15,2.5,0.03);
+            }
             servant.triggerFrostNovaAt(position());
         }
         playBreakSound();

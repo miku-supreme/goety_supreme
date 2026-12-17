@@ -37,6 +37,8 @@ public final class GreenSmithBorrowSkill {
     }
 
     private static float effectiveCastElapsed(AbstractGreenSmith smith) {
+        float frame=smith.chargeFrame(smith.level().isClientSide?0:1);
+        if(frame>=0)return frame;
         if (smith.level() != null && smith.level().isClientSide) {
             int anim = smith.getCastAnimation();
             if (anim == AbstractGreenSmith.CAST_NONE) {
@@ -163,20 +165,32 @@ public final class GreenSmithBorrowSkill {
         smith.tridentTarget = null;
     }
 
+    private static SpellStat thornStats(AbstractGreenSmith smith,BlossomSpell blossom) {
+        SpellStat stats=blossom.defaultStats();
+        int levels=smith.effectiveSoulJarUpgrades();
+        stats.increaseVelocity(stats.getVelocity()*levels*AbstractGreenSmith.SOUL_JAR_PROJECTILE_SPEED_PER_LEVEL);
+        stats.increasePotency(levels*AbstractGreenSmith.SOUL_JAR_THORN_DAMAGE_PER_LEVEL);
+        stats.increaseRadius(levels*AbstractGreenSmith.SOUL_JAR_THORN_RADIUS_PER_LEVEL);
+        return stats;
+    }
+
+    static int reachableBorrow(AbstractGreenSmith smith,int choice) {
+        if(choice!=1)return choice;
+        var blossom=new BlossomSpell();
+        return cn.blockforge.generated.goetysupreme.util.SpellArc.find(smith,smith.getTarget(),blossom,thornStats(smith,blossom))==null?0:choice;
+    }
+
     public static void borrowThornBall(AbstractGreenSmith smith, ServerLevel server, @Nullable LivingEntity target) {
         if (target != null && target.isAlive()) {
             smith.getLookControl().setLookAt(target, 360.0F, 360.0F);
             smith.lookAt(target, 360.0F, 360.0F);
         }
-        float baseYaw = smith.getYRot();
-        float basePitch = smith.getXRot();
         BlossomSpell blossom = new BlossomSpell();
-        SpellStat thornStats = blossom.defaultStats();
-        thornStats.increaseVelocity(thornStats.getVelocity()
-                * smith.effectiveSoulJarUpgrades() * AbstractGreenSmith.SOUL_JAR_PROJECTILE_SPEED_PER_LEVEL);
-        int thornLevels = smith.effectiveSoulJarUpgrades();
-        thornStats.increasePotency(thornLevels * AbstractGreenSmith.SOUL_JAR_THORN_DAMAGE_PER_LEVEL);
-        thornStats.increaseRadius(thornLevels * AbstractGreenSmith.SOUL_JAR_THORN_RADIUS_PER_LEVEL);
+        SpellStat thornStats=thornStats(smith,blossom);
+        Vec3 arc=cn.blockforge.generated.goetysupreme.util.SpellArc.find(smith,target,blossom,thornStats);
+        if(arc==null){if(target!=null)smith.getNavigation().moveTo(target,1);return;}
+        cn.blockforge.generated.goetysupreme.util.SpellArc.face(smith,arc);
+        float baseYaw=smith.getYRot(),basePitch=smith.getXRot();
         for (int i = 0; i < AbstractGreenSmith.BORROW_THORN_BALL_COUNT; i++) {
             double spread = (i - (AbstractGreenSmith.BORROW_THORN_BALL_COUNT - 1) / 2.0D) * AbstractGreenSmith.BORROW_THORN_BALL_SPREAD;
             smith.setYRot(baseYaw + (float) Math.toDegrees(spread));
