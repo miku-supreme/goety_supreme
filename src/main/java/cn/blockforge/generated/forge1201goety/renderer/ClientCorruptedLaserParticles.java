@@ -73,8 +73,9 @@ public final class ClientCorruptedLaserParticles {
         Vec3 hitPos = hit.getLocation();
         double length = Mth.clamp(start.distanceTo(hitPos), 0.0D, MAX_LENGTH);
         RandomSource random = level.random;
-        boolean nameless = beam.getOwner() instanceof NamelessWither;
+        boolean nameless = beam instanceof cn.blockforge.generated.goetysupreme.entity.NamelessLaserBeam || beam.getOwner() instanceof NamelessWither;
 
+        AttackTrails.beam(beam,hitPos,nameless);
         if (hitBlock && beam.tickCount % SPLASH_PERIOD == 0) {
             spawnImpactSplash(level, hitPos, ((BlockHitResult) hit).getDirection(), random, nameless);
         }
@@ -113,7 +114,7 @@ public final class ClientCorruptedLaserParticles {
             double sz = (random.nextDouble() - 0.5D) * SPLASH_SPREAD;
             Vec3 velocity = new Vec3(sx, sy, sz)
                     .add(normal.scale(SPLASH_NORMAL_SPEED * (0.5D + random.nextDouble())));
-            level.addParticle(GeneratedMod.CORRUPTED_LASER_SPARK.get(),
+            level.addParticle(nameless ? GeneratedMod.NAMELESS_LASER_GLOW.get() : GeneratedMod.CORRUPTED_LASER_SPARK.get(),
                     hitPos.x + normal.x * 0.05D, hitPos.y + normal.y * 0.05D, hitPos.z + normal.z * 0.05D,
                     velocity.x, velocity.y, velocity.z);
         }

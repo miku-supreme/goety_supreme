@@ -6,15 +6,18 @@ import net.minecraft.world.phys.Vec3;
 final class MissilePath {
     // 觉醒无名束保留 16 个控制点；沿用其 4 格断点保护和现有星屑约 8 刻的余辉。
     static final int LIMIT = 16, FADE = 8;
-    private final Vec3[] points = new Vec3[LIMIT];
+    static final int ENHANCED_LIMIT = 24;
+    private final Vec3[] points;
+    MissilePath() { this(LIMIT); }
+    MissilePath(int capacity) { points=new Vec3[capacity]; }
     private int newest, count;
     private long stopped = -1;
-    private Vec3 at(int i) { return points[(newest - i) & (LIMIT - 1)]; }
+    private Vec3 at(int i) { return points[Math.floorMod(newest-i,points.length)]; }
     void sample(Vec3 position) {
         if (count > 0 && at(0).distanceToSqr(position) >= 16) count = 0;
-        newest = (newest + 1) & (LIMIT - 1);
+        newest = (newest + 1) % points.length;
         points[newest] = position;
-        count = Math.min(count + 1, LIMIT);
+        count = Math.min(count + 1, points.length);
     }
     void stop(long tick) { if (stopped < 0) stopped = tick; }
     float fade(long now, float partial) {

@@ -41,13 +41,14 @@ public class GreenSmithLaserRenderer extends EntityRenderer<GreenSmithLaserBeam>
     @Override
     public void render(GreenSmithLaserBeam beam, float entityYaw, float partialTick, PoseStack poseStack,
             MultiBufferSource bufferSource, int packedLight) {
-        double distance = beam.beamTraceDistance(64.0D, partialTick, true);
+        var hit=beam.beamTraceResult(64.0D,partialTick,true);
+        double distance = beam.getWorldPosition(partialTick).distanceTo(hit.getLocation());
         if (distance <= 0.05D) {
             return;
         }
         float yaw = Mth.rotLerp(partialTick, beam.yRotO, beam.getYRot());
         float pitch = Mth.rotLerp(partialTick, beam.xRotO, beam.getXRot());
-        float scroll = (beam.level().getGameTime() + partialTick) * 0.45F;
+        float scroll = (beam.tickCount + partialTick) * 0.45F;
         boolean nameless = beam.getOwner() instanceof NamelessWither;
 
         poseStack.pushPose();
@@ -63,17 +64,19 @@ public class GreenSmithLaserRenderer extends EntityRenderer<GreenSmithLaserBeam>
                 nameless ? 1.0F : GLOW_B, GLOW_A);
         VertexConsumer main = bufferSource.getBuffer(RenderType.eyes(
                 nameless ? NAMELESS_BEAM_TEXTURE : BEAM_TEXTURE));
-        drawTube(main, pose, MAIN_W, distance, scroll,
+        drawTube(main, pose, MAIN_W, distance, scroll*0.5F,
                 nameless ? 1.0F : MAIN_R,
                 nameless ? 1.0F : MAIN_G,
                 nameless ? 1.0F : MAIN_B, MAIN_A);
         VertexConsumer core = bufferSource.getBuffer(RenderType.eyes(
                 nameless ? NAMELESS_BEAM_TEXTURE : BEAM_TEXTURE));
-        drawTube(core, pose, CORE_W, distance, scroll,
+        drawTube(core, pose, CORE_W, distance, -scroll,
                 nameless ? 1.0F : CORE_R,
                 nameless ? 1.0F : CORE_G,
                 nameless ? 1.0F : CORE_B, CORE_A);
 
+        CombatEdges.laser(poseStack,bufferSource,distance,beam.tickCount+partialTick,nameless,
+                hit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK);
         poseStack.popPose();
         CorruptedLaserTrailRenderer.render(beam, partialTick, poseStack, bufferSource, distance);
         super.render(beam, entityYaw, partialTick, poseStack, bufferSource, packedLight);

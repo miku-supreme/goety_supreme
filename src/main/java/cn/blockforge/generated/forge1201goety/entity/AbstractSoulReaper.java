@@ -181,6 +181,9 @@ public abstract class AbstractSoulReaper extends Summoned {
     private int dashSharedCooldown;
 
     private boolean dashing;
+    private static final EntityDataAccessor<Boolean> DASH_VISIBLE =
+            SynchedEntityData.defineId(AbstractSoulReaper.class,EntityDataSerializers.BOOLEAN);
+    public boolean isDashVisible() { return entityData.get(DASH_VISIBLE); }
     @Nullable
     private UUID dashTargetId;
     private double dashBaseSpeed;
@@ -234,6 +237,7 @@ public abstract class AbstractSoulReaper extends Summoned {
         this.entityData.define(DATA_CAST_ANIMATION, CAST_NONE);
         this.entityData.define(DATA_CAST_TICKS, 0);
         this.entityData.define(DATA_LEVEL, 0);
+        this.entityData.define(DASH_VISIBLE,false);
         this.entityData.define(DATA_COFFIN, Optional.empty());
     }
 
@@ -383,6 +387,7 @@ public abstract class AbstractSoulReaper extends Summoned {
         super.aiStep();
         this.lockCombatLook();
         this.finishDashIfArrived();
+        if (!level().isClientSide) entityData.set(DASH_VISIBLE,dashing);
         this.tickBurstChargeParticles();
         if (!this.level().isClientSide) {
             this.tickCooldowns();
@@ -777,40 +782,14 @@ public abstract class AbstractSoulReaper extends Summoned {
                 }
             }
             this.spawnScytheSweep(server,
-                    target.getX(), target.getY(target.getBbHeight() * 0.5D), target.getZ());
+                    target.getX(), target.getY(0.5D), target.getZ());
         }
         this.playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 2.0F,
                 0.4F / (this.getRandom().nextFloat() * 0.4F + 0.8F));
     }
 
     private void spawnScytheSweep(ServerLevel server, double x, double y, double z) {
-        RandomSource random = this.getRandom();
-        Vec3 forward = this.getLookAngle();
-        int points = 14;
-        double radius = 2.2D;
-        for (int i = 0; i < points; i++) {
-            double t = points <= 1 ? 0.5D : i / (double) (points - 1);
-            Vec3 dir = forward.yRot((float) (-0.9D + 1.8D * t));
-            double px = x + dir.x * radius;
-            double pz = z + dir.z * radius;
-            double py = y + (t - 0.5D) * 0.8D;
-            for (int j = 0; j < 4; j++) {
-                double jx = px + (random.nextDouble() - 0.5D);
-                double jy = py + (random.nextDouble() - 0.5D);
-                double jz = pz + (random.nextDouble() - 0.5D);
-                server.sendParticles(ParticleTypes.FLAME, jx, jy, jz, 1, 0.0D, 0.0D, 0.0D, 0.0D);
-                server.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, jx, jy, jz, 1, 0.0D, 0.0D, 0.0D, 0.0D);
-            }
-        }
-        server.sendParticles(GeneratedMod.SOUL_SWEEP.get(), x, y, z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
-        for (int i = 0; i < 4; i++) {
-            double angle = (i - 1.5D) * 0.55D;
-            double ox = Math.cos(angle) * 0.75D;
-            double oz = Math.sin(angle) * 0.75D;
-            server.sendParticles(GeneratedMod.SOUL_SWEEP.get(),
-                    x + ox, y + (i % 2 == 0 ? 0.25D : -0.15D), z + oz,
-                    1, 0.0D, 0.0D, 0.0D, 0.0D);
-        }
+        server.sendParticles(GeneratedMod.SCYTHE_ARC.get(),getX(),getY(0.5),getZ(),0,getYRot(),0,0,1);
         server.sendParticles(ParticleTypes.ENCHANTED_HIT, x, y, z, 10, 0.5D, 0.4D, 0.5D, 0.15D);
     }
 

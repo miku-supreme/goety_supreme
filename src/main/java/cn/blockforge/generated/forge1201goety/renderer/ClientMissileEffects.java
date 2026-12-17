@@ -4,6 +4,12 @@ import cn.blockforge.generated.goetysupreme.GeneratedMod;
 import cn.blockforge.generated.goetysupreme.entity.EnhancedWitherSkull;
 import cn.blockforge.generated.goetysupreme.entity.NamelessBeam;
 import cn.blockforge.generated.goetysupreme.entity.ServantWitherSkull;
+import cn.blockforge.generated.goetysupreme.entity.AbstractGreenSmith;
+import cn.blockforge.generated.goetysupreme.network.ShotStyle;
+import cn.blockforge.generated.goetysupreme.entity.NamelessWither;
+import cn.blockforge.generated.goetysupreme.util.GraveSoulBoundEnhancements;
+import com.Polarice3.Goety.common.entities.projectiles.NecroBolt;
+import com.Polarice3.Goety.common.entities.projectiles.HauntedSkullProjectile;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.*;
@@ -38,27 +44,36 @@ public final class ClientMissileEffects {
     private static final Map<cn.blockforge.generated.goetysupreme.entity.WitherServant,Long> charging=new IdentityHashMap<>();
     private static final int VIOLET=0xA557FF, PALE=0xEFDAFF, INK=0x0B0617;
     private static final int STEPS=3;
-    private static final Vec3[] path=new Vec3[MissilePath.LIMIT*STEPS];
+    private static final Vec3[] path=new Vec3[MissilePath.ENHANCED_LIMIT*STEPS];
     private static ClientLevel world;
     private static long clock;
 
     private static final class Flight {
-        final MissilePath track=new MissilePath();
+        final ArrayDeque<Echo> echoes=new ArrayDeque<>();
+        final MissilePath track;
         final boolean bolt, strong;
-        Flight(Entity e) { bolt=e instanceof NamelessBeam; strong=e instanceof EnhancedWitherSkull; }
+        boolean spirit, grave;
+        Flight(Entity e) {
+            bolt=e instanceof NecroBolt; strong=e instanceof EnhancedWitherSkull;
+            track=strong?new MissilePath(MissilePath.ENHANCED_LIMIT):new MissilePath();
+        }
     }
-    private record Burst(Vec3 center,long start,float radius,Vec3[] rays) {}
+    private record Echo(Vec3 pos,float yaw,float pitch,ResourceLocation texture) {}
+    private static net.minecraft.client.model.SkullModel ghost;
+    private static final float[] SIZES={0.85F,0.65F,0.45F,0.25F};
+    private record Burst(Vec3 center,long start,float radius,Vec3[] rays,int style) {}
 
     private static void bind(ClientLevel level) {
         if (world==level) return;
-        active.clear(); fading.clear(); bursts.clear(); waves.clear(); charging.clear(); clock=0; world=level;
+        active.clear(); fading.clear(); bursts.clear(); waves.clear(); charging.clear(); ghost=null; clock=0; world=level;
     }
     @SubscribeEvent public static void unload(LevelEvent.Unload e) {
         if(e.getLevel()==world) bind(null);
     }
     @SubscribeEvent public static void join(EntityJoinLevelEvent event) {
         Entity e=event.getEntity();
-        if (!(event.getLevel() instanceof ClientLevel level) || !(e instanceof NamelessBeam || e instanceof ServantWitherSkull)) return;
+        if (!(event.getLevel() instanceof ClientLevel level) || !(e instanceof NamelessBeam || e.getClass()==NecroBolt.class
+                || e instanceof HauntedSkullProjectile || e instanceof ServantWitherSkull)) return;
         bind(level);
         active.put(e,new Flight(e));
     }
@@ -76,7 +91,18 @@ public final class ClientMissileEffects {
                 }
                 return true;
             }
-            if(e instanceof ServantWitherSkull skull && !skull.isAstralSkull()) return false;
+            if(e instanceof ServantWitherSkull skull && !skull.isAstralSkull()) {
+                if(!(skull.getOwner() instanceof NamelessWither) && !ShotStyle.is(e,3)) return false;
+                flight.spirit=true;
+                if(!flight.echoes.isEmpty() && flight.echoes.getFirst().pos.distanceToSqr(e.position())>=16) flight.echoes.clear();
+                flight.echoes.addFirst(new Echo(e.position(),e.getYRot(),e.getXRot(),
+                        Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(skull).getTextureLocation(skull)));
+                while(flight.echoes.size()>SIZES.length+2) flight.echoes.removeLast();
+            } else if(e instanceof HauntedSkullProjectile haunted) {
+                if(!ShotStyle.is(e,2) && (!(haunted.getOwner() instanceof com.Polarice3.Goety.common.entities.ally.undead.GraveGolem golem)
+                        || GraveSoulBoundEnhancements.stages(golem)==0)) return false;
+                flight.grave=true;
+            } else if(e.getClass()==NecroBolt.class && !ShotStyle.is(e,1) && !(((NecroBolt)e).getOwner() instanceof AbstractGreenSmith)) return false;
             if(e.isInvisible()) return true;
             flight.track.sample(e.getBoundingBox().getCenter());
             return false;
@@ -108,25 +134,30 @@ public final class ClientMissileEffects {
                 double dy=(2*shard.offset()-1);
                 rays[i]=shard.radial().scale(Math.sqrt(1-dy*dy)).add(0,dy,0).scale(shard.length());
             }
-            bursts.add(new Burst(center,clock,(float)power,rays));
+            bursts.add(new Burst(center,clock,(float)power,rays,0));
             return null;
         }
-        boolean strong=enhanced>0;
-        // 星屑每级 12、陨石碎屑 16；半径以实际威力为基准，上限为陨石的 3 格。
-        Vec3[] rays=new Vec3[strong?16:12];
+        skullBurst(level,x,y,z,enhanced>0?2:1);
+        return null;
+    }
+    public static void skullBurst(ClientLevel level,double x,double y,double z,int style) {
+        bind(level);
+        boolean strong=style==2;
+        Vec3[] rays=new Vec3[strong?32:16];
         for(int i=0;i<rays.length;i++) {
             double phi=(i+level.random.nextDouble())*2*Math.PI/rays.length;
             double dy=level.random.nextDouble()*2-1, horizontal=Math.sqrt(1-dy*dy);
             rays[i]=new Vec3(horizontal*Math.cos(phi),dy,horizontal*Math.sin(phi)).scale(0.5+level.random.nextDouble()*0.5);
         }
-        bursts.add(new Burst(new Vec3(x,y,z),clock,(float)Mth.clamp(power,1,3),rays));
-        return null;
+        bursts.add(new Burst(new Vec3(x,y,z),clock,strong?5:3,rays,style));
     }
 
     @SubscribeEvent public static void render(RenderLevelStageEvent event) {
         if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES || world==null
                 || world!=Minecraft.getInstance().level || active.isEmpty() && fading.isEmpty() && bursts.isEmpty() && waves.isEmpty() && charging.isEmpty()) return;
         var buffers=Minecraft.getInstance().renderBuffers().bufferSource();
+        for(Flight f:active.values()) if(f.spirit) drawEchoes(event,buffers,f,false);
+        for(Flight f:fading) if(f.spirit) drawEchoes(event,buffers,f,true);
         RenderType layer=RenderType.entityTranslucentEmissive(ATLAS,false);
         VertexConsumer out=buffers.getBuffer(layer);
         PoseStack.Pose matrix=event.getPoseStack().last();
@@ -158,6 +189,33 @@ public final class ClientMissileEffects {
             drawAnnihilation(wave,event,matrix,out,camera,right,up,clock-wave.start+partial);
         }
         buffers.endBatch(layer);
+    }
+
+    private static void drawEchoes(RenderLevelStageEvent event,MultiBufferSource.BufferSource buffers,Flight flight,boolean stopped) {
+        if(ghost==null) ghost=new net.minecraft.client.model.SkullModel(Minecraft.getInstance().getEntityModels()
+                .bakeLayer(net.minecraft.client.model.geom.ModelLayers.WITHER_SKULL));
+        float partial=event.getPartialTick(), fade=flight.track.fade(clock,partial);
+        float scale=cn.blockforge.generated.goetysupreme.config.NamelessWitherConfig.SKULL_SCALE.get().floatValue();
+        PoseStack ps=event.getPoseStack();
+        Echo newer=null;
+        int index=0;
+        for(Echo sample:flight.echoes){
+            if(newer==null){newer=sample;continue;}
+            if(index>0){
+                Vec3 local=sample.pos.lerp(newer.pos,stopped?1:partial).subtract(event.getCamera().getPosition());
+                float alpha=SIZES[index-1]*fade;
+                float size=scale*alpha;
+                ps.pushPose();
+                ps.translate(local.x,local.y,local.z);
+                ps.scale(-size,-size,size);
+                ghost.setupAnim(0,Mth.rotLerp(partial,sample.yaw,newer.yaw),Mth.rotLerp(partial,sample.pitch,newer.pitch));
+                RenderType rt=RenderType.entityTranslucentEmissive(sample.texture,false);
+                ghost.renderToBuffer(ps,buffers.getBuffer(rt),LightTexture.FULL_BRIGHT,OverlayTexture.NO_OVERLAY,0.35F,1,0.22F,alpha);
+                ps.popPose();
+                if(index==flight.echoes.size()-2) buffers.endBatch(rt);
+            }
+            newer=sample;index++;
+        }
     }
 
     private static void drawAnnihilation(AnnihilationWave wave, RenderLevelStageEvent event, PoseStack.Pose m,
@@ -205,8 +263,20 @@ public final class ClientMissileEffects {
         boolean near=camera.distanceToSqr(head)<32*32;
         int n=history.interpolate(path,camera,partial,near?STEPS:1,fade);
         if(n<2) return;
-        double width=f.bolt || f.strong?0.5:0.3;
-        Vec3 prev=null,oldSide=null,oldThread=null;
+        if(f.spirit || f.grave) {
+            int tint=f.spirit?0x65FF43:0x57FFFF;
+            for(int i=0;i<n;i+=near?STEPS:1) {
+                float age=i/(float)n;
+                double size=(1-age)*fade*0.35;
+                Vec3 pos=path[i].add(0,age*0.5,0);
+                sprite(matrix,out,pos,right,up,size,size,INK,fade*(1-age),4);
+                sprite(matrix,out,pos,right,up,size,size*2,tint,fade*(1-age),3);
+                if(i>0 && f.grave)strip(matrix,out,path[Math.max(0,i-STEPS)],pos,right,right,size,0,fade,0,tint,2,0,1);
+            }
+            return;
+        }
+        double width=f.bolt?0.65:f.strong?0.5:0.3;
+        Vec3 prev=null,oldSide=null,oldThread=null,oldArc=null;
         double oldWidth=0;
         float oldAlpha=0,oldV=0;
         for(int i=0;i<n;i++) {
@@ -233,11 +303,20 @@ public final class ClientMissileEffects {
                     }
                 }
             }
+            if(f.strong && thread!=null) {
+                Vec3 arc=tangent.cross(thread).scale(1+0.5*Math.sin(i*16+Math.floor(time)*3));
+                if(oldArc!=null) for(int sign=-1;sign<=1;sign+=2) {
+                    strip(matrix,out,prev.add(oldArc.scale(sign)),p.add(arc.scale(sign)),oldSide,side,
+                            oldWidth*0.15,w*0.15,oldAlpha,alpha,0xFFFFFF,2,oldV,v);
+                }
+                oldArc=arc;
+            }
             prev=p; oldSide=side;oldThread=thread;oldWidth=w;oldAlpha=alpha;oldV=v;
         }
         if(!f.bolt && fade==1) {
             // 中心透明，保留原始头骨五官；强化弹仍有原来的护甲流光。
             sprite(matrix,out,path[0],right,up,width*2,width*2,VIOLET,0.88F,3);
+            if(f.strong) sprite(matrix,out,path[0],right,up,width*1.5,width*1.5,PALE,0.9F,3);
         }
     }
     private static void drawBurst(Burst b,PoseStack.Pose m,VertexConsumer out,Vec3 camera,Vec3 right,Vec3 up,float t){
@@ -245,6 +324,25 @@ public final class ClientMissileEffects {
         Vec3 origin=b.center.subtract(camera);
         float fade=1-t, flash=Math.max(0,1-t/0.35F);
         double r=b.radius, expansion=1-fade*fade*fade;
+        if(b.style==3) {
+            sprite(m,out,origin,right,up,r*fade,r*fade,0x65FF43,fade,4);
+            if(flash>0) sprite(m,out,origin,right,up,r*flash,r*flash,0xE4FFD9,flash,4);
+            for(Vec3 ray:b.rays) {
+                Vec3 tip=origin.add(ray.x*r*expansion,(Math.abs(ray.y)+t)*r*expansion,ray.z*r*expansion);
+                double s=r*0.14*fade;
+                sprite(m,out,tip,right,up,s,s*2,0x39DA35,fade,3);
+                sprite(m,out,tip,right,up,s*0.5,s,0x112916,fade,5);
+            }
+            return;
+        }
+        if(b.style==2) {
+            for(Vec3 ray:b.rays) {
+                Vec3 radial=ray.multiply(1,0,1).normalize();
+                Vec3 front=origin.add(radial.scale(r*expansion)).add(0,ray.y,0);
+                Vec3 edge=new Vec3(radial.z,0,-radial.x).scale(r*0.12);
+                strip(m,out,front.subtract(edge),front.add(edge),up,up,r*0.12*fade,0,fade,0,PALE,2,0,1);
+            }
+        }
         // 不规则辐射碎片，暗色碎屑在亮芒之后落下。
         for(Vec3 ray:b.rays){
             Vec3 offset=ray.scale(r*expansion);
@@ -268,14 +366,16 @@ public final class ClientMissileEffects {
             sprite(m,out,origin,right,up,r*2*flash,r*0.12*flash,0xFFFFFF,flash,4);
         }
     }
-    private static void strip(PoseStack.Pose m,VertexConsumer out,Vec3 a,Vec3 b,Vec3 u,Vec3 v,
+    static void strip(PoseStack.Pose m,VertexConsumer out,Vec3 a,Vec3 b,Vec3 u,Vec3 v,
                               double wa,double wb,float aa,float ab,int color,int tile,float va,float vb){
         float left=(tile+0.5F/64)/6, right=(tile+63.5F/64)/6;
         Vec3 da=u.scale(wa), db=v.scale(wb);
         vertex(m,out,a.subtract(da),left,va,color,aa);vertex(m,out,a.add(da),right,va,color,aa);
         vertex(m,out,b.add(db),right,vb,color,ab);vertex(m,out,b.subtract(db),left,vb,color,ab);
     }
-    private static void sprite(PoseStack.Pose m,VertexConsumer out,Vec3 p,Vec3 right,Vec3 up,double x,double y,int color,float alpha,int tile){
+    static RenderType layer(){return RenderType.entityTranslucentEmissive(ATLAS,false);}
+    static VertexConsumer effects(MultiBufferSource buffers) {return buffers.getBuffer(layer());}
+    static void sprite(PoseStack.Pose m,VertexConsumer out,Vec3 p,Vec3 right,Vec3 up,double x,double y,int color,float alpha,int tile){
         Vec3 dy=up.scale(y);
         strip(m,out,p.add(dy),p.subtract(dy),right,right,x,x,alpha,alpha,color,tile,0.5F/64,63.5F/64);
     }

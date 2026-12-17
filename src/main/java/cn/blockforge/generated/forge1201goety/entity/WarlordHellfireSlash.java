@@ -281,6 +281,8 @@ public class WarlordHellfireSlash extends Projectile {
                 continue;
             }
             this.victims.add(living);
+            if(level() instanceof ServerLevel server) server.sendParticles(ParticleTypes.CRIT,
+                    living.getX(),living.getY(0.5),living.getZ(),9,0.16,0.16,0.16,0.12);
             this.homingLost = true;
             if (this.shooter instanceof AbstractWitherWarlord warlord) {
                 warlord.applyHellfireSlashDamage(living);

@@ -174,26 +174,9 @@ public class ReaperSpinEntity extends Projectile {
             server.sendParticles(ParticleTypes.SOUL, this.getX(), this.getY() + 0.6D, this.getZ(),
                     2, 0.3D, 0.3D, 0.3D, 0.0D);
         }
-        this.tickSpinRing();
         int lifetime = Math.max(MAX_LIFETIME, this.outboundTicks + RETURN_LIFETIME_MARGIN + OUTBOUND_TICKS);
         if (this.tickCount > lifetime) {
             this.fadeOut();
-        }
-    }
-
-    private void tickSpinRing() {
-        if (!(this.level() instanceof ServerLevel server)) {
-            return;
-        }
-        double phase = Math.toRadians(this.tickCount * SPIN_DEGREES_PER_TICK);
-        int points = 6;
-        double radius = 1.1D * this.getWidthScale();
-        for (int i = 0; i < points; i++) {
-            double angle = phase + i * (Math.PI * 2.0D / points);
-            double px = this.getX() + Math.cos(angle) * radius;
-            double pz = this.getZ() + Math.sin(angle) * radius;
-            server.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, px, this.getY() + 0.5D, pz,
-                    1, 0.0D, 0.0D, 0.0D, 0.0D);
         }
     }
 

@@ -18,16 +18,19 @@ public final class NamelessBoltRenderer extends EntityRenderer<NamelessBeam> {
     public NamelessBoltRenderer(EntityRendererProvider.Context ctx) { super(ctx); }
     @Override public ResourceLocation getTextureLocation(NamelessBeam bolt) { return BASE; }
     @Override public void render(NamelessBeam bolt, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
+        drawHead(bolt,partial,pose,buffers);
+        super.render(bolt,yaw,partial,pose,buffers,light);
+    }
+    public static void drawHead(com.Polarice3.Goety.common.entities.projectiles.NecroBolt bolt,float partial,PoseStack pose,MultiBufferSource buffers) {
         float rotation = Mth.lerp(partial, bolt.oRoll, bolt.roll);
         pose.pushPose();
         pose.translate(0,bolt.getBbHeight()*0.5,0);
-        pose.mulPose(entityRenderDispatcher.cameraOrientation());
+        pose.mulPose(net.minecraft.client.Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
         pose.mulPose(Axis.ZP.rotation(rotation));
-        ClientMissileEffects.head(pose,buffers,BASE,0.5F);
-        ClientMissileEffects.head(pose,buffers,MID,0.5F);
+        ClientMissileEffects.head(pose,buffers,BASE,0.75F);
+        ClientMissileEffects.head(pose,buffers,MID,0.75F);
         pose.mulPose(Axis.ZP.rotation(-rotation*0.5F));
-        ClientMissileEffects.head(pose,buffers,TOP,bolt.getGlow*0.5F);
+        ClientMissileEffects.head(pose,buffers,TOP,bolt.getGlow*0.75F);
         pose.popPose();
-        super.render(bolt,yaw,partial,pose,buffers,light);
     }
 }

@@ -1289,12 +1289,13 @@ new Keyframe(1.0F, KeyframeAnimations.degreeVec(0.0F, 0.0F, -70.0F), AnimationCh
     private static final int TRANSITION_TICKS = 6;
 
     private java.util.List<ModelPart> poseParts;
-    /** 上一帧的最终姿势（切换时拿它当过渡起点）。 */
-    private float[][] lastPose;
-    private float[][] blendFrom;
-    private int blendTicks;
-    private int lastCastAnimation = -1;
-    private boolean lastMovingAnimation;
+    private static final class PoseHistory {
+        float[][] last, from;
+        float started;
+        int cast = -1;
+        boolean moving;
+    }
+    private final java.util.Map<AbstractGreenSmith,PoseHistory> histories = new java.util.WeakHashMap<>();
 
     private void ensurePoseBuffers() {
         if (this.poseParts == null) {
@@ -1302,11 +1303,12 @@ new Keyframe(1.0F, KeyframeAnimations.degreeVec(0.0F, 0.0F, -70.0F), AnimationCh
         }
     }
 
-    private float[][] capturePose() {
-        float[][] out = new float[this.poseParts.size()][];
+    private float[][] capturePose(float[][] out) {
+        if (out==null) out = new float[this.poseParts.size()][6];
         for (int i = 0; i < out.length; i++) {
             ModelPart part = this.poseParts.get(i);
-            out[i] = new float[] {part.x, part.y, part.z, part.xRot, part.yRot, part.zRot};
+            float[] p=out[i];
+            p[0]=part.x; p[1]=part.y; p[2]=part.z; p[3]=part.xRot; p[4]=part.yRot; p[5]=part.zRot;
         }
         return out;
     }
@@ -1334,14 +1336,15 @@ new Keyframe(1.0F, KeyframeAnimations.degreeVec(0.0F, 0.0F, -70.0F), AnimationCh
         // 动画状态变了（走路↔待机、技能起手/收招/换招）→ 用上一帧的最终姿势做过渡起点。
         boolean moving = entity.isMovingForAnimation();
         int cast = entity.getCastAnimation();
-        if (cast != this.lastCastAnimation || moving != this.lastMovingAnimation) {
-            if (this.lastPose != null) {
-                this.blendFrom = this.lastPose;
-                this.blendTicks = TRANSITION_TICKS;
-            }
-            this.lastCastAnimation = cast;
-            this.lastMovingAnimation = moving;
+        PoseHistory history=histories.computeIfAbsent(entity, ignored -> new PoseHistory());
+        if (cast != history.cast || (cast == AbstractGreenSmith.CAST_NONE && moving != history.moving)) {
+            float[][] spare=history.from;
+            history.from=history.last;
+            history.last=spare;
+            history.started=ageInTicks;
+            history.cast=cast;
         }
+        history.moving=moving;
 
         if (entity.deathTime > 0) {
             this.animate(entity.deathAnimationState, DEATH, ageInTicks);
@@ -1383,14 +1386,11 @@ new Keyframe(1.0F, KeyframeAnimations.degreeVec(0.0F, 0.0F, -70.0F), AnimationCh
         }
 
         // 过渡：上一帧姿势 → 当前动画姿势，smoothstep 缓动。
-        if (this.blendTicks > 0 && this.blendFrom != null
-                && this.blendFrom.length == this.poseParts.size()) {
-            float t = 1.0F - (float) this.blendTicks / TRANSITION_TICKS;
+        if (history.from != null && ageInTicks-history.started < TRANSITION_TICKS && entity.deathTime<=0) {
+            float t = Mth.clamp((ageInTicks-history.started)/TRANSITION_TICKS,0,1);
             t = t * t * (3.0F - 2.0F * t);
-            this.applyBlend(this.blendFrom, t);
-            --this.blendTicks;
+            this.applyBlend(history.from, t);
         }
-        this.lastPose = this.capturePose();
+        history.last = this.capturePose(history.last);
     }
 }
-

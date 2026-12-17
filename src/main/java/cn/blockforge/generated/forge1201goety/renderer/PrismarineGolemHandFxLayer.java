@@ -62,6 +62,18 @@ public class PrismarineGolemHandFxLayer extends RenderLayer<PrismarineGolem,
         entity.handFxY = cameraPos.y + offset.y;
         entity.handFxZ = cameraPos.z + offset.z;
         entity.handFxReady = true;
+        if (entity.isChargingThunder()) {
+            CombatEdges.thunder(poseStack,bufferSource,ageInTicks);
+        }
         poseStack.popPose();
+        if (entity.isChargingThunder()) {
+            poseStack.pushPose();
+            root.translateAndRotate(poseStack);
+            waist.translateAndRotate(poseStack);
+            waist.getChild("Left Arm").translateAndRotate(poseStack);
+            poseStack.translate(0,HAND_OFFSET_Y,0);
+            CombatEdges.thunder(poseStack,bufferSource,ageInTicks);
+            poseStack.popPose();
+        }
     }
 }

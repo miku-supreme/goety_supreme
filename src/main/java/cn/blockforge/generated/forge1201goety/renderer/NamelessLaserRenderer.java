@@ -31,13 +31,14 @@ public class NamelessLaserRenderer extends EntityRenderer<NamelessLaserBeam> {
     @Override
     public void render(NamelessLaserBeam beam, float entityYaw, float partialTick, PoseStack poseStack,
             MultiBufferSource bufferSource, int packedLight) {
-        double distance = beam.beamTraceDistance(64.0D, partialTick, true);
+        var hit=beam.beamTraceResult(64.0D,partialTick,true);
+        double distance = beam.getWorldPosition(partialTick).distanceTo(hit.getLocation());
         if (distance <= 0.05D) {
             return;
         }
         float yaw = Mth.rotLerp(partialTick, beam.yRotO, beam.getYRot());
         float pitch = Mth.rotLerp(partialTick, beam.xRotO, beam.getXRot());
-        float scroll = (beam.level().getGameTime() + partialTick) * 0.45F;
+        float scroll = (beam.tickCount + partialTick) * 0.45F;
 
         poseStack.pushPose();
         poseStack.mulPose(Axis.YP.rotationDegrees(-yaw));
@@ -47,9 +48,9 @@ public class NamelessLaserRenderer extends EntityRenderer<NamelessLaserBeam> {
         VertexConsumer glow = bufferSource.getBuffer(RenderType.eyes(BEAM_TEXTURE));
         drawTube(glow, pose, GLOW_W, distance, scroll, 1.0F, 1.0F, 1.0F, GLOW_A);
         VertexConsumer main = bufferSource.getBuffer(RenderType.eyes(BEAM_TEXTURE));
-        drawTube(main, pose, MAIN_W, distance, scroll, 1.0F, 1.0F, 1.0F, MAIN_A);
-        VertexConsumer core = bufferSource.getBuffer(RenderType.eyes(BEAM_TEXTURE));
-        drawTube(core, pose, CORE_W, distance, scroll, 0.0F, 0.0F, 0.0F, CORE_A);
+        drawTube(main, pose, MAIN_W, distance, scroll*0.5F, 1.0F, 1.0F, 1.0F, MAIN_A);
+        CombatEdges.laser(poseStack,bufferSource,distance,beam.tickCount+partialTick,true,
+                hit.getType()==net.minecraft.world.phys.HitResult.Type.BLOCK);
 
         poseStack.popPose();
         CorruptedLaserTrailRenderer.render(beam, partialTick, poseStack, bufferSource, distance);

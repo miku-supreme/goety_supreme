@@ -64,6 +64,23 @@ public final class ScorchbackCombatMath {
                 : offset.normalize().scale(DIVE_SPEED);
     }
 
+    /** 以原折点为基准，三次 Hermite 保持发射与俯冲切线。落点锁定，不读取敌人新位置。 */
+    public static Vec3 rainPosition(Vec3 origin, Vec3 rise, Vec3 aim, double age) {
+        if(age<=0) return origin;
+        Vec3 apex=origin.add(rise.scale(ASCENT_TICKS));
+        Vec3 dive=diveVelocity(apex,aim);
+        double after=Math.min(ASCENT_TICKS,apex.distanceTo(aim)/DIVE_SPEED);
+        double duration=ASCENT_TICKS+after;
+        if(age>=duration) return apex.add(dive.scale(age-ASCENT_TICKS));
+        double t=age/duration, u=1-t, sin=Math.sin(Math.PI*t);
+        Vec3 end=apex.add(dive.scale(after));
+        Vec3 bisector=rise.normalize().add(dive.normalize()).normalize();
+        if(bisector.lengthSqr()<1.0E-8) bisector=rise.cross(new Vec3(1,0,0)).normalize();
+        return origin.lerp(end,t*t*(3-2*t)).add(rise.scale(duration*t*u*u))
+                .subtract(dive.scale(duration*t*t*u))
+                .add(bisector.scale(Math.min(after,DIVE_SPEED)*sin*sin*(2*t-1)));
+    }
+
     public static float yawTo(Vec3 from, Vec3 to, float fallback) {
         Vec3 d = to.subtract(from);
         return d.horizontalDistanceSqr() < 1.0E-8D ? fallback

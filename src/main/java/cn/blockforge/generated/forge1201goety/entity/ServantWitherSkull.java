@@ -240,20 +240,7 @@ public class ServantWitherSkull extends WitherSkull {
             float power = explosionPower();
             level().explode(this, getX(), getY(), getZ(), power, false,
                     Level.ExplosionInteraction.NONE);
-            if (getOwner() instanceof NamelessWither && level() instanceof ServerLevel serverLevel) {
-                // 半径 3 的大簇爆炸粒子（照原版爆炸的大簇效果，量砍 1/4：16 → 12）
-                serverLevel.sendParticles(ParticleTypes.EXPLOSION, getX(), getY(), getZ(), 12,
-                        3.0D, 3.0D, 3.0D, 1.0D);
-                serverLevel.sendParticles(ParticleTypes.EXPLOSION_EMITTER, getX(), getY(), getZ(), 1,
-                        0.0D, 0.0D, 0.0D, 1.0D);
-            }
-            spawnScaledExplosionParticles(power);
-            if (isAstralSkull() && level() instanceof ServerLevel server && type != HitResult.Type.MISS) {
-                // count=0：单个原版粒子包携带实际碰撞点、威力和强化标识，不依赖随后移除的实体。
-                var hit = result.getLocation();
-                server.sendParticles(GeneratedMod.ASTRAL_IMPACT.get(), hit.x, hit.y, hit.z,
-                        0, power, this instanceof EnhancedWitherSkull ? 1 : 0, 0, 1);
-            }
+            if (!(getOwner() instanceof NamelessWither)) spawnScaledExplosionParticles(power);
             discard();
         }
     }
@@ -270,6 +257,7 @@ public class ServantWitherSkull extends WitherSkull {
         }
         if (this.isAstralSkull()) {
             spawnAstralExplosionParticles(serverLevel, power);
+            return;
         }
         int extra = Math.max(1, Math.round(EXPLOSION_PARTICLES_PER_POWER * power)) - 1;
         if (extra <= 0) {

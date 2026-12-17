@@ -70,6 +70,15 @@ public class ReaperSpinRenderer extends EntityRenderer<ReaperSpinEntity> {
         this.model.renderToBuffer(poseStack, glow, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
                 GLOW_R, GLOW_G, GLOW_B, 1.0F);
         poseStack.popPose();
+        poseStack.pushPose();
+        poseStack.translate(0,0.5,0);
+        poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
+        poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
+        var fx=ClientMissileEffects.effects(bufferSource);
+        double angle=Math.toRadians(spin.spinDegrees(partialTick));
+        for(int i=0;i<2;i++) CombatEdges.arc(poseStack.last(),fx,net.minecraft.world.phys.Vec3.ZERO,
+                1.1*widthScale,angle+i*Math.PI,Math.PI*0.85,0.15,0x139293,0xA2FFFF,0.9F);
+        poseStack.popPose();
         super.render(spin, entityYaw, partialTick, poseStack, bufferSource, packedLight);
     }
 

@@ -42,19 +42,25 @@ public class WarlordHellfireSlashRenderer extends EntityRenderer<WarlordHellfire
     @Override
     public void render(WarlordHellfireSlash slash, float entityYaw, float partialTick, PoseStack poseStack,
             MultiBufferSource bufferSource, int packedLight) {
-        ++slash.animationTime;
+        int frame=slash.tickCount;
         poseStack.pushPose();
-        poseStack.mulPose(Axis.YP.rotationDegrees(Mth.lerp(partialTick, slash.yRotO, slash.getYRot())));
+        poseStack.mulPose(Axis.YP.rotationDegrees(Mth.rotLerp(partialTick, slash.yRotO, slash.getYRot())));
         poseStack.mulPose(Axis.XP.rotationDegrees(-Mth.lerp(partialTick, slash.xRotO, slash.getXRot())));
         float radius = slash.getRadius();
         PoseStack.Pose pose = poseStack.last();
-        ResourceLocation bodyFrame = SLASH_FRAMES[slash.animationTime / 4 % SLASH_FRAMES.length];
-        ResourceLocation glowFrame = SLASH_FRAMES[(slash.animationTime / 6 + 1) % SLASH_FRAMES.length];
+        ResourceLocation bodyFrame = SLASH_FRAMES[frame / 4 % SLASH_FRAMES.length];
+        ResourceLocation glowFrame = SLASH_FRAMES[(frame / 6 + 1) % SLASH_FRAMES.length];
         VertexConsumer body = bufferSource.getBuffer(RenderType.entityTranslucent(bodyFrame));
         drawQuad(body, pose, radius, packedLight, BODY_R, BODY_G, BODY_B, false);
-        drawQuad(body, pose, radius, packedLight, BODY_R, BODY_G, BODY_B, false);
-        VertexConsumer glow = bufferSource.getBuffer(RenderType.entityTranslucent(glowFrame));
+        VertexConsumer glow = bufferSource.getBuffer(RenderType.entityTranslucentEmissive(glowFrame,false));
         drawQuad(glow, pose, radius, 15728880, GLOW_R, GLOW_G, GLOW_B, false);
+        var fx=ClientMissileEffects.effects(bufferSource);
+        CombatEdges.arc(pose,fx,CombatEdges.Z.scale(-radius*0.5),radius,0,Math.PI,0,0x810316,0xFF4930,1);
+        for(int sign=-1;sign<=1;sign+=2){
+            var tip=CombatEdges.X.scale(sign*radius).add(0,0,-radius*0.5);
+            ClientMissileEffects.strip(pose,fx,tip,tip.subtract(CombatEdges.Z.scale(radius)),CombatEdges.Y,CombatEdges.Y,
+                    radius*0.11,0,0.9F,0,0xD02000,2,0,1);
+        }
         poseStack.popPose();
         super.render(slash, entityYaw, partialTick, poseStack, bufferSource, packedLight);
     }
@@ -91,6 +97,6 @@ public class WarlordHellfireSlashRenderer extends EntityRenderer<WarlordHellfire
 
     @Override
     public ResourceLocation getTextureLocation(WarlordHellfireSlash slash) {
-        return SLASH_FRAMES[slash.animationTime / 4 % SLASH_FRAMES.length];
+        return SLASH_FRAMES[slash.tickCount / 4 % SLASH_FRAMES.length];
     }
 }

@@ -76,9 +76,11 @@ public final class CorruptedLaserTrailRenderer {
     public static void render(CorruptedBeam beam, float partialTick, PoseStack poseStack,
             MultiBufferSource bufferSource, double distance) {
         if (distance <= START_OFFSET) {
+            TRAILS.remove(beam);
+            LAST_TICK.remove(beam);
             return;
         }
-        boolean nameless = beam.getOwner() instanceof NamelessWither;
+        boolean nameless = beam instanceof cn.blockforge.generated.goetysupreme.entity.NamelessLaserBeam || beam.getOwner() instanceof NamelessWither;
         float trailR = nameless ? 0.65F : TRAIL_R;
         float trailG = nameless ? 1.00F : TRAIL_G;
         float trailB = nameless ? 0.24F : TRAIL_B;
@@ -105,9 +107,13 @@ public final class CorruptedLaserTrailRenderer {
         int rings = Mth.clamp((int) Math.round((distance - START_OFFSET) / RING_SPACING) + 1,
                 1, MAX_RINGS);
         double stream = RING_SPACING * rings;
-        double drift = (beam.tickCount * FORWARD) % stream;
+        double drift = ((beam.tickCount + partialTick) * FORWARD) % stream;
 
         List<TrailEffect> trails = TRAILS.computeIfAbsent(beam, e -> new ArrayList<>());
+        if (trails.size()!=rings) {
+            trails.clear();
+            LAST_TICK.remove(beam);
+        }
         while (trails.size() < rings) {
             trails.add(new TrailEffect(WIDTH, LENGTH));
         }
@@ -137,7 +143,7 @@ public final class CorruptedLaserTrailRenderer {
         Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         poseStack.pushPose();
         poseStack.translate(-x, -y, -z);
-        VertexConsumer consumer = bufferSource.getBuffer(RenderType.entityTranslucent(TRAIL_TEXTURE));
+        VertexConsumer consumer = bufferSource.getBuffer(RenderType.entityTranslucentEmissive(TRAIL_TEXTURE,false));
         for (int k = 0; k < rings; k++) {
             double along = ringAlong(k, drift, stream);
             if (along > distance) {
@@ -149,7 +155,7 @@ public final class CorruptedLaserTrailRenderer {
             TrailRenderer.render(trail, consumer, poseStack, TrailEffect.TrailOffsetFunction.FACE_CAMERA,
                     false, trailR, trailG, trailB, TRAIL_A, 15728880);
         }
-        VertexConsumer headConsumer = bufferSource.getBuffer(RenderType.entityTranslucent(
+        VertexConsumer headConsumer = bufferSource.getBuffer(RenderType.entityTranslucentEmissive(
                 nameless ? NAMELESS_HEAD_TEXTURE : HEAD_TEXTURE));
         PoseStack.Pose pose = poseStack.last();
         for (int k = 0; k < rings; k++) {

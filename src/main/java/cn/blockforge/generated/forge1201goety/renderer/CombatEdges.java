@@ -1,0 +1,79 @@
+package cn.blockforge.generated.goetysupreme.renderer;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.world.phys.Vec3;
+import static cn.blockforge.generated.goetysupreme.renderer.ClientMissileEffects.*;
+
+/** 以真实弹轴或近战朝向为局部坐标；沿用激光、飞镰和军刀自身的半径。 */
+public final class CombatEdges {
+    private CombatEdges() {}
+    static final Vec3 X=new Vec3(1,0,0), Y=new Vec3(0,1,0), Z=new Vec3(0,0,1);
+    public static void arc(PoseStack.Pose m,VertexConsumer out,Vec3 base,double radius,double angle,
+                           double sweep,double slope,int body,int rim,float opacity) {
+        Vec3 last=null, normal=null;
+        double before=0;
+        for(int i=0;i<=32;i++) {
+            double t=i/32.0, a=angle+sweep*(t-0.5);
+            Vec3 radial=new Vec3(Math.sin(a),0,Math.cos(a));
+            double k=Math.sin(Math.PI*t);
+            Vec3 current=base.add(radial.scale(radius)).add(0,slope*(t-0.5),0);
+            if(last!=null) {
+                double w=radius*0.2;
+                strip(m,out,last,current,normal,radial,before*w,k*w,opacity,opacity,body,2,0,1);
+                strip(m,out,last,current,Y,Y,before*w*0.35,k*w*0.35,opacity,opacity,rim,2,0,1);
+                strip(m,out,last.add(normal.scale(before*w*0.5)),current.add(radial.scale(k*w*0.5)),normal,radial,
+                        before*w*0.15,k*w*0.15,opacity,opacity,rim,2,0,1);
+            }
+            last=current; normal=radial; before=k;
+        }
+    }
+    static void laser(PoseStack pose,MultiBufferSource buffers,double length,float age,boolean green,boolean hit) {
+        var m=pose.last();var out=effects(buffers);
+        int light=green?0xCFFF85:0xCAAFFF, mid=green?0x8AFA36:0x8655FF;
+        float phase=age*0.30F;
+        sprite(m,out,Vec3.ZERO,X,Y,0.68,0.68,light,0.9F,4);
+        if(hit) {
+            Vec3 end=Z.scale(Math.max(0,length-0.05));
+            sprite(m,out,end,X,Y,0.68,0.68,light,0.95F,4);
+            for(int i=0;i<6;i++) {
+                double a=phase+i*Math.PI/3;
+                Vec3 axis=X.scale(Math.cos(a)).add(Y.scale(Math.sin(a)));
+                Vec3 tip=end.add(axis.scale(0.44+0.24*Math.sin(phase+i))).subtract(Z.scale(Math.min(length,0.44)));
+                strip(m,out,end,tip,Z,Z,0.11,0,0.9F,0,mid,2,0,1);
+            }
+        }
+        for(double z=(age*ClientCorruptedLaserParticles.VOID_SHOCK_FORWARD)%4;z<length;z+=4) {
+            double pulse=0.34+0.12*Math.sin(phase+z);
+            Vec3 cap=Z.scale(z), tail=Z.scale(Math.max(0,z-1.6));
+            for(int j=0;j<2;j++) {
+                double theta=phase+z*1.05+j*Math.PI;
+                Vec3 axis=X.scale(Math.cos(theta)).add(Y.scale(Math.sin(theta)));
+                Vec3 side=axis.cross(Z);
+                strip(m,out,tail.add(axis.scale(0.2)),cap.add(axis.scale(pulse)),side,side,0,0.16,0,0.9F,light,2,0,1);
+            }
+        }
+        for(Vec3 axis:new Vec3[]{X,Y}) {
+            strip(m,out,Vec3.ZERO,Z.scale(length),axis,axis,0.2,0.2,0.8F,0.8F,light,2,0,1);
+            if(green) strip(m,out,Vec3.ZERO,Z.scale(length),axis,axis,0.11,0.11,0.9F,0.9F,0x081608,2,0,1);
+        }
+    }
+    public static void thunder(PoseStack pose,MultiBufferSource buffers,float age){
+        var m=pose.last();var out=effects(buffers);
+        for(int i=0;i<6;i++) {
+            double phase=age*0.30+i*Math.PI/3;
+            Vec3 dir=new Vec3(Math.sin(phase),Math.cos(phase*2),Math.cos(phase)).normalize();
+            Vec3 side=MissilePath.side(dir,Y,null);
+            Vec3 old=Vec3.ZERO;
+            for(int j=1;j<=6;j++) {
+                double f=j/6.0;
+                Vec3 next=dir.scale(f*0.8).add(side.scale(0.12*Math.sin(i+14*j+Math.floor(age)*2)*Math.sin(Math.PI*f)));
+                strip(m,out,old,next,side,side,0.035,0.035,(float)(1-f*.8),(float)(1-f),0xB7FFF6,2,0,1);
+                old=next;
+            }
+        }
+        sprite(m,out,Vec3.ZERO,X,Y,0.44,0.44,0x6AB9AE,0.9F,4);
+        sprite(m,out,Vec3.ZERO,Z,Y,0.44,0.44,0xDFFFFF,0.9F,4);
+    }
+}

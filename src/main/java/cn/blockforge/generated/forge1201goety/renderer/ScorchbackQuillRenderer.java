@@ -1,7 +1,5 @@
 package cn.blockforge.generated.goetysupreme.renderer;
 
-import com.Polarice3.Goety.client.render.ModModelLayer;
-import com.Polarice3.Goety.client.render.model.PoisonQuillModel;
 import com.Polarice3.Goety.client.render.visual.TrailRenderer;
 import com.Polarice3.Goety.utils.TrailEffect;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -28,11 +26,9 @@ public class ScorchbackQuillRenderer extends EntityRenderer<ScorchbackQuill> {
             "textures/entity/scorchback/rain_spike.png");
     private static final ResourceLocation TRAIL_TEXTURE = ResourceLocation.fromNamespaceAndPath(
             "goety", "textures/entity/projectiles/trail.png");
-    private final PoisonQuillModel model;
 
     public ScorchbackQuillRenderer(EntityRendererProvider.Context context) {
         super(context);
-        this.model = new PoisonQuillModel(context.bakeLayer(ModModelLayer.POISON_QUILL));
     }
 
     @Override
@@ -43,26 +39,37 @@ public class ScorchbackQuillRenderer extends EntityRenderer<ScorchbackQuill> {
         float yaw = Mth.rotLerp(partialTick, entity.yRotO, entity.getYRot());
         float pitch = Mth.lerp(partialTick, entity.xRotO, entity.getXRot());
         poseStack.mulPose(Axis.YP.rotationDegrees(-yaw));
-        poseStack.mulPose(Axis.XP.rotationDegrees(pitch - 90.0F));
+        poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
         if (entity.isEmbedded()) {
             float elapsed = ScorchbackQuill.FUSE_TICKS - entity.getFuse() + partialTick;
             float wobble = Math.max(0.0F, 5.0F - elapsed) * Mth.sin(elapsed * 2.8F);
             poseStack.mulPose(Axis.ZP.rotationDegrees(wobble));
         }
         poseStack.scale(0.85F, 0.85F, 0.85F);
-        poseStack.translate(0.0D, 5.0D / 16.0D, 0.0D);
-        this.model.renderToBuffer(poseStack, buffer.getBuffer(RenderType.entityCutoutNoCull(TEXTURE)),
-                packedLight, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
-        if (entity.isEmbedded()) {
-            float elapsed = ScorchbackQuill.FUSE_TICKS - entity.getFuse() + partialTick;
-            float pulse = (Mth.sin(elapsed * (0.35F + elapsed * 0.055F)) + 1.0F) * 0.5F;
-            this.model.renderToBuffer(poseStack,
-                    buffer.getBuffer(RenderType.entityTranslucentEmissive(TEXTURE)),
-                    LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
-                    1.0F, 1.0F, 1.0F, 0.15F + pulse * 0.65F);
-        }
+        if(entity.isEmbedded()) poseStack.translate(0,0,-0.85);
+        float age=ScorchbackQuill.FUSE_TICKS-entity.getFuse()+partialTick;
+        float heat=entity.isEmbedded()?0.15F+0.65F*(0.5F+0.5F*Mth.sin(age*(0.35F+age*0.055F))):0.65F;
+        drawSpike(poseStack.last(),buffer,heat);
         poseStack.popPose();
         super.render(entity, entityYaw, partialTick, poseStack, buffer, packedLight);
+    }
+
+    // 原创棱锥：局部 +Z 指向速度，暗岩外壳包住炽热的纵向裂缝。
+    private static void drawSpike(PoseStack.Pose pose, MultiBufferSource buffers,float heat) {
+        var out=ClientMissileEffects.effects(buffers);
+        for(int i=0;i<6;i++) {
+            double a=i*Math.PI/3;
+            Vec3 axis=new Vec3(Math.cos(a),Math.sin(a),0);
+            Vec3 side=new Vec3(-Math.sin(a),Math.cos(a),0);
+            Vec3 base=axis.scale(0.15).add(0,0,-0.35);
+            Vec3 tip=new Vec3(0,0,1);
+            int color=(i&1)==0?0x8F3520:0x431C22;
+            ClientMissileEffects.strip(pose,out,base,tip,side,side,0.11,0,1,1,color,5,0.15F,0.85F);
+            ClientMissileEffects.strip(pose,out,base,new Vec3(0,0,-0.85),side,side,0.11,0,1,1,0x321522,5,0.15F,0.85F);
+            ClientMissileEffects.strip(pose,out,base.add(axis.scale(0.02)),tip,side,side,0.035,0,heat,1,0xFF8A00,2,0,1);
+            if((i&1)==0) ClientMissileEffects.strip(pose,out,base,axis.scale(0.35).add(0,0,-0.68),side,side,
+                    0.11,0,1,1,0xE0561B,5,0.15F,0.85F);
+        }
     }
 
     private void renderTrail(ScorchbackQuill entity, float partialTick, PoseStack poses,

@@ -1,0 +1,140 @@
+package cn.blockforge.generated.goetysupreme.renderer;
+
+import cn.blockforge.generated.goetysupreme.GeneratedMod;
+import cn.blockforge.generated.goetysupreme.api.RagingSkillHolder;
+import cn.blockforge.generated.goetysupreme.entity.*;
+import com.mojang.blaze3d.vertex.*;
+import java.util.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.particle.Particle;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.phys.*;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** 只观察实际冲刺状态；不接管原有动量穹顶。所有历史姿势按游戏刻采样。 */
+@Mod.EventBusSubscriber(modid=GeneratedMod.MOD_ID,value=Dist.CLIENT)
+public final class AttackTrails {
+    private AttackTrails() {}
+    private static final Map<LivingEntity,Dash> running=new IdentityHashMap<>();
+    private static final List<Dash> fading=new ArrayList<>();
+    private static final List<Edge> blades=new ArrayList<>();
+    private record Sweep(Vec3 from,Vec3 end,boolean green,long born) {}
+    private static final ArrayDeque<Sweep> sweeps=new ArrayDeque<>();
+    private static final Set<WarlordHellfireSlash> slashes=Collections.newSetFromMap(new IdentityHashMap<>());
+    private static final Vec3[] samples=new Vec3[MissilePath.LIMIT*3];
+    private static ClientLevel world;
+    private static long clock;
+    private record Edge(Vec3 point,float yaw,float pitch,float radius,long born,boolean reaper) {}
+    private record Dash(MissilePath track,int color,float width) {}
+    private static void bind(ClientLevel level) {
+        if(world==level) return;
+        running.clear();fading.clear();blades.clear();sweeps.clear();slashes.clear();world=level;clock=0;
+    }
+    @SubscribeEvent public static void leave(LevelEvent.Unload event){if(event.getLevel()==world) bind(null);}
+    @SubscribeEvent public static void join(EntityJoinLevelEvent event){
+        if(event.getLevel() instanceof ClientLevel level && event.getEntity() instanceof WarlordHellfireSlash s){bind(level);slashes.add(s);}
+    }
+    public static Particle sweep(SimpleParticleType type,ClientLevel level,double x,double y,double z,double yaw,double unused,double ignored){
+        if(level!=Minecraft.getInstance().level)return null;
+        bind(level);blades.add(new Edge(new Vec3(x,y,z),(float)-yaw,0,2.2F,clock,true));return null;
+    }
+    private static int color(LivingEntity e) {
+        if(e instanceof AbstractWitherServantBase w && w.isCharging())return w instanceof NamelessWither?0x65FF43:0x9B4DFF;
+        if(e instanceof AbstractBulwarkGuard g && g.isCharging())return 0xC14238;
+        if(e instanceof AbstractGolemServant g && g.isCharging())return e instanceof PrismarineGolem?0x6AB9AE:0xCFD3DE;
+        if(e instanceof PrismarineSoldier s && s.wantsSprintAnimation())return 0x6AB9AE;
+        if(e instanceof Scorchback s && s.isChargeDashing())return 0xFF8A00;
+        if(e instanceof AbstractSoulReaper s && s.isDashVisible())return 0x57FFFF;
+        if(e instanceof SoarWingServant s && s.getPhase()==SoarWingServant.Phase.DIVE)return 0x9E3838;
+        if(e instanceof AbstractWitherWarlord w && w.getSkill()==AbstractWitherWarlord.SKILL_CHARGE)return 0xD02000;
+        if(e instanceof RagingSkillHolder r && r.getRagingSkillId()==RagingSkillHolder.RAGING_SKILL_CHARGE
+                && r.getRagingSkillTick()>=41 && r.getRagingSkillTick()<=87)return 0xFF2D00;
+        return 0;
+    }
+    @SubscribeEvent public static void living(LivingEvent.LivingTickEvent event){
+        var e=event.getEntity();
+        if(!(e.level() instanceof ClientLevel level) || !e.isAlive() || e.isInvisible())return;
+        int tint=color(e);
+        if(tint==0)return;
+        bind(level);
+        running.computeIfAbsent(e,key->new Dash(new MissilePath(MissilePath.FADE),tint,key.getBbWidth()));
+    }
+    static void beam(com.Polarice3.Goety.common.entities.projectiles.CorruptedBeam beam,Vec3 to,boolean green) {
+        if(!(beam.level() instanceof ClientLevel level))return;
+        bind(level);
+        Vec3 from=beam.position();
+        if(beam.getViewVector(1).dot(beam.getViewVector(0))<1-1.0E-6)
+            sweeps.addLast(new Sweep(from,to,green,clock));
+    }
+    @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){
+        if(event.phase!=TickEvent.Phase.END)return;
+        var mc=Minecraft.getInstance();bind(mc.level);
+        if(world==null || mc.isPaused())return;
+        clock++;
+        while(!sweeps.isEmpty() && clock-sweeps.peekFirst().born>=MissilePath.FADE) sweeps.removeFirst();
+        running.entrySet().removeIf(entry->{
+            var e=entry.getKey();var d=entry.getValue();
+            if(e.isRemoved() || !e.isAlive() || e.isInvisible() || color(e)==0){
+                d.track.stop(clock);fading.add(d);return true;
+            }
+            d.track.sample(e.getBoundingBox().getCenter());return false;
+        });
+        fading.removeIf(d->d.track.fade(clock,0)<=0);
+        slashes.removeIf(Entity::isRemoved);
+        for(var s:slashes) if(!s.isInvisible())blades.add(new Edge(s.position(),s.getYRot(),-s.getXRot(),s.getRadius(),clock,false));
+        blades.removeIf(e->clock-e.born>=MissilePath.FADE);
+    }
+    @SubscribeEvent public static void render(RenderLevelStageEvent event){
+        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES || world==null || world!=Minecraft.getInstance().level
+                || running.isEmpty() && fading.isEmpty() && blades.isEmpty() && sweeps.isEmpty())return;
+        var ps=event.getPoseStack();var buffers=Minecraft.getInstance().renderBuffers().bufferSource();
+        var out=ClientMissileEffects.effects(buffers);var cam=event.getCamera().getPosition();float partial=event.getPartialTick();
+        for(var s:sweeps) {
+            float weight=1-(clock-s.born+partial)/MissilePath.FADE;
+            if(weight<=0 || !event.getFrustum().isVisible(new AABB(s.from,s.end).inflate(0.34)))continue;
+            Vec3 a=s.from.subtract(cam),b=s.end.subtract(cam);
+            Vec3 side=MissilePath.side(b.subtract(a).normalize(),a,CombatEdges.Y);
+            ClientMissileEffects.strip(ps.last(),out,a,b,side,side,0.11*weight,0.34*weight,
+                    0.15F*weight,0.35F*weight,s.green?0x83ED31:0x8655FF,2,0,1);
+        }
+        for(var edge:blades){
+            float t=(clock-edge.born+partial)/MissilePath.FADE;
+            if(t>=1 || !event.getFrustum().isVisible(new AABB(edge.point,edge.point).inflate(edge.radius*2)))continue;
+            Vec3 at=edge.point.subtract(cam);ps.pushPose();ps.translate(at.x,at.y,at.z);
+            ps.mulPose(com.mojang.math.Axis.YP.rotationDegrees(edge.yaw));ps.mulPose(com.mojang.math.Axis.XP.rotationDegrees(edge.pitch));
+            if(edge.reaper)CombatEdges.arc(ps.last(),out,Vec3.ZERO,edge.radius,1.8*(t-0.5),1.8,0.8,0x106E83,0xBBFFFF,1-t);
+            else CombatEdges.arc(ps.last(),out,CombatEdges.Z.scale(-edge.radius*0.5),edge.radius,0,Math.PI,0,0x410416,0xE22018,(1-t)*0.35F);
+            ps.popPose();
+        }
+        for(var dash:running.values()) drawDash(dash,ps.last(),out,cam,partial);
+        for(var dash:fading) drawDash(dash,ps.last(),out,cam,partial);
+        buffers.endBatch(ClientMissileEffects.layer());
+    }
+    private static void drawDash(Dash d,PoseStack.Pose pose,VertexConsumer out,Vec3 cam,float partial){
+        float fade=d.track.fade(clock,partial);
+        int n=d.track.interpolate(samples,cam,partial,1,fade);
+        if(n<2)return;
+        Vec3 previous=null;
+        for(int i=1;i<n;i++) {
+            Vec3 a=samples[i-1],b=samples[i];
+            Vec3 side=MissilePath.side(b.subtract(a).normalize(),a,previous);
+            if(previous==null)previous=side;
+            float start=fade*(1-(i-1f)/(n-1)),end=fade*(1-i/(float)(n-1));
+            for(int sign=-1;sign<=1;sign+=2) {
+                double off=d.width*sign*0.35;
+                ClientMissileEffects.strip(pose,out,a.add(previous.scale(off)),b.add(side.scale(off)),previous,side,
+                        d.width*start*0.15,d.width*end*0.15,start*0.65F,end*0.65F,d.color,2,0,1);
+            }
+            previous=side;
+        }
+    }
+}

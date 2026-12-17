@@ -39,6 +39,7 @@ import cn.blockforge.generated.goetysupreme.entity.ScorchbackQuill;
 public class ScorchbackQuill extends Entity implements net.minecraftforge.entity.IEntityAdditionalSpawnData {
     public static final int FUSE_TICKS = 20;
     private Vec3 aim = Vec3.ZERO;
+    private Vec3 launchOrigin, rise;
     private long turnAt;
     private boolean diving;
     private static final float HIT_DAMAGE = 10.0F;
@@ -71,7 +72,9 @@ public class ScorchbackQuill extends Entity implements net.minecraftforge.entity
         this.turnAt = this.level().getGameTime() + ScorchbackCombatMath.ASCENT_TICKS;
         this.diving = false;
         this.setPos(origin);
-        this.setDeltaMovement(ScorchbackCombatMath.ascentVelocity(owner.getActionYaw(), volley, shot));
+        this.launchOrigin=origin;
+        this.rise=ScorchbackCombatMath.ascentVelocity(owner.getActionYaw(), volley, shot);
+        this.setDeltaMovement(rise);
         this.faceVelocity(this.getDeltaMovement());
         this.setOldPosAndRot();
     }
@@ -94,6 +97,11 @@ public class ScorchbackQuill extends Entity implements net.minecraftforge.entity
         buffer.writeLong(this.turnAt);
         buffer.writeBoolean(this.diving);
         buffer.writeInt(this.getFuse());
+        buffer.writeBoolean(launchOrigin!=null);
+        if(launchOrigin!=null) {
+            buffer.writeDouble(launchOrigin.x);buffer.writeDouble(launchOrigin.y);buffer.writeDouble(launchOrigin.z);
+            buffer.writeVector3f(rise.toVector3f());
+        }
     }
 
     @Override
@@ -102,6 +110,10 @@ public class ScorchbackQuill extends Entity implements net.minecraftforge.entity
         this.turnAt = buffer.readLong();
         this.diving = buffer.readBoolean();
         this.entityData.set(DATA_FUSE, buffer.readInt());
+        if(buffer.readBoolean()) {
+            launchOrigin=new Vec3(buffer.readDouble(),buffer.readDouble(),buffer.readDouble());
+            rise=new Vec3(buffer.readVector3f());
+        }
     }
 
     @Override
@@ -131,6 +143,10 @@ public class ScorchbackQuill extends Entity implements net.minecraftforge.entity
         this.aim = new Vec3(tag.getDouble("AimX"), tag.getDouble("AimY"), tag.getDouble("AimZ"));
         this.turnAt = tag.getLong("TurnAt");
         this.diving = !tag.contains("TurnAt") || tag.getBoolean("Diving");
+        if(tag.contains("RainOriginX")) {
+            launchOrigin=new Vec3(tag.getDouble("RainOriginX"),tag.getDouble("RainOriginY"),tag.getDouble("RainOriginZ"));
+            rise=new Vec3(tag.getDouble("RainRiseX"),tag.getDouble("RainRiseY"),tag.getDouble("RainRiseZ"));
+        }
     }
 
     @Override
@@ -142,6 +158,10 @@ public class ScorchbackQuill extends Entity implements net.minecraftforge.entity
         tag.putDouble("AimZ", this.aim.z);
         tag.putLong("TurnAt", this.turnAt);
         tag.putBoolean("Diving", this.diving);
+        if(launchOrigin!=null){
+            tag.putDouble("RainOriginX",launchOrigin.x);tag.putDouble("RainOriginY",launchOrigin.y);tag.putDouble("RainOriginZ",launchOrigin.z);
+            tag.putDouble("RainRiseX",rise.x);tag.putDouble("RainRiseY",rise.y);tag.putDouble("RainRiseZ",rise.z);
+        }
         if (this.ownerId != null) {
             tag.putUUID("ScorchbackQuillOwner", this.ownerId);
         }
@@ -181,7 +201,21 @@ public class ScorchbackQuill extends Entity implements net.minecraftforge.entity
             }
             this.trailPositions.add(from);
         }
-        if (!this.diving && this.level().getGameTime() > this.turnAt) {
+        if (!diving && launchOrigin!=null) {
+            long age=level().getGameTime()-turnAt+ScorchbackCombatMath.ASCENT_TICKS;
+            Vec3 apex=launchOrigin.add(rise.scale(ScorchbackCombatMath.ASCENT_TICKS));
+            double end=ScorchbackCombatMath.ASCENT_TICKS+Math.min(ScorchbackCombatMath.ASCENT_TICKS,
+                    apex.distanceTo(aim)/ScorchbackCombatMath.DIVE_SPEED);
+            if(age> end) {
+                diving=true;
+                Vec3 next=ScorchbackCombatMath.rainPosition(launchOrigin,rise,aim,Math.min(age,Math.ceil(end)));
+                setDeltaMovement(age>end+1?ScorchbackCombatMath.diveVelocity(apex,aim):next.subtract(from));
+                hasImpulse=true;
+            } else if(age>0) {
+                Vec3 next=ScorchbackCombatMath.rainPosition(launchOrigin,rise,aim,age);
+                setDeltaMovement(next.subtract(from));
+            } else setDeltaMovement(Vec3.ZERO);
+        } else if (!this.diving && this.level().getGameTime() > this.turnAt) {
             this.diving = true;
             this.setDeltaMovement(ScorchbackCombatMath.diveVelocity(from, this.aim));
             this.hasImpulse = true;

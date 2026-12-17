@@ -115,6 +115,7 @@ public final class PlayerMobServantConfig {
     public static ForgeConfigSpec.DoubleValue OFFHAND_SPAWN_CHANCE;
 
     public static ForgeConfigSpec.BooleanValue SHIELD_ENABLED;
+    public static ForgeConfigSpec.IntValue ATTACK_POTION_CD, LINGERING_POTION_CD, HEALING_POTION_CD, SHARED_POTION_CD;
     public static ForgeConfigSpec.DoubleValue SHIELD_APPROACH_RANGE;
     public static ForgeConfigSpec.DoubleValue SHIELD_APPROACH_SPEED;
 
@@ -194,6 +195,10 @@ public final class PlayerMobServantConfig {
         OFFHAND_SPAWN_CHANCE = builder
                 .defineInRange("Offhand Spawn Chance", 0.5D, -1.0D, Double.MAX_VALUE);
 
+        ATTACK_POTION_CD = builder.comment("攻击性喷溅药水冷却（刻）").defineInRange("attack_potion_cooldown",300,0,Integer.MAX_VALUE);
+        LINGERING_POTION_CD = builder.comment("攻击性滞留药水冷却（刻）").defineInRange("lingering_potion_cooldown",400,0,Integer.MAX_VALUE);
+        HEALING_POTION_CD = builder.comment("饮用、自救和友军治疗共用冷却（刻）").defineInRange("healing_potion_cooldown",200,0,Integer.MAX_VALUE);
+        SHARED_POTION_CD = builder.comment("全部药水的最短使用间隔（刻）").defineInRange("shared_potion_cooldown",100,0,Integer.MAX_VALUE);
         SHIELD_ENABLED = builder
                 .define("shield_enabled", true);
         SHIELD_APPROACH_RANGE = builder

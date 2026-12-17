@@ -1,5 +1,7 @@
 package cn.blockforge.generated.goetysupreme.entity;
 
+import cn.blockforge.generated.goetysupreme.config.PlayerMobServantConfig;
+
 import cn.blockforge.generated.goetysupreme.ai.PlayerMobMeleeAttackGoal;
 import cn.blockforge.generated.goetysupreme.ai.PlayerMobThrowAttackGoal;
 import cn.blockforge.generated.goetysupreme.util.BallisticAim;
@@ -28,7 +30,20 @@ final class PlayerMobPotions {
     private int reserved = NONE;
     private ItemStack saved = ItemStack.EMPTY;
     private ItemStack equipped = ItemStack.EMPTY;
-    private int nextRescue;
+    private static final String TIME = "goety_supreme:potion_";
+    private boolean ready(boolean rescue, boolean cloud) {
+        long now=mob.level().getGameTime();
+        var data=mob.getPersistentData();
+        return now>=data.getLong(TIME+"shared") && now>=data.getLong(TIME+(rescue?"heal":cloud?"cloud":"attack"));
+    }
+    private void used(boolean rescue, boolean cloud) {
+        long now=mob.level().getGameTime();
+        var data=mob.getPersistentData();
+        data.putLong(TIME+"shared",now+PlayerMobServantConfig.SHARED_POTION_CD.get());
+        data.putLong(TIME+(rescue?"heal":cloud?"cloud":"attack"),now+(rescue?PlayerMobServantConfig.HEALING_POTION_CD:
+                cloud?PlayerMobServantConfig.LINGERING_POTION_CD:PlayerMobServantConfig.ATTACK_POTION_CD).get());
+        checked=-1;
+    }
     private int checked = -1, attack = NONE;
     private LivingEntity checkedTarget;
     private boolean needsApproach;
@@ -172,7 +187,8 @@ final class PlayerMobPotions {
     }
     boolean launch(LivingEntity target, InteractionHand hand, boolean rescue) {
         ItemStack stack = mob.getItemInHand(hand);
-        if (!(stack.getItem() instanceof ThrowablePotionItem) || !target.isAlive() || rescue != ally(target)
+        boolean cloud=stack.getItem() instanceof LingeringPotionItem;
+        if (!ready(rescue,cloud) || !(stack.getItem() instanceof ThrowablePotionItem) || !target.isAlive() || rescue != ally(target)
                 || !useful(PotionUtils.getMobEffects(stack),target,rescue)) return false;
         var bottle = new ThrownPotion(mob.level(),mob);
         bottle.setItem(stack.copyWithCount(1));
@@ -181,6 +197,7 @@ final class PlayerMobPotions {
         bottle.shoot(v.x,v.y,v.z,SPEED,1.0F);
         if (!reaches(target,stack,bottle.getDeltaMovement()) || !mob.level().addFreshEntity(bottle)) return false;
         stack.shrink(1);
+        used(rescue,cloud);
         mob.playSound(SoundEvents.SPLASH_POTION_THROW,0.5F,0.4F/(mob.getRandom().nextFloat()*0.4F+0.8F));
         return true;
     }
@@ -202,9 +219,9 @@ final class PlayerMobPotions {
                 if (fallback==NONE) fallback=i;
                 continue;
             }
-            if (!useful(PotionUtils.getMobEffects(s),target,false)) continue;
-            needsApproach = true;
             boolean cloud = s.getItem() instanceof LingeringPotionItem;
+            if (!ready(false,cloud) || !useful(PotionUtils.getMobEffects(s),target,false)) continue;
+            needsApproach = true;
             if (ItemStack.isSameItemSameTags(s,cloud ? testedCloud : testedSplash)) continue;
             if (cloud) testedCloud=s; else testedSplash=s;
             if (mob.distanceToSqr(target)<=PlayerMobThrowAttackGoal.MAX_THROW_RANGE_SQR
@@ -232,7 +249,7 @@ final class PlayerMobPotions {
         return best;
     }
     private Treatment choose() {
-        if (!available() || busy() || mob.tickCount < nextRescue || mob.eatRestartCooldown>0 || lastBlock==mob.tickCount) return null;
+        if (!available() || busy() || !ready(true,false) || mob.eatRestartCooldown>0 || lastBlock==mob.tickCount) return null;
         LivingEntity enemy=mob.getTarget();
         if (enemy!=null && enemy.isAlive() && PlayerMobMeleeAttackGoal.gapDistanceSqr(mob,enemy)<=mob.meleeAttackReachSqr()) return null;
         boolean any=false;
@@ -284,7 +301,6 @@ final class PlayerMobPotions {
             } else {
                 if (p.launch(plan.patient,hand,true)) {
                     mob.swing(hand);
-                    p.nextRescue=mob.tickCount+PlayerMobServantFood.EAT_COOLDOWN_TICKS;
                 }
                 p.restoreShield();
             }
@@ -293,7 +309,7 @@ final class PlayerMobPotions {
             if (drinking!=null) {
                 if (mob.isUsingItem() && mob.getUseItem()==drinking) mob.stopUsingItem();
                 if (mob.getItemInHand(hand).is(Items.GLASS_BOTTLE)) {
-                    mob.potions.nextRescue=mob.tickCount+PlayerMobServantFood.EAT_COOLDOWN_TICKS;
+                    mob.potions.used(true,false);
                     if (!mob.potions.busy()) {
                         var bottle=mob.getItemInHand(hand);
                         if (mob.storage.storageRoomFor(bottle)>0) {
