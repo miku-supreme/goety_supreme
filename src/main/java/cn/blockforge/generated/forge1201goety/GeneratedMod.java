@@ -670,10 +670,9 @@ public final class GeneratedMod {
                     net.minecraft.world.level.block.state.BlockBehaviour.Properties.of()
                             .mapColor(net.minecraft.world.level.material.MapColor.COLOR_BLACK)
                             .instrument(net.minecraft.world.level.block.state.properties.NoteBlockInstrument.BASS)
-                            .strength(5.0F, 3600000.0F)
-                            .requiresCorrectToolForDrops()
+                             .strength(5.0F, 3600000.0F)
                              .sound(net.minecraft.world.level.block.SoundType.NETHER_BRICKS)
-                            .lightLevel(light -> 6)));
+                             .lightLevel(light -> 6)));
     public static final RegistryObject<Item> GREEN_SMITH_CHEST = ITEMS.register(
             "green_smith_chest", () -> new cn.blockforge.generated.goetysupreme.item.GreenSmithChestItem(
                     GREEN_SMITH_CHEST_BLOCK.get(), new Item.Properties()));

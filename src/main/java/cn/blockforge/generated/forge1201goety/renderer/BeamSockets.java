@@ -57,6 +57,9 @@ public final class BeamSockets {
                 if(owner==null || beam.isRemoved() || beam.level()!=mc.level)continue;
                 float partial=s.partial;var socket=sockets.get(owner);
                 Vec3 start=beam.getWorldPosition(partial);
+                var cached=recent.get(owner);
+                if(!s.green && socket==null && cached!=null && owner.tickCount-cached.tick<=1)
+                    start=owner.getPosition(partial).add(cached.offset);
                 if(socket!=null) {
                     Vec3 point=camera.add(new Vec3(inv.transformPosition(socket,new Vector3f())));
                     Vec3 delta=point.subtract(owner.getPosition(partial));
@@ -64,7 +67,7 @@ public final class BeamSockets {
                         start=point;recent.put(owner,new Anchor(delta,owner.tickCount));
                     }
                 }
-                var hit=beam.beamTraceResult(64,partial,true);
+                var hit=beam.beamTraceResult(64,partial,s.green);
                 Vec3 direction=hit.getLocation().subtract(start);double length=direction.length();
                 if(length<=0.05)continue;
                 Vec3 local=start.subtract(camera);ps.pushPose();
@@ -87,9 +90,7 @@ public final class BeamSockets {
     static final double NECK=1.8;
     static double scale(double z){return 1-(1-0.11/0.34)*Math.max(0,1-z/NECK);}
     static double spread(double z,double length,boolean green){
-        if(green)return scale(z);
-        // 绿豆用整段命中距离展开，杖端半宽 0.11，末端对齐命中光晕 0.68。
-        return (0.11+(0.68-0.11)*Math.min(1,z/Math.max(0.05,length)))/0.34;
+        return scale(z);
     }
     private static void tube(PoseStack.Pose pose,VertexConsumer out,double length,float w,float scroll,int color,float alpha,boolean green){
         for(double z=0;z<length;) {

@@ -327,11 +327,16 @@ public class PrisonGolem extends AbstractGolemServant {
     @Override
     public void setBoundPos(BlockPos pos) {
         if (pos != null && !level().isClientSide) {
+            if(pos.equals(assignedPlinth())) {
+                super.setBoundPos(pos);
+                legacyBindChecked=true;
+                return;
+            }
             BlockPos anchor = MobilePrisonBlockEntity.findAnchor(level(), pos);
             if (anchor != null) {
                 addPrisonBind(anchor);
                 this.legacyBindChecked = true;
-                super.setBoundPos(null);
+                super.setBoundPos(assignedPlinth());
                 return;
             }
         }
@@ -342,6 +347,12 @@ public class PrisonGolem extends AbstractGolemServant {
         addPrisonBind(anchor);
         legacyBindChecked=true;
         if(!getPersistentData().contains("Plinth")) super.setBoundPos(null);
+    }
+
+    private BlockPos assignedPlinth() {
+        var data=getPersistentData().getCompound("Plinth");
+        if(!data.contains("PlinthPos") || !level().dimension().location().toString().equals(data.getString("PlinthDim")))return null;
+        return BlockPos.of(data.getLong("PlinthPos"));
     }
 
     private void addPrisonBind(BlockPos anchor) {
@@ -360,6 +371,11 @@ public class PrisonGolem extends AbstractGolemServant {
         }
         legacyBindChecked = true;
         BlockPos bound = getBoundPos();
+        BlockPos plinth=assignedPlinth();
+        if(plinth!=null && (bound==null || plinth.equals(bound))) {
+            if(!isStaying() && !isWandering() && !isCommanded())super.setBoundPos(plinth);
+            return;
+        }
         if (bound == null || !prisonBinds.isEmpty()) {
             return;
         }
@@ -368,7 +384,7 @@ public class PrisonGolem extends AbstractGolemServant {
             return;
         }
         addPrisonBind(anchor);
-        super.setBoundPos(null);
+        super.setBoundPos(plinth);
     }
 
     public boolean isSummoning() {

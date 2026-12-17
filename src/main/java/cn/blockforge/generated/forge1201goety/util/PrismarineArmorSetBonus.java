@@ -4,6 +4,9 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Guardian;
+import net.minecraftforge.event.entity.living.LivingChangeTargetEvent;
+import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
@@ -26,6 +29,32 @@ public final class PrismarineArmorSetBonus {
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
     private PrismarineArmorSetBonus() {
+    }
+
+    public static boolean fullSet(LivingEntity wearer) {
+        return wearer != null && prismarinePieces(wearer) == FULL_SET_PIECES;
+    }
+
+    private static boolean neutral(Guardian guardian, LivingEntity target) {
+        return target != null && guardian.getLastHurtByMob() != target && fullSet(target);
+    }
+
+    @SubscribeEvent
+    public static void onTarget(LivingChangeTargetEvent event) {
+        if (event.getEntity() instanceof Guardian guardian && neutral(guardian, event.getNewTarget())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onGuardianTick(LivingEvent.LivingTickEvent event) {
+        if (!(event.getEntity() instanceof Guardian guardian) || guardian.level().isClientSide) return;
+        if (neutral(guardian, guardian.getTarget())) guardian.setTarget(null);
+        // 原版守卫者只有主动搜敌目标，不保证会选到刚伤害它的套装穿戴者。
+        LivingEntity attacker=guardian.getLastHurtByMob();
+        if (attacker!=null && guardian.getTarget()==null && fullSet(attacker) && guardian.canAttack(attacker)
+                && guardian.getSensing().hasLineOfSight(attacker)
+                && guardian.getLastHurtByMobTimestamp()==guardian.tickCount-1) guardian.setTarget(attacker);
     }
 
     public static int prismarinePieces(LivingEntity entity) {

@@ -24,8 +24,8 @@ public class ReaperSpinRenderer extends EntityRenderer<ReaperSpinEntity> {
 
     private static final float ALPHA = 0.4F;
 
-    private static final float GLOW_R = 0.45F;
-    private static final float GLOW_G = 0.9F;
+    private static final float GLOW_R = 0x57 / 255F;
+    private static final float GLOW_G = 1.0F;
     private static final float GLOW_B = 1.0F;
 
     private static final float ROOT_X = 0.309F;
@@ -80,8 +80,18 @@ public class ReaperSpinRenderer extends EntityRenderer<ReaperSpinEntity> {
         }
         // 两道刃光和模型共享翻转、旋转轴及宽度；移回枢轴后再压平模型。
         var fx=ClientMissileEffects.effects(bufferSource);
-        for(int i=0;i<2;i++) CombatEdges.arc(poseStack.last(),fx,net.minecraft.world.phys.Vec3.ZERO,
-                bladeRadius,bladeAngle+i*Math.PI,Math.PI*0.85,0.15,0x139293,0xA2FFFF,0.9F);
+        for(int i=0;i<2;i++) {
+            var last=CombatEdges.Z;
+            double previous=0;
+            for(int j=0;j<=32;j++) {
+                double t=j/32.0,angle=bladeAngle+i*Math.PI+Math.PI*0.85*(t-0.5);
+                var radial=new net.minecraft.world.phys.Vec3(Math.sin(angle),0,Math.cos(angle));
+                double width=bladeRadius*0.2*Math.sin(Math.PI*t);
+                if(j>0)ClientMissileEffects.soulStrip(poseStack.last(),fx,last.scale(bladeRadius),radial.scale(bladeRadius),
+                        last,radial,previous,width,1);
+                last=radial;previous=width;
+            }
+        }
         poseStack.mulPose(Axis.ZP.rotationDegrees(FLATTEN_DEGREES));
         poseStack.translate(-ROOT_X-PIVOT_X,-ROOT_Y-PIVOT_Y,-ROOT_Z-PIVOT_Z);
         VertexConsumer consumer = bufferSource.getBuffer(RenderType.entityTranslucentEmissive(TEXTURE,false));

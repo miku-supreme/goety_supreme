@@ -25,9 +25,10 @@ public class GreenSmithStaffFxLayer extends RenderLayer<AbstractGreenSmith, Gree
     private static final ResourceLocation GATHER_TEX =
             ResourceLocation.fromNamespaceAndPath(GeneratedMod.MOD_ID, "textures/entity/green_smith_gather.png");
 
-    private static final float STAFF_TIP_X = -1.0F;
-    private static final float STAFF_TIP_Y = -18.5F;
-    private static final float STAFF_TIP_Z = -18.0F;
+    // 取绿豆本体 3×3×3 晶体的局部中心，而不是杖架 group 的左侧立柱。
+    private static final float STAFF_TIP_X = 0.0F;
+    private static final float STAFF_TIP_Y = -0.6874F;
+    private static final float STAFF_TIP_Z = -0.2596F;
 
     private static final int MOTE_COUNT = 14;
 
@@ -57,10 +58,7 @@ public class GreenSmithStaffFxLayer extends RenderLayer<AbstractGreenSmith, Gree
         ModelPart rightHand = upperBody.getChild("右手");
         ModelPart rightArm = rightHand.getChild("右胳膊");
         ModelPart wand = rightArm.getChild("魔杖");
-        ModelPart group = wand.hasChild("group") ? wand.getChild("group") : null;
-        ModelPart anchor = group != null ? group
-                : wand.hasChild("绿豆本体") ? wand.getChild("绿豆本体")
-                : wand.hasChild("handle") ? wand.getChild("handle") : wand;
+        ModelPart anchor = wand.getChild("绿豆本体");
 
         poseStack.pushPose();
         skeleton.translateAndRotate(poseStack);
@@ -68,12 +66,8 @@ public class GreenSmithStaffFxLayer extends RenderLayer<AbstractGreenSmith, Gree
         rightHand.translateAndRotate(poseStack);
         rightArm.translateAndRotate(poseStack);
         wand.translateAndRotate(poseStack);
-        if (anchor != wand) {
-            anchor.translateAndRotate(poseStack);
-        }
-        if (group != null) {
-            poseStack.translate(STAFF_TIP_X / 16.0F, STAFF_TIP_Y / 16.0F, STAFF_TIP_Z / 16.0F);
-        }
+        anchor.translateAndRotate(poseStack);
+        poseStack.translate(STAFF_TIP_X / 16.0F, STAFF_TIP_Y / 16.0F, STAFF_TIP_Z / 16.0F);
         renderGather(poseStack, bufferSource, packedLight, ageInTicks);
         BeamSockets.capture(entity,poseStack);
 

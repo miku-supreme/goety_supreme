@@ -65,8 +65,6 @@ public final class AttackTrails {
     private static int color(LivingEntity e) {
         if(e instanceof AbstractWitherServantBase w && w.isCharging())return w instanceof NamelessWither?0x65FF43:0x9B4DFF;
         if(e instanceof AbstractBulwarkGuard g && g.isCharging())return 0xC14238;
-        if(e instanceof AbstractGolemServant g && g.isCharging())return e instanceof PrismarineGolem?0x6AB9AE:0xCFD3DE;
-        if(e instanceof PrismarineSoldier s && s.wantsSprintAnimation())return 0x6AB9AE;
         if(e instanceof Scorchback s && s.isChargeDashing())return 0xFF8A00;
         if(e instanceof AbstractSoulReaper s && s.isDashVisible())return 0x57FFFF;
         if(e instanceof SoarWingServant s && s.getPhase()==SoarWingServant.Phase.DIVE)return 0x9E3838;
@@ -158,16 +156,8 @@ public final class AttackTrails {
             if(previous==null)previous=side;
             float p=(i-1f)/(n-1),q=i/(float)(n-1);
             float start=fade*(1-p*p),end=fade*(1-q*q);
-            boolean reaper=d.color==0x57FFFF;
             ClientMissileEffects.strip(pose,out,a,b,previous,side,d.width*start,d.width*end,
-                    start,end,reaper?0x106E83:d.color,2,0,1);
-            ClientMissileEffects.strip(pose,out,a,b,previous,side,d.width*start*0.3,d.width*end*0.3,
-                    start,end,reaper?0xBBFFFF:net.minecraft.util.FastColor.ARGB32.lerp(0.5F,d.color,0xFFFFFF),2,0,1);
-            for(int sign=-1;sign<=1;sign+=2) {
-                double off=d.width*sign*0.7;
-                ClientMissileEffects.strip(pose,out,a.add(previous.scale(off)),b.add(side.scale(off)),previous,side,
-                        d.width*start*0.3,d.width*end*0.3,start,end,d.color,2,0,1);
-            }
+                    start*0.65F,end*0.65F,d.color,2,0,1);
             previous=side;
         }
     }

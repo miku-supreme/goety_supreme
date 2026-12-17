@@ -332,7 +332,8 @@ public final class ClientMissileEffects {
                 if(prev==null)prev=side;
                 float w=(1-i/(float)n)*fade;
                 double half=(ice?0.5:0.11)*w;
-                strip(matrix,out,a,b,prev,side,half,half,w,w*0.8F,ice?0x96DFFF:0x57FFFF,2,0,1);
+                if(ice)strip(matrix,out,a,b,prev,side,half,half,w,w*0.8F,0x96DFFF,2,0,1);
+                else soulStrip(matrix,out,a,b,prev,side,half,half,w);
                 if(ice && near && i%STEPS==0){
                     Vec3 shard=b.add(side.scale(Math.sin(i*2.4)*0.5));
                     sprite(matrix,out,shard,right,up,half*0.25,half*0.5,0xDBFAFF,w,5);
@@ -419,25 +420,8 @@ public final class ClientMissileEffects {
         Vec3 origin=b.center.subtract(camera);
         float fade=1-t, flash=Math.max(0,1-t/0.35F);
         double r=b.radius, expansion=1-fade*fade*fade;
-        if(b.style==6){
-            if(flash>0){
-                sprite(m,out,origin,right,up,r*flash,r*flash,0xB7FFF6,flash,4);
-                Vec3 sky=origin.add(0,r,0);
-                strip(m,out,origin,sky,right,right,r*0.15*flash,0,flash,0,0xFFFFFF,2,0,1);
-            }
-            Vec3 ground=origin.add(0,-1+0.12,0);
-            for(int i=0;i<b.rays.length;i++){
-                double a=i*2*Math.PI/b.rays.length;
-                Vec3 radial=new Vec3(Math.sin(a),0,Math.cos(a)),side=radial.cross(up);
-                Vec3 tip=ground.add(radial.scale(r*expansion));
-                Vec3 tail=ground.add(radial.scale(r*expansion*0.6));
-                Vec3 bend=tail.lerp(tip,0.5).add(side.scale(b.rays[i].x*r*0.12*fade));
-                strip(m,out,tail,bend,up,up,0,0.15*fade,0,fade,0x6AB9AE,2,0,1);
-                strip(m,out,bend,tip,up,up,0.15*fade,0.035,fade,fade,0xB7FFF6,2,0,1);
-                sprite(m,out,tip,right,up,0.28*fade,0.28*fade,0xB7FFF6,fade,4);
-            }
-            return;
-        }
+        boolean large=b.style==0 || b.style==6;
+        int shell=b.style==6?0x6AB9AE:VIOLET,core=b.style==6?0xB7FFF6:PALE;
         if(b.style==4) {
             if(flash>0)sprite(m,out,origin,right,up,r*flash,r*flash,0xF0FBFF,flash,4);
             for(Vec3 ray:b.rays) {
@@ -479,25 +463,28 @@ public final class ClientMissileEffects {
             Vec3 tip=origin.add(offset);
             Vec3 axis=MissilePath.side(ray,origin,right);
             if(t<0.5F) strip(m,out,origin.add(offset.scale(t*2)),tip,axis,axis,
-                    0.12*r*fade,0,fade,0.5F*fade,PALE,2,0,1);
-            double size=(b.style==0?0.14:0.07)*r*fade;
+                    0.12*r*fade,0,fade,0.5F*fade,core,2,0,1);
+            double size=(large?0.14:0.07)*r*fade;
             Vec3 fall=offset.add(0,-r*t*t,0);
-            if(b.style!=0 && fall.length()>r-2*size) fall=fall.normalize().scale(r-2*size);
+            if(!large && fall.length()>r-2*size) fall=fall.normalize().scale(r-2*size);
             tip=origin.add(fall);
             sprite(m,out,tip,right,up,size,size,INK,fade,5);
-            sprite(m,out,tip.add(up.scale(size*0.5)),right,up,size,size*0.35,VIOLET,fade,5);
+            sprite(m,out,tip.add(up.scale(size*0.5)),right,up,size,size*0.35,shell,fade,5);
         }
         // 沿横向撕开的冲击前沿，不绘制圆环或符文。
         for(int sign=-1;sign<=1;sign+=2) {
             Vec3 front=origin.add(right.scale(sign*r*expansion));
-            double span=b.style==0?r*fade:r*(1-expansion);
-            sprite(m,out,front,right,up,span,span*0.12,VIOLET,fade,4);
+            double span=large?r*fade:r*(1-expansion);
+            sprite(m,out,front,right,up,span,span*0.12,shell,fade,4);
         }
-        sprite(m,out,origin,right,up,r*fade,r*fade,VIOLET,fade,4);
+        sprite(m,out,origin,right,up,r*fade,r*fade,shell,fade,4);
         if(flash>0){
-            sprite(m,out,origin,right,up,r*flash,r*flash,PALE,flash,4);
-            sprite(m,out,origin,right,up,r*(b.style==0?2:1)*flash,r*0.12*flash,0xFFFFFF,flash,4);
+            sprite(m,out,origin,right,up,r*flash,r*flash,core,flash,4);
+            sprite(m,out,origin,right,up,r*(large?2:1)*flash,r*0.12*flash,0xFFFFFF,flash,4);
         }
+    }
+    static void soulStrip(PoseStack.Pose m,VertexConsumer out,Vec3 a,Vec3 b,Vec3 u,Vec3 v,double wa,double wb,float strength){
+        strip(m,out,a,b,u,v,wa,wb,strength,strength*0.8F,0x57FFFF,2,0,1);
     }
     static void strip(PoseStack.Pose m,VertexConsumer out,Vec3 a,Vec3 b,Vec3 u,Vec3 v,
                               double wa,double wb,float aa,float ab,int color,int tile,float va,float vb){

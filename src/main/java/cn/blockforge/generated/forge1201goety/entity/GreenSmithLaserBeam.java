@@ -13,9 +13,21 @@ import cn.blockforge.generated.goetysupreme.renderer.GreenSmithLaserRenderer;
 
 public class GreenSmithLaserBeam extends CorruptedBeam {
 
-    private static final double STAFF_FORWARD = 1.494D;
-    private static final double STAFF_LATERAL = 0.373D;
-    private static final double STAFF_HEIGHT = 1.208D;
+    // CAST_FORWARD 第15至70刻，按模型根部、渲染缩放及杖尖晶体中心采样。
+    private static final double STAFF_FORWARD = 2.580D;
+    private static final double STAFF_LATERAL = -0.1721D;
+    private static final double STAFF_HEIGHT = 1.388D;
+
+    @Override public LivingEntity getOwner() {
+        // 上游 getOwner 在客户端只按 UUID 找玩家。非玩家光束需先解析同步的实体 ID。
+        if(level().isClientSide && getOwnerId()>=0 && level().getEntity(getOwnerId()) instanceof AbstractGreenSmith smith
+                && (ownerUUID==null || ownerUUID.equals(smith.getUUID()))) {
+            // updatePositionAndRotation 还会直接读取父类字段。
+            this.owner=smith;
+            return smith;
+        }
+        return super.getOwner();
+    }
 
     public GreenSmithLaserBeam(EntityType<GreenSmithLaserBeam> entityType, Level level) {
         super(entityType, level);
@@ -32,7 +44,7 @@ public class GreenSmithLaserBeam extends CorruptedBeam {
         double sin = Math.sin(yaw);
         double x = -Math.sin(yaw) * STAFF_FORWARD + cos * STAFF_LATERAL;
         double z = Math.cos(yaw) * STAFF_FORWARD + sin * STAFF_LATERAL;
-        return new Vec3(x, STAFF_HEIGHT, z);
+        return new Vec3(x, STAFF_HEIGHT, z).scale(((AbstractGreenSmith)owner).getSoulJarSizeScale());
     }
 
     @Override

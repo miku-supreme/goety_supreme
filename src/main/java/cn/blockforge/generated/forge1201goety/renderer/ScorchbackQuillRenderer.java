@@ -46,7 +46,7 @@ public class ScorchbackQuillRenderer extends EntityRenderer<ScorchbackQuill> {
             float wobble = Math.max(0.0F, 5.0F - elapsed) * Mth.sin(elapsed * 2.8F);
             poseStack.mulPose(Axis.XP.rotationDegrees(wobble));
         }
-        float scale=0.85F*0.65F;
+        float scale=0.85F*0.65F*0.7F;
         poseStack.scale(scale,scale,scale);
         if(entity.isEmbedded()) poseStack.translate(0,0,-0.85);
         float age=ScorchbackQuill.FUSE_TICKS-entity.getFuse()+partialTick;
@@ -84,7 +84,7 @@ public class ScorchbackQuillRenderer extends EntityRenderer<ScorchbackQuill> {
         Vec3 head = new Vec3(Mth.lerp(partialTick, entity.xo, entity.getX()),
                 Mth.lerp(partialTick, entity.yo, entity.getY()),
                 Mth.lerp(partialTick, entity.zo, entity.getZ()));
-        TrailEffect trail = new TrailEffect(0.22F*0.65F, 3.5F);
+        TrailEffect trail = new TrailEffect(0.22F*0.65F*0.7F, 3.5F);
         for (Vec3 point : history) {
             trail.update(point);
         }

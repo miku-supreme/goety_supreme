@@ -8,6 +8,7 @@
   "mixins": [
     "SkullExplosionPacketMixin",
     "SpellTickScopeMixin",
+    "ElderFatigueMixin",
     "GoetyPlinthMixin",
     "EnragedGoatMixin",
     "ItemStackHurtClampMixin",

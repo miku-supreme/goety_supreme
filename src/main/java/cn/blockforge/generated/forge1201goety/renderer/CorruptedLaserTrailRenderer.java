@@ -130,11 +130,12 @@ public final class CorruptedLaserTrailRenderer {
                 for (int j = 0; j <= TAIL_SAMPLES; j++) {
                     double f = j / (double) TAIL_SAMPLES;
                     double angle = headAngle - (1.0D - f) * TAIL_SPAN;
-                    double tailAlong = along - (1.0D - f) * TAIL_BACK;
+                    double tailAlong = Math.max(0,along - (1.0D - f) * TAIL_BACK);
+                    double radius=RADIUS*(nameless?1:BeamSockets.scale(tailAlong));
                     trail.update(start
                             .add(dir.scale(tailAlong))
-                            .add(side.scale(Math.cos(angle) * RADIUS))
-                            .add(up.scale(Math.sin(angle) * RADIUS)));
+                            .add(side.scale(Math.cos(angle) * radius))
+                            .add(up.scale(Math.sin(angle) * radius)));
                 }
             }
         }

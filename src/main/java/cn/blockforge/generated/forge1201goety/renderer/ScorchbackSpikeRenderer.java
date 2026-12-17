@@ -21,7 +21,7 @@ public class ScorchbackSpikeRenderer extends EntityRenderer<ScorchbackSpike> {
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath("goety",
             "textures/entity/projectiles/vicious_tooth.png");
 
-    private static final float SCALE = 0.28F * 0.65F;
+    private static final float SCALE = 0.28F * 0.65F * 0.7F;
 
     private final ViciousToothModel<ViciousTooth> model;
 
