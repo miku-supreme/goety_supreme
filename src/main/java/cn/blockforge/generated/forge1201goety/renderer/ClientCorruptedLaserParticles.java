@@ -61,14 +61,14 @@ public final class ClientCorruptedLaserParticles {
         if (!(beam.level() instanceof ClientLevel level)) {
             return;
         }
-        Vec3 start = beam.position();
-        Vec3 dir = beam.getViewVector(1.0F);
+        Vec3 start = BeamSockets.last(beam);
+        HitResult hit = beam.beamTraceResult(64.0D, 1.0F, true);
+        Vec3 dir = hit.getLocation().subtract(start);
         if (dir.lengthSqr() < 1.0E-6D) {
             return;
         }
         dir = dir.normalize();
 
-        HitResult hit = beam.beamTraceResult(64.0D, 1.0F, true);
         boolean hitBlock = hit.getType() == HitResult.Type.BLOCK;
         Vec3 hitPos = hit.getLocation();
         double length = Mth.clamp(start.distanceTo(hitPos), 0.0D, MAX_LENGTH);
@@ -90,7 +90,7 @@ public final class ClientCorruptedLaserParticles {
             Vec3 center = start.add(dir.scale(along));
             double angle = along * TWIST_PER_BLOCK + beam.tickCount * SPARK_SPIN;
             double radius = SPARK_RADIUS + (random.nextDouble() - 0.5D) * SPARK_RADIUS_JITTER;
-            CorruptedLaserParticle.spawnOrbit(level, center, dir, radius, angle,
+            CorruptedLaserParticle.spawnOrbit(level, center, dir, radius*BeamSockets.scale(along), angle,
                     SPARK_SPIN, SPARK_FORWARD, length - along, false, nameless);
         }
 
@@ -100,7 +100,7 @@ public final class ClientCorruptedLaserParticles {
             Vec3 center = start.add(dir.scale(along));
             double angle = along * TWIST_PER_BLOCK + TRAIL_PHASE + beam.tickCount * TRAIL_SPIN;
             double radius = TRAIL_RADIUS + (random.nextDouble() - 0.5D) * TRAIL_RADIUS_JITTER;
-            CorruptedLaserParticle.spawnOrbit(level, center, dir, radius, angle,
+            CorruptedLaserParticle.spawnOrbit(level, center, dir, radius*BeamSockets.scale(along), angle,
                     TRAIL_SPIN, TRAIL_FORWARD, length - along, true, nameless);
         }
     }

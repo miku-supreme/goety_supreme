@@ -26,7 +26,7 @@ import cn.blockforge.generated.goetysupreme.block.MutantSnowGolemServantIceBlock
 
 public final class AbominableSnowGolemSnowBlock extends ThrowableProjectile {
 
-    private static final double SPLASH_RADIUS = 3.5D;
+    public static final double SPLASH_RADIUS = 3.5D;
 
     /**
      * 溅射的垂直半高。
@@ -35,13 +35,13 @@ public final class AbominableSnowGolemSnowBlock extends ThrowableProjectile {
      * 这时 {@code dy} 已经吃掉大半预算，能打到的怪比在脚底引爆少一大截。
      * 垂直单独放宽，让「头顶炸」和「脚底炸」覆盖到的人数接近。
      */
-    private static final double SPLASH_HEIGHT = 5.0D;
+    public static final double SPLASH_HEIGHT = 5.0D;
 
     private static final double SPLASH_DISTANCE_SQR = SPLASH_RADIUS * SPLASH_RADIUS;
 
     private static final int SPLASH_PARTICLE_COUNT = 96;
 
-    private static final int SPLASH_SNOWFLAKE_COUNT = 40;
+    public static final int SPLASH_SNOWFLAKE_COUNT = 40;
 
     private static final int CHILL_TICKS = 100;
 
@@ -173,10 +173,14 @@ public final class AbominableSnowGolemSnowBlock extends ThrowableProjectile {
             living.hurt(ModDamageSource.summonAttack(servant, owner), damage);
             servant.applyMeleeChill(living, CHILL_TICKS, 0);
         }
-        // ★「爆裂」= 粒子。broadcastEntityEvent 的包有可能在 discard 之后才被客户端处理，
-        // 那时实体已经没了、handleEntityEvent 不执行 → 看起来就是「没爆裂」。
-        // 所以服务端这里直接发一份同样的三种粒子，不依赖客户端事件。
+        // 在实际碰撞点发一次独立通知，方向为碰撞面法线；不依赖已经移除的雪块。
         if (level instanceof ServerLevel serverLevel) {
+            var hit=result.getLocation();
+            var normal=result instanceof net.minecraft.world.phys.BlockHitResult wall
+                    ? net.minecraft.world.phys.Vec3.atLowerCornerOf(wall.getDirection().getNormal())
+                    : getDeltaMovement().normalize().reverse();
+            serverLevel.sendParticles(cn.blockforge.generated.goetysupreme.GeneratedMod.SNOW_IMPACT.get(),
+                    hit.x,hit.y,hit.z,0,normal.x,normal.y,normal.z,1);
             BlockState snow = Blocks.SNOW_BLOCK.defaultBlockState();
             serverLevel.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, snow),
                     getX(), getY() + 0.5D, getZ(), 60, getBbWidth(), 0.5D, getBbWidth(), 3.0D);
@@ -187,7 +191,6 @@ public final class AbominableSnowGolemSnowBlock extends ThrowableProjectile {
                     getX(), getY() + 0.1D, getZ(), SPLASH_SNOWFLAKE_COUNT,
                     SPLASH_RADIUS, 0.15D, SPLASH_RADIUS, 0.03D);
         }
-        level.broadcastEntityEvent(this, (byte) 3);
         playSound(Blocks.SNOW_BLOCK.defaultBlockState().getSoundType().getBreakSound(), 1.5F,
                 0.8F + (random.nextFloat() - random.nextFloat()) * 0.2F);
         discard();

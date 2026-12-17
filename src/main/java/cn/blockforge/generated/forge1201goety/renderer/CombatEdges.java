@@ -30,10 +30,14 @@ public final class CombatEdges {
         }
     }
     static void laser(PoseStack pose,MultiBufferSource buffers,double length,float age,boolean green,boolean hit) {
+        laser(pose,buffers,length,age,green,hit,false);
+    }
+    static void laser(PoseStack pose,MultiBufferSource buffers,double length,float age,boolean green,boolean hit,boolean cone) {
         var m=pose.last();var out=effects(buffers);
         int light=green?0xCFFF85:0xCAAFFF, mid=green?0x8AFA36:0x8655FF;
         float phase=age*0.30F;
-        sprite(m,out,Vec3.ZERO,X,Y,0.68,0.68,light,0.9F,4);
+        double muzzle=cone?0.11:0.68;
+        sprite(m,out,Vec3.ZERO,X,Y,muzzle,muzzle,light,0.9F,4);
         if(hit) {
             Vec3 end=Z.scale(Math.max(0,length-0.05));
             sprite(m,out,end,X,Y,0.68,0.68,light,0.95F,4);
@@ -45,6 +49,7 @@ public final class CombatEdges {
             }
         }
         for(double z=(age*ClientCorruptedLaserParticles.VOID_SHOCK_FORWARD)%4;z<length;z+=4) {
+            if(cone && z<BeamSockets.NECK)continue;
             double pulse=0.34+0.12*Math.sin(phase+z);
             Vec3 cap=Z.scale(z), tail=Z.scale(Math.max(0,z-1.6));
             for(int j=0;j<2;j++) {
@@ -55,8 +60,13 @@ public final class CombatEdges {
             }
         }
         for(Vec3 axis:new Vec3[]{X,Y}) {
-            strip(m,out,Vec3.ZERO,Z.scale(length),axis,axis,0.2,0.2,0.8F,0.8F,light,2,0,1);
-            if(green) strip(m,out,Vec3.ZERO,Z.scale(length),axis,axis,0.11,0.11,0.9F,0.9F,0x081608,2,0,1);
+            for(double z=0;z<length;) {
+                double end=cone && z==0?Math.min(length,BeamSockets.NECK):length;
+                double a=cone?BeamSockets.scale(z):1,b=cone?BeamSockets.scale(end):1;
+                strip(m,out,Z.scale(z),Z.scale(end),axis,axis,0.2*a,0.2*b,0.8F,0.8F,light,2,0,1);
+                if(green) strip(m,out,Z.scale(z),Z.scale(end),axis,axis,0.11*a,0.11*b,0.9F,0.9F,0x081608,2,0,1);
+                z=end;
+            }
         }
     }
     public static void thunder(PoseStack pose,MultiBufferSource buffers,float age){

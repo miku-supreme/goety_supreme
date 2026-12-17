@@ -958,70 +958,62 @@ public abstract class AbstractReaperNecromancer extends Summoned implements Unde
         }
     }
 
+    private int clientCastRemaining;
+    private int motionChangeTicks;
+    private int clipSerial;
+    public int animationSerial() { return clipSerial; }
+    public boolean movingClip() { return reaperLastMoving; }
+    public int visualCast() { return lastCastAnimation; }
+
     private void tickClientAnimations() {
-        if (this.deathTime > 0) {
-            this.deathAnimationState.startIfStopped(this.tickCount);
-            this.idleAnimationState.stop();
-            this.restAnimationState.stop();
-            this.castAnimationState.stop();
+        if (deathTime>0) {
+            if (!deathAnimationState.isStarted()) {
+                stopMostAnimation(deathAnimationState);
+                deathAnimationState.start(tickCount);
+            }
             return;
         }
-        int cast = this.getCastAnimation();
-        int lastCast = this.lastCastAnimation;
-        boolean castEnded = cast == CAST_NONE && lastCast != CAST_NONE;
-        if (cast != this.lastCastAnimation) {
-            this.lastCastAnimation = cast;
-            if (cast != CAST_NONE) {
-                this.castAnimationState.start(this.tickCount);
+        int cast=getCastAnimation(), remaining=getCastAnimationTick();
+        boolean restart=cast!=CAST_NONE && (cast!=lastCastAnimation || remaining>clientCastRemaining);
+        clientCastRemaining=remaining;
+        if (cast!=CAST_NONE) {
+            if (restart) {
+                ++clipSerial;
+                AnimationState active=castAnimationState;
+                stopMostAnimation(active);
+                active.start(tickCount);
             }
+            lastCastAnimation=cast;
+            postCastBlendTicks=reaperTransitionTicks=motionChangeTicks=0;
+            return;
         }
-        if (castEnded) {
-            this.lastCastType = lastCast;
-            this.postCastBlendTicks = POST_CAST_BLEND_TICKS;
-            this.reaperLastMoving = false;
-            this.reaperFloatBlend = 0.0F;
+        boolean moving=isMovingForAnimation();
+        if(lastCastAnimation!=CAST_NONE) {
+            lastCastType=lastCastAnimation;
+            lastCastAnimation=CAST_NONE;
+            postCastBlendTicks=POST_CAST_BLEND_TICKS;
+            reaperLastMoving=moving;
+            ++clipSerial;
+            stopMostAnimation(null);
+        } else if(postCastBlendTicks>0) --postCastBlendTicks;
+        // 起降原稿均为 0.5 秒：不在起手当刻减时，不让微小速度变化反复重置。
+        if(reaperTransitionTicks>0) {
+            if(--reaperTransitionTicks>0)return;
+            stopMostAnimation(null);
+            ++clipSerial;
         }
-        if (cast == CAST_NONE) {
-            this.idleAnimationState.startIfStopped(this.tickCount);
-            this.restAnimationState.startIfStopped(this.tickCount);
-
-            if (this.postCastBlendTicks > 0) {
-                --this.postCastBlendTicks;
-            } else {
-                boolean moving = this.isMovingForAnimation();
-                if (moving != this.reaperLastMoving) {
-                    this.reaperLastMoving = moving;
-                    this.reaperTransitionTakeoff = moving;
-                    this.reaperTransitionTicks = 10;
-                    if (moving) {
-                        this.takeoffAnimationState.start(this.tickCount);
-                        this.stopMostAnimation(this.takeoffAnimationState);
-                    } else {
-                        this.landingAnimationState.start(this.tickCount);
-                        this.stopMostAnimation(this.landingAnimationState);
-                    }
-                }
-                if (this.reaperTransitionTicks > 0) {
-                    --this.reaperTransitionTicks;
-                    if (this.reaperTransitionTicks <= 0) {
-                        this.takeoffAnimationState.stop();
-                        this.landingAnimationState.stop();
-                        // 同 AbstractSoulReaper：强制 walk/rest 从头播，避免相位跳变
-                        this.idleAnimationState.stop();
-                        this.restAnimationState.stop();
-                    }
-                }
-            }
-        } else {
-            this.idleAnimationState.stop();
-            this.restAnimationState.stop();
-            this.postCastBlendTicks = 0;
-            this.reaperTransitionTicks = 0;
-            this.takeoffAnimationState.stop();
-            this.landingAnimationState.stop();
-            // 同 AbstractSoulReaper：施法悬停期间同步移动标记，避免施法结束误播起飞
-            this.reaperLastMoving = this.isMovingForAnimation();
+        if(moving==reaperLastMoving || postCastBlendTicks>0)motionChangeTicks=0;
+        else if(++motionChangeTicks>=POST_CAST_BLEND_TICKS/2) {
+            motionChangeTicks=0;
+            reaperLastMoving=reaperTransitionTakeoff=moving;
+            reaperTransitionTicks=10;
+            AnimationState next=moving?takeoffAnimationState:landingAnimationState;
+            stopMostAnimation(next);
+            next.start(tickCount);
+            ++clipSerial;
+            return;
         }
+        (reaperLastMoving?idleAnimationState:restAnimationState).startIfStopped(tickCount);
     }
 
     public boolean isMovingForAnimation() {
@@ -1155,11 +1147,9 @@ public abstract class AbstractReaperNecromancer extends Summoned implements Unde
         }
         if (melee && this.distanceToSqr(target) <= (MELEE_RANGE_SQR + 1.0D)) {
             this.doHurtTarget(target);
-            if (this.level() instanceof ServerLevel server) {
-                server.sendParticles(ParticleTypes.SWEEP_ATTACK,
-                        this.getX() + this.getLookAngle().x, this.getY(0.8D),
-                        this.getZ() + this.getLookAngle().z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
-            }
+        }
+        if (level() instanceof ServerLevel server) {
+            server.sendParticles(GeneratedMod.SCYTHE_ARC.get(),getX(),getY(0.5),getZ(),0,getYRot(),Math.sqrt(MELEE_RANGE_SQR),0,1);
         }
         this.fireBlade(target);
     }

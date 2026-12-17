@@ -193,7 +193,6 @@ public abstract class AbstractSoulReaper extends Summoned {
 
     private int lastCastAnimation = CAST_NONE;
 
-    private int lastCastTick;
     private int castAnimation;
     private int castElapsed;
     private int castLength;
@@ -527,84 +526,62 @@ public abstract class AbstractSoulReaper extends Summoned {
         }
     }
 
+    private int clientCastRemaining;
+    private int motionChangeTicks;
+    private int clipSerial;
+    public int animationSerial() { return clipSerial; }
+    public boolean movingClip() { return soulLastMoving; }
+    public int visualCast() { return lastCastAnimation; }
+
     private void tickClientAnimations() {
-        if (this.deathTime > 0) {
-            this.deathAnimationState.startIfStopped(this.tickCount);
-            this.restAnimationState.stop();
-            this.walkAnimationState.stop();
-            this.attackAnimationState.stop();
-            this.coffinEnterAnimationState.stop();
-            this.controlAttackAnimationState.stop();
-            this.controlReviveAnimationState.stop();
-            this.burstAnimationState.stop();
+        if (deathTime>0) {
+            if (!deathAnimationState.isStarted()) {
+                stopMostAnimation(deathAnimationState);
+                deathAnimationState.start(tickCount);
+            }
             return;
         }
-        int cast = this.getCastAnimation();
-        int castTick = this.getCastAnimationTick();
-        boolean restarted = cast != CAST_NONE
-                && (cast != this.lastCastAnimation || castTick > this.lastCastTick);
-        if (restarted) {
-            // start() 会重置累积时间，重复触发同一动画时从头播
-            AnimationState state = this.castAnimationState(cast);
-            state.start(this.tickCount);
-        }
-        int lastCast = this.lastCastAnimation;
-        if (cast == CAST_NONE && lastCast != CAST_NONE) {
-            this.postCastBlendTicks = POST_CAST_BLEND_TICKS;
-            this.soulLastMoving = false;
-            this.lastCastType = lastCast;
-            // 照凶兆 PoseTransition：施法结束先播「进入休息姿势」的过渡动画，避免闪绑定姿势
-            this.restInAnimationState.start(this.tickCount);
-            // 施法动画是一次性的：播完就停，避免长期保持 started
-            this.castAnimationState(lastCast).stop();
-        }
-        this.lastCastAnimation = cast;
-        this.lastCastTick = castTick;
-        if (cast == CAST_NONE) {
-            this.restAnimationState.startIfStopped(this.tickCount);
-            this.walkAnimationState.startIfStopped(this.tickCount);
-
-            if (this.postCastBlendTicks > 0) {
-                --this.postCastBlendTicks;
-            } else {
-                boolean moving = this.isMovingForAnimation();
-                if (moving != this.soulLastMoving) {
-                    this.soulLastMoving = moving;
-                    this.soulTransitionTakeoff = moving;
-                    this.soulTransitionTicks = 10;
-                    if (moving) {
-                        this.takeoffAnimationState.start(this.tickCount);
-                        this.stopMostAnimation(this.takeoffAnimationState);
-                    } else {
-                        this.landingAnimationState.start(this.tickCount);
-                        this.stopMostAnimation(this.landingAnimationState);
-                    }
-                }
-                if (this.soulTransitionTicks > 0) {
-                    --this.soulTransitionTicks;
-                    if (this.soulTransitionTicks <= 0) {
-                        this.takeoffAnimationState.stop();
-                        this.landingAnimationState.stop();
-                        // 起降动画首末帧与 walk/rest 一致，但 walk/rest 的 AnimationState
-                        // 在过渡期间一直在后台累积相位，切回去时会跳到当前相位而不是第 0 帧。
-                        // 这里 stop 一次强制它们下次 startIfStopped 时从头播，衔接才顺。
-                        this.walkAnimationState.stop();
-                        this.restAnimationState.stop();
-                    }
-                }
+        int cast=getCastAnimation(), remaining=getCastAnimationTick();
+        boolean restart=cast!=CAST_NONE && (cast!=lastCastAnimation || remaining>clientCastRemaining);
+        clientCastRemaining=remaining;
+        if (cast!=CAST_NONE) {
+            if (restart) {
+                ++clipSerial;
+                AnimationState active=castAnimationState(cast);
+                stopMostAnimation(active);
+                active.start(tickCount);
             }
-        } else {
-            // 施法期间不 stop walk/takeoff/landing：castTick==1 那一帧模型会回退播这些动画，
-            // 若已 stop 会出现一帧绑定姿势
-            this.restAnimationState.startIfStopped(this.tickCount);
-            this.walkAnimationState.startIfStopped(this.tickCount);
-            this.restInAnimationState.stop();
-            this.postCastBlendTicks = 0;
-            this.soulTransitionTicks = 0;
-            // 施法时是悬停：同步移动标记，施法结束切回飞行时就不会被当成一次新的起飞
-            // （飞行生物一直在空中，onGround 判断不了，只能靠这个标记跳过过渡）
-            this.soulLastMoving = this.isMovingForAnimation();
+            lastCastAnimation=cast;
+            postCastBlendTicks=soulTransitionTicks=motionChangeTicks=0;
+            return;
         }
+        boolean moving=isMovingForAnimation();
+        if(lastCastAnimation!=CAST_NONE) {
+            lastCastType=lastCastAnimation;
+            lastCastAnimation=CAST_NONE;
+            postCastBlendTicks=POST_CAST_BLEND_TICKS;
+            soulLastMoving=moving;
+            ++clipSerial;
+            stopMostAnimation(null);
+        } else if(postCastBlendTicks>0) --postCastBlendTicks;
+        // 起降原稿均为 0.5 秒：不在起手当刻减时，不让微小速度变化反复重置。
+        if(soulTransitionTicks>0) {
+            if(--soulTransitionTicks>0)return;
+            stopMostAnimation(null);
+            ++clipSerial;
+        }
+        if(moving==soulLastMoving || postCastBlendTicks>0)motionChangeTicks=0;
+        else if(++motionChangeTicks>=POST_CAST_BLEND_TICKS/2) {
+            motionChangeTicks=0;
+            soulLastMoving=soulTransitionTakeoff=moving;
+            soulTransitionTicks=10;
+            AnimationState next=moving?takeoffAnimationState:landingAnimationState;
+            stopMostAnimation(next);
+            next.start(tickCount);
+            ++clipSerial;
+            return;
+        }
+        (soulLastMoving?walkAnimationState:restAnimationState).startIfStopped(tickCount);
     }
 
     private AnimationState castAnimationState(int cast) {

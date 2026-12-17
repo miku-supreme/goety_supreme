@@ -290,66 +290,37 @@ public class ReaperNecromancerModel extends HierarchicalModel<AbstractReaperNecr
     public static final AnimationDefinition TAKEOFF = ReaperNecromancerModel.createTakeoff();
     public static final AnimationDefinition LANDING = ReaperNecromancerModel.createLanding();
 
-    private static final float BLEND_SECONDS = 0.18F;
-
-    private List<ModelPart> poseParts;
-    private float[][] idlePose;
-    private float[][] restPose;
-    private float[][] castHandoff;
+    private final AnimationHandoff handoff=new AnimationHandoff();
 
     @Override
     public void setupAnim(AbstractReaperNecromancer entity, float limbSwing, float limbSwingAmount,
             float ageInTicks, float netHeadYaw, float headPitch) {
-        this.ensurePoseBuffers();
-        this.resetAllPoses();
+        root().getAllParts().forEach(ModelPart::resetPose);
 
-        if (entity.deathTime > 0) {
-            this.animate(entity.deathAnimationState, DEATH, ageInTicks);
+        int cast=entity.visualCast();
+        if(entity.deathTime>0) {
+            entity.deathAnimationState.startIfStopped(entity.tickCount);
+            animate(entity.deathAnimationState,DEATH,ageInTicks);
             return;
         }
-
-        if (entity.getCastAnimation() == AbstractReaperNecromancer.CAST_NONE
-                && entity.getPostCastBlendTicks() > 0) {
-            this.animateCast(entity, entity.getLastCastAnimation(), ageInTicks);
-            this.capturePose(this.castHandoff);
-            this.resetAllPoses();
-            this.animate(entity.restAnimationState, REST, ageInTicks);
-            this.capturePose(this.restPose);
-            float t = 1.0F - entity.getPostCastBlendTicks()
-                    / (float) AbstractReaperNecromancer.POST_CAST_BLEND_TICKS;
-            this.applyBlend(this.castHandoff, this.restPose, t);
-        } else if (entity.isReaperTransitioning()) {
-            boolean takeoff = entity.isReaperTransitionTakeoff();
-            entity.reaperFloatBlend = takeoff ? 1.0F : 0.0F;
-            entity.reaperFloatBlendAge = ageInTicks;
-            this.animate(takeoff ? entity.takeoffAnimationState : entity.landingAnimationState,
-                    takeoff ? TAKEOFF : LANDING, ageInTicks);
+        if(cast!=AbstractReaperNecromancer.CAST_NONE) {
+            animateCast(entity,cast,ageInTicks);
+        } else if(entity.isReaperTransitioning()) {
+            boolean up=entity.isReaperTransitionTakeoff();
+            animate(up?entity.takeoffAnimationState:entity.landingAnimationState,
+                    up?TAKEOFF:LANDING,ageInTicks);
         } else {
-            float target = entity.isMovingForAnimation() ? 1.0F : 0.0F;
-            entity.reaperFloatBlend = this.smoothBlend(
-                    entity.reaperFloatBlend, target, entity.reaperFloatBlendAge, ageInTicks);
-            entity.reaperFloatBlendAge = ageInTicks;
-            float floatBlend = entity.reaperFloatBlend;
-
-            if (entity.getCastAnimation() == AbstractReaperNecromancer.CAST_NONE) {
-                this.animate(entity.idleAnimationState, IDLE, ageInTicks);
-                this.capturePose(this.idlePose);
-                this.resetAllPoses();
-                this.animate(entity.restAnimationState, REST, ageInTicks);
-                this.capturePose(this.restPose);
-                this.applyBlend(this.restPose, this.idlePose, floatBlend);
-            }
+            boolean moving=entity.movingClip();
+            var state=moving?entity.idleAnimationState:entity.restAnimationState;
+            state.startIfStopped(entity.tickCount);
+            animate(state,moving?IDLE:REST,ageInTicks);
         }
-        this.animateCast(entity, entity.getCastAnimation(), ageInTicks);
-        if (this.head != null) {
-            if (entity.cantDo > 0) {
-                this.head.zRot = 0.3F * Mth.sin(0.45F * ageInTicks);
-                this.head.xRot = 0.4F;
-            } else {
-                this.head.yRot = netHeadYaw * (float) (Math.PI / 180.0);
-                this.head.xRot = headPitch * (float) (Math.PI / 180.0);
-            }
+        if(head!=null) {
+            if(entity.cantDo>0){head.zRot=0.3F*Mth.sin(0.45F*ageInTicks);head.xRot=0.4F;}
+            else {head.yRot=netHeadYaw*Mth.DEG_TO_RAD;head.xRot=headPitch*Mth.DEG_TO_RAD;}
         }
+        handoff.finish(entity,root(),entity.animationSerial(),ageInTicks,
+                entity.getPostCastBlendTicks()>0?AbstractReaperNecromancer.POST_CAST_BLEND_TICKS:AbstractReaperNecromancer.POST_CAST_BLEND_TICKS/2);
     }
 
     private void animateCast(AbstractReaperNecromancer entity, int cast, float ageInTicks) {
@@ -369,69 +340,6 @@ public class ReaperNecromancerModel extends HierarchicalModel<AbstractReaperNecr
         }
     }
 
-    private void ensurePoseBuffers() {
-        if (this.poseParts != null) {
-            return;
-        }
-        this.poseParts = this.root().getAllParts().toList();
-        int n = this.poseParts.size();
-        this.idlePose = new float[n][6];
-        this.restPose = new float[n][6];
-        this.castHandoff = new float[n][6];
-        for (int i = 0; i < n; i++) {
-            this.idlePose[i] = new float[6];
-            this.restPose[i] = new float[6];
-            this.castHandoff[i] = new float[6];
-        }
-    }
-
-    private void resetAllPoses() {
-        for (int i = 0; i < this.poseParts.size(); i++) {
-            this.poseParts.get(i).resetPose();
-        }
-    }
-
-    private void capturePose(float[][] dst) {
-        for (int i = 0; i < dst.length; i++) {
-            ModelPart part = this.poseParts.get(i);
-            float[] v = dst[i];
-            v[0] = part.x;
-            v[1] = part.y;
-            v[2] = part.z;
-            v[3] = part.xRot;
-            v[4] = part.yRot;
-            v[5] = part.zRot;
-        }
-    }
-
-    private void applyBlend(float[][] a, float[][] b, float t) {
-        for (int i = 0; i < a.length; i++) {
-            ModelPart part = this.poseParts.get(i);
-            float[] va = a[i];
-            float[] vb = b[i];
-            part.x = Mth.lerp(t, va[0], vb[0]);
-            part.y = Mth.lerp(t, va[1], vb[1]);
-            part.z = Mth.lerp(t, va[2], vb[2]);
-            part.xRot = Mth.lerp(t, va[3], vb[3]);
-            part.yRot = Mth.lerp(t, va[4], vb[4]);
-            part.zRot = Mth.lerp(t, va[5], vb[5]);
-        }
-    }
-
-    private float smoothBlend(float current, float target, float previousAge, float ageInTicks) {
-        float delta = ageInTicks - previousAge;
-        if (Float.isNaN(delta)) {
-            return target;
-        }
-        if (delta <= 0.0F) {
-            return current;
-        }
-        if (delta > 1.0F) {
-            return target;
-        }
-        float k = 1.0F - (float) Math.exp(-delta / BLEND_SECONDS);
-        return current + (target - current) * k;
-    }
     private static AnimationDefinition createTakeoff() {
         return AnimationDefinition.Builder.withLength(0.50000F)
                 .addAnimation("skeleton", new AnimationChannel(AnimationChannel.Targets.POSITION, new Keyframe[]{new Keyframe(0.00000F, KeyframeAnimations.posVec(0.00000F, -0.00000F, 0.00000F), AnimationChannel.Interpolations.CATMULLROM), new Keyframe(0.50000F, KeyframeAnimations.posVec(0.00000F, -0.00000F, 0.00000F), AnimationChannel.Interpolations.CATMULLROM)}))

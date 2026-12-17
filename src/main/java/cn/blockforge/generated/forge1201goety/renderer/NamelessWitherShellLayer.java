@@ -35,6 +35,16 @@ public final class NamelessWitherShellLayer extends RenderLayer<NamelessWither, 
             return;
         }
         NamelessWitherModel model = this.getParentModel();
+        poseStack.pushPose();
+        var bone=model.root();
+        bone.translateAndRotate(poseStack);
+        for(String name:new String[]{"凋灵","除了头","绿豆"}) {
+            bone=bone.getChild(name);
+            bone.translateAndRotate(poseStack);
+        }
+        poseStack.translate(-0.36763/16,-0.00288/16,0.06014/16);
+        BeamSockets.capture(entity,poseStack);
+        poseStack.popPose();
         model.setShellVisible(entity.isShellActive());
         // 照觉醒 NamelessOneEmissiveLayer：颜色 1.5 / alpha 0.6，RenderType 按光影切换
         // （GeneratedRenderTypes.emissiveGlow：没光影走加法，开光影走半透明 + LEQUAL）。

@@ -143,7 +143,13 @@ public class SoarWingModel<T extends cn.blockforge.generated.goetysupreme.entity
         // 过渡状态必须每个实体一份：模型实例被所有同类型实体共享，
         // 用模型字段会出现「一只切待机，其他凌翅跟着同一姿势」。
         TransState st = this.transStates.computeIfAbsent(entity, e -> new TransState());
-        float[][] prevPose = this.capturePose();
+        if(ageInTicks<st.seen || ageInTicks-st.seen>TRANSITION_TICKS) {
+            st.lastPose=null;st.transitionPose=null;st.rollActive=false;st.lastAnimState=null;
+        }
+        st.seen=ageInTicks;
+        float[][] prevPose = st.lastPose;
+        net.minecraft.world.entity.AnimationState anim = entity.currentAnimState();
+        anim.startIfStopped(entity.tickCount);
         this.root().getAllParts().forEach(ModelPart::resetPose);
         // 照 NamelessWitherModel：对每个动画 state 都 animate，实体侧 startOnlyAnimation
         // 只让当前 state 计时、其余 stop，所以只有当前动画会真正驱动骨骼。
@@ -164,17 +170,18 @@ public class SoarWingModel<T extends cn.blockforge.generated.goetysupreme.entity
         // 实体侧 tickBanner 缓缓落地，模型保留这段抬高 → 旗帜挂在落地后的凌翅上方 5.5 格。
 
         // 动画切换的那一帧，用上一帧姿势做几刻过渡，避免骨骼硬切
-        net.minecraft.world.entity.AnimationState anim = entity.currentAnimState();
         if (anim != st.lastAnimState) {
             boolean enteringDiveEnd = anim == entity.diveEndAnimationState
                     && st.lastAnimState != entity.diveEndAnimationState;
             boolean enteringDive = anim == entity.diveAnimationState
                     && st.lastAnimState != entity.diveAnimationState;
             st.lastAnimState = anim;
-            st.transitionPose = copyPose(prevPose);
+            st.transitionPose = prevPose;
+            st.lastPose = st.spare;
+            st.spare = prevPose;
             st.transitionStartAge = -1.0F;
             st.transitionTicks = enteringDive ? DIVE_TRANSITION_TICKS : TRANSITION_TICKS;
-            st.rollActive = enteringDiveEnd;
+            st.rollActive = enteringDiveEnd && prevPose!=null;
             if (enteringDiveEnd) {
                 // 进俯冲收尾这一刻，身体还停在 DIVE 的滚转角上（0~720° 循环）。
                 // DIVE_END 动画的 body Z 写死是 0°，不能靠 4 刻过渡硬抽回去，
@@ -191,6 +198,7 @@ public class SoarWingModel<T extends cn.blockforge.generated.goetysupreme.entity
         }
         this.applyTransition(ageInTicks, st);
         this.applyDiveRoll(ageInTicks, st);
+        st.lastPose=capturePose(st.lastPose);
     }
 
     /** 动画切换时的过渡时长（刻），照 WitherWarlordModel 的 TRANSITION_TICKS。 */
@@ -203,7 +211,7 @@ public class SoarWingModel<T extends cn.blockforge.generated.goetysupreme.entity
      * DIVE 的第 0 帧是「平飞 + pos 全 0」。用 4 刻过渡的话，那 0.2 秒里身体是往后
      * 「缩回来」的，看起来像准备俯冲结束后先愣一下再冲。这里单独压到 2 刻。</p>
      */
-    private static final int DIVE_TRANSITION_TICKS = 0;
+    private static final int DIVE_TRANSITION_TICKS = 2;
 
     /** 俯冲收尾的滚转补完时长（刻）：DIVE_END 动画 length 0.875s = 17.5 刻，取整 18。 */
     private static final float DIVE_ROLL_TICKS = 18.0F;
@@ -216,19 +224,20 @@ public class SoarWingModel<T extends cn.blockforge.generated.goetysupreme.entity
      */
     private static final class TransState {
         private net.minecraft.world.entity.AnimationState lastAnimState;
-        private float[][] transitionPose;
+        private float[][] transitionPose, lastPose, spare;
         private float transitionStartAge = -1.0F;
         private int transitionTicks = TRANSITION_TICKS;
         private boolean rollActive;
         private float rollFromRad;
         private float rollDestRad;
         private float rollStartAge;
+        private float seen=Float.NEGATIVE_INFINITY;
     }
 
     private final java.util.Map<T, TransState> transStates = new java.util.WeakHashMap<>();
 
     private java.util.List<ModelPart> cachedParts;
-    private float[][] prevBuffer;
+
 
     private java.util.List<ModelPart> cachedParts() {
         if (this.cachedParts == null) {
@@ -239,33 +248,22 @@ public class SoarWingModel<T extends cn.blockforge.generated.goetysupreme.entity
     }
 
     /** 每帧复用同一个 buffer，不再每帧 new float[n][6]。 */
-    private float[][] capturePose() {
+    private float[][] capturePose(float[][] prevBuffer) {
         java.util.List<ModelPart> parts = this.cachedParts();
-        if (this.prevBuffer == null || this.prevBuffer.length != parts.size()) {
-            this.prevBuffer = new float[parts.size()][6];
+        if (prevBuffer == null || prevBuffer.length != parts.size()) {
+            prevBuffer = new float[parts.size()][9];
         }
         for (int i = 0; i < parts.size(); i++) {
             ModelPart p = parts.get(i);
-            this.prevBuffer[i][0] = p.xRot;
-            this.prevBuffer[i][1] = p.yRot;
-            this.prevBuffer[i][2] = p.zRot;
-            this.prevBuffer[i][3] = p.x;
-            this.prevBuffer[i][4] = p.y;
-            this.prevBuffer[i][5] = p.z;
+            prevBuffer[i][0] = p.xRot;
+            prevBuffer[i][1] = p.yRot;
+            prevBuffer[i][2] = p.zRot;
+            prevBuffer[i][3] = p.x;
+            prevBuffer[i][4] = p.y;
+            prevBuffer[i][5] = p.z;
+            prevBuffer[i][6]=p.xScale;prevBuffer[i][7]=p.yScale;prevBuffer[i][8]=p.zScale;
         }
-        return this.prevBuffer;
-    }
-
-    /** 只在动画切换那一刻拷贝一次（不频繁），避免和每帧复用的 prevBuffer 共用同一块内存。 */
-    private float[][] copyPose(float[][] src) {
-        if (src == null) {
-            return null;
-        }
-        float[][] dst = new float[src.length][];
-        for (int i = 0; i < src.length; i++) {
-            dst[i] = java.util.Arrays.copyOf(src[i], 6);
-        }
-        return dst;
+        return prevBuffer;
     }
 
     private void blendFromPose(float[][] from, float w, TransState st) {
@@ -281,7 +279,7 @@ public class SoarWingModel<T extends cn.blockforge.generated.goetysupreme.entity
                 // 俯冲收尾期间 body 的 Z 由 applyDiveRoll 按整段 18 刻补完，
                 // 不能让 4 刻过渡也去写它（两边同时写就是那一下「啪」）。
                 if (!st.rollActive) {
-                    p.zRot = blendRollForward(from[i][2], p.zRot, w);
+                    p.zRot = blendAngleShortest(from[i][2], p.zRot, w);
                 }
             } else {
                 p.zRot = blendAngleShortest(from[i][2], p.zRot, w);
@@ -289,6 +287,9 @@ public class SoarWingModel<T extends cn.blockforge.generated.goetysupreme.entity
             p.x = from[i][3] + (p.x - from[i][3]) * w;
             p.y = from[i][4] + (p.y - from[i][4]) * w;
             p.z = from[i][5] + (p.z - from[i][5]) * w;
+            p.xScale += (from[i][6]-p.xScale)*(1-w);
+            p.yScale += (from[i][7]-p.yScale)*(1-w);
+            p.zScale += (from[i][8]-p.zScale)*(1-w);
         }
     }
 
@@ -297,13 +298,6 @@ public class SoarWingModel<T extends cn.blockforge.generated.goetysupreme.entity
         float diff = net.minecraft.util.Mth.wrapDegrees(
                 (to - from) * net.minecraft.util.Mth.RAD_TO_DEG) * net.minecraft.util.Mth.DEG_TO_RAD;
         return from + diff * w;
-    }
-
-    /** 正向滚转补完：差值归一到 [0°, 360°)，让 540° → 0° 走成 540° → 720°（顺转 180°）。 */
-    private static float blendRollForward(float from, float to, float w) {
-        float diffDeg = (to - from) * net.minecraft.util.Mth.RAD_TO_DEG;
-        diffDeg -= 360.0F * (float) Math.floor(diffDeg / 360.0F);
-        return from + diffDeg * net.minecraft.util.Mth.DEG_TO_RAD * w;
     }
 
     /** 按 ageInTicks 计时，帧率变化不会改变过渡快慢。 */
@@ -321,7 +315,7 @@ public class SoarWingModel<T extends cn.blockforge.generated.goetysupreme.entity
             st.transitionStartAge = ageInTicks;
         }
         float w = Math.min(1.0F, (ageInTicks - st.transitionStartAge) / st.transitionTicks);
-        this.blendFromPose(st.transitionPose, w, st);
+        this.blendFromPose(st.transitionPose, w*w*(3-2*w), st);
         if (w >= 1.0F) {
             st.transitionPose = null;
             st.transitionStartAge = -1.0F;

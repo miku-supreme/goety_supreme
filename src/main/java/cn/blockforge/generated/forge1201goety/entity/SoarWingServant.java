@@ -161,6 +161,10 @@ public class SoarWingServant extends SoarWingBase
     @Override
     public void tickDeath() {
         super.tickDeath();
+        if(level().isClientSide && lastAnimState!=deathAnimationState) {
+            startOnlyAnimation(deathAnimationState);
+            lastAnimState=deathAnimationState;
+        }
     }
 
     /** 动作编号（照 AbstractGreenSmith 的 CAST_* 写法）。 */
@@ -399,7 +403,8 @@ public class SoarWingServant extends SoarWingBase
             --this.wailCooldown;
         }
         // 魔杖左键切到「待命」→ 自动进入旗帜模式（横挂成旗、回血、庇护友军）；切回跟随就起飞
-        this.setBannerMode(this.isStaying() && this.supportsBannerMode());
+        if (!level().isClientSide) this.setBannerMode(this.isStaying() && this.supportsBannerMode());
+        else this.bannerMode=this.isBannerActive();
         this.tickTargetMemory();
         // 旗帜状态翻转检测：客户端要靠它播 BANNER_COS（进入）/ BANNER_RELEASE（退出）过渡
         boolean bannerNow = this.isBannerActive();
@@ -697,7 +702,12 @@ public class SoarWingServant extends SoarWingBase
         // 原写法每 tick 都 startOnlyAnimation（把其它 state 全 stop），
         // 一旦 computeAnimation 在相邻 tick 抖动（biteActive / 相位同步晚一拍都会），
         // 当前动画就会被反复 stop→start，看起来就是「抽帧」。
-        net.minecraft.world.entity.AnimationState target = this.currentAnimState();
+        int bite=this.entityData.get(DATA_BITE_TICK);
+        boolean newBite=bite!=lastBiteSignal && bite>=0;
+        lastBiteSignal=bite;
+        if(newBite && lastAnimState!=null && getPhase()==Phase.FLY) clientBiteStart=tickCount;
+        net.minecraft.world.entity.AnimationState target = this.animState(this.computeAnimation());
+        if(newBite && target==biteAnimationState) biteAnimationState.start(tickCount);
         if (target != this.lastAnimState) {
             this.startOnlyAnimation(target);
             this.lastAnimState = target;
@@ -725,7 +735,7 @@ public class SoarWingServant extends SoarWingBase
 
     /** 当前应播放的动画 state（模型侧用它检测切换、做姿态过渡混合）。 */
     public net.minecraft.world.entity.AnimationState currentAnimState() {
-        return this.animState(this.computeAnimation());
+        return lastAnimState!=null?lastAnimState:this.animState(this.computeAnimation());
     }
 
     /** 照 NamelessWither.startOnlyAnimation：只让目标 state 计时，其余全部停掉。 */
@@ -780,9 +790,10 @@ public class SoarWingServant extends SoarWingBase
     }
 
     /** 撕咬动作是否还在播（BITE 1.2083s ≈ 24 刻）。 */
+    private int lastBiteSignal=-1,clientBiteStart=-1;
     private boolean biteActive() {
-        int start = this.entityData.get(DATA_BITE_TICK);
-        return start >= 0 && this.tickCount - start < 24;
+        int start = level().isClientSide?clientBiteStart:this.entityData.get(DATA_BITE_TICK);
+        return start >= 0 && this.tickCount>=start && this.tickCount - start < 24;
     }
 
     /**

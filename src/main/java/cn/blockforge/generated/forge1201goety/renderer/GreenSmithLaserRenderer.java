@@ -41,6 +41,7 @@ public class GreenSmithLaserRenderer extends EntityRenderer<GreenSmithLaserBeam>
     @Override
     public void render(GreenSmithLaserBeam beam, float entityYaw, float partialTick, PoseStack poseStack,
             MultiBufferSource bufferSource, int packedLight) {
+        if(BeamSockets.queue(beam,partialTick,BEAM_TEXTURE))return;
         var hit=beam.beamTraceResult(64.0D,partialTick,true);
         double distance = beam.getWorldPosition(partialTick).distanceTo(hit.getLocation());
         if (distance <= 0.05D) {

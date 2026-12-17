@@ -75,6 +75,12 @@ public final class CorruptedLaserTrailRenderer {
 
     public static void render(CorruptedBeam beam, float partialTick, PoseStack poseStack,
             MultiBufferSource bufferSource, double distance) {
+        render(beam,partialTick,poseStack,bufferSource,distance,beam.getPosition(partialTick).add(0,beam.getBbHeight()*0.5,0),
+                Vec3.directionFromRotation(Mth.rotLerp(partialTick,beam.xRotO,beam.getXRot()),Mth.rotLerp(partialTick,beam.yRotO,beam.getYRot())));
+    }
+
+    static void render(CorruptedBeam beam,float partialTick,PoseStack poseStack,MultiBufferSource bufferSource,
+                       double distance,Vec3 start,Vec3 dir) {
         if (distance <= START_OFFSET) {
             TRAILS.remove(beam);
             LAST_TICK.remove(beam);
@@ -87,14 +93,7 @@ public final class CorruptedLaserTrailRenderer {
         float headR = nameless ? 0.80F : HEAD_R;
         float headG = nameless ? 1.00F : HEAD_G;
         float headB = nameless ? 0.55F : HEAD_B;
-        float yaw = Mth.rotLerp(partialTick, beam.yRotO, beam.getYRot());
-        float pitch = Mth.rotLerp(partialTick, beam.xRotO, beam.getXRot());
-        double x = Mth.lerp(partialTick, beam.xo, beam.getX());
-        double y = Mth.lerp(partialTick, beam.yo, beam.getY()) + beam.getBbHeight() * 0.5D;
-        double z = Mth.lerp(partialTick, beam.zo, beam.getZ());
-
-        Vec3 start = new Vec3(x, y, z);
-        Vec3 dir = Vec3.directionFromRotation(pitch, yaw);
+        double x=start.x,y=start.y,z=start.z;
         if (dir.lengthSqr() < 1.0E-6D) {
             return;
         }

@@ -75,6 +75,7 @@ public class GreenSmithStaffFxLayer extends RenderLayer<AbstractGreenSmith, Gree
             poseStack.translate(STAFF_TIP_X / 16.0F, STAFF_TIP_Y / 16.0F, STAFF_TIP_Z / 16.0F);
         }
         renderGather(poseStack, bufferSource, packedLight, ageInTicks);
+        BeamSockets.capture(entity,poseStack);
 
         Matrix4f matrix = poseStack.last().pose();
         Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();

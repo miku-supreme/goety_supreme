@@ -340,6 +340,8 @@ public final class GeneratedMod {
             registerSimpleParticle("astral_impact");
     public static final RegistryObject<net.minecraft.core.particles.SimpleParticleType> SCYTHE_ARC =
             registerSimpleParticle("scythe_arc");
+    public static final RegistryObject<net.minecraft.core.particles.SimpleParticleType> SNOW_IMPACT =
+            registerSimpleParticle("snow_impact");
 
     public static final RegistryObject<net.minecraft.core.particles.SimpleParticleType> SKULL_CLOUD_SMOKE =
             registerSimpleParticle("skull_cloud_smoke");

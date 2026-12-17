@@ -270,54 +270,37 @@ public class SoulReaperModel extends HierarchicalModel<AbstractSoulReaper> {
                 .addAnimation("棺材", new AnimationChannel(AnimationChannel.Targets.SCALE, new Keyframe[]{new Keyframe(0.50000F, KeyframeAnimations.scaleVec(0.00000F, 0.00000F, 0.00000F), AnimationChannel.Interpolations.LINEAR)}))
                 .build();
     }
+    private final AnimationHandoff handoff=new AnimationHandoff();
+
     @Override
     public void setupAnim(AbstractSoulReaper entity, float limbSwing, float limbSwingAmount,
             float ageInTicks, float netHeadYaw, float headPitch) {
-        this.root().getAllParts().forEach(ModelPart::resetPose);
-        this.backCoffin.visible = entity.showsBackCoffin();
-        boolean carrying = entity.showsBackCoffin();
-        int cast = entity.getCastAnimation();
-        if (entity.deathTime > 0) {
+        root().getAllParts().forEach(ModelPart::resetPose);
+        boolean carrying=entity.showsBackCoffin();
+        backCoffin.visible=carrying;
+        int cast=entity.visualCast();
+        if(entity.deathTime>0) {
             entity.deathAnimationState.startIfStopped(entity.tickCount);
-            this.animate(entity.deathAnimationState, DEATH, ageInTicks);
+            animate(entity.deathAnimationState,DEATH,ageInTicks);
             return;
         }
-        if (cast != AbstractSoulReaper.CAST_NONE && entity.getCastAnimationTick() > 0) {
-            entity.attackAnimationState.startIfStopped(entity.tickCount);
-            entity.coffinEnterAnimationState.startIfStopped(entity.tickCount);
-            entity.controlAttackAnimationState.startIfStopped(entity.tickCount);
-            entity.controlReviveAnimationState.startIfStopped(entity.tickCount);
-            entity.burstAnimationState.startIfStopped(entity.tickCount);
-            if (!this.animateCast(entity, cast, ageInTicks)) {
-                // 照煤炭傀儡的做法：任何时候都必须有一个动画在播。
-                // 未知 cast 值时 animateCast 不播任何东西，resetPose 之后就会停在绑定姿势，
-                // 这里兜底播休息动画，避免出现一帧 T-pose。
-                entity.restAnimationState.startIfStopped(entity.tickCount);
-                this.animate(entity.restAnimationState, carrying ? REST_COFFIN : REST_NO_COFFIN, ageInTicks);
-            }
-        } else if (entity.isSoulTransitioning()) {
-            boolean takeoff = entity.isSoulTransitionTakeoff();
-            entity.takeoffAnimationState.startIfStopped(entity.tickCount);
-            entity.landingAnimationState.startIfStopped(entity.tickCount);
-            this.animate(takeoff ? entity.takeoffAnimationState : entity.landingAnimationState,
-                    takeoff
-                            ? (carrying ? TAKEOFF_COFFIN : TAKEOFF_NO_COFFIN)
-                            : (carrying ? LANDING_COFFIN : LANDING_NO_COFFIN),
-                    ageInTicks);
-        } else if (entity.getPostCastBlendTicks() > 0) {
-            entity.restInAnimationState.startIfStopped(entity.tickCount);
-            this.animate(entity.restInAnimationState, carrying ? REST_COFFIN : REST_NO_COFFIN, ageInTicks);
-        } else if (entity.isMovingForAnimation()) {
-            entity.walkAnimationState.startIfStopped(entity.tickCount);
-            this.animate(entity.walkAnimationState, carrying ? WALK_COFFIN : WALK_NO_COFFIN, ageInTicks);
+        if(cast!=AbstractSoulReaper.CAST_NONE) {
+            animateCast(entity,cast,ageInTicks);
+        } else if(entity.isSoulTransitioning()) {
+            boolean up=entity.isSoulTransitionTakeoff();
+            animate(up?entity.takeoffAnimationState:entity.landingAnimationState,
+                    up?(carrying?TAKEOFF_COFFIN:TAKEOFF_NO_COFFIN):(carrying?LANDING_COFFIN:LANDING_NO_COFFIN),ageInTicks);
         } else {
-            entity.restAnimationState.startIfStopped(entity.tickCount);
-            this.animate(entity.restAnimationState, carrying ? REST_COFFIN : REST_NO_COFFIN, ageInTicks);
+            boolean moving=entity.movingClip();
+            var state=moving?entity.walkAnimationState:entity.restAnimationState;
+            state.startIfStopped(entity.tickCount);
+            animate(state,moving?(carrying?WALK_COFFIN:WALK_NO_COFFIN):(carrying?REST_COFFIN:REST_NO_COFFIN),ageInTicks);
         }
-        if (this.head != null) {
-            this.head.yRot = netHeadYaw * (float) (Math.PI / 180.0);
-            this.head.xRot = headPitch * (float) (Math.PI / 180.0);
+        if(head!=null) {
+            {head.yRot=netHeadYaw*Mth.DEG_TO_RAD;head.xRot=headPitch*Mth.DEG_TO_RAD;}
         }
+        handoff.finish(entity,root(),entity.animationSerial() * 2 + (carrying?1:0),ageInTicks,
+                entity.getPostCastBlendTicks()>0?AbstractSoulReaper.POST_CAST_BLEND_TICKS:AbstractSoulReaper.POST_CAST_BLEND_TICKS/2);
     }
 
     private boolean animateCast(AbstractSoulReaper entity, int cast, float ageInTicks) {
@@ -349,56 +332,4 @@ public class SoulReaperModel extends HierarchicalModel<AbstractSoulReaper> {
         }
     }
 
-    private List<ModelPart> poseParts;
-    private float[][] handoffCast;
-    private float[][] handoffRest;
-    private boolean castPoseCaptured;
-    private boolean restPoseCaptured;
-
-    private void ensurePoseBuffers() {
-        if (this.poseParts != null) {
-            return;
-        }
-        this.poseParts = this.root().getAllParts().toList();
-        int n = this.poseParts.size();
-        this.handoffCast = new float[n][6];
-        this.handoffRest = new float[n][6];
-        for (int i = 0; i < n; i++) {
-            this.handoffCast[i] = new float[6];
-            this.handoffRest[i] = new float[6];
-        }
-    }
-
-    private void resetAllPoses() {
-        for (int i = 0; i < this.poseParts.size(); i++) {
-            this.poseParts.get(i).resetPose();
-        }
-    }
-
-    private void capturePose(float[][] dst) {
-        for (int i = 0; i < dst.length; i++) {
-            ModelPart part = this.poseParts.get(i);
-            float[] v = dst[i];
-            v[0] = part.x;
-            v[1] = part.y;
-            v[2] = part.z;
-            v[3] = part.xRot;
-            v[4] = part.yRot;
-            v[5] = part.zRot;
-        }
-    }
-
-    private void applyBlend(float[][] a, float[][] b, float t) {
-        for (int i = 0; i < a.length; i++) {
-            ModelPart part = this.poseParts.get(i);
-            float[] va = a[i];
-            float[] vb = b[i];
-            part.x = Mth.lerp(t, va[0], vb[0]);
-            part.y = Mth.lerp(t, va[1], vb[1]);
-            part.z = Mth.lerp(t, va[2], vb[2]);
-            part.xRot = Mth.lerp(t, va[3], vb[3]);
-            part.yRot = Mth.lerp(t, va[4], vb[4]);
-            part.zRot = Mth.lerp(t, va[5], vb[5]);
-        }
-    }
 }

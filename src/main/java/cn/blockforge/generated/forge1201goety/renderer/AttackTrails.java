@@ -43,9 +43,9 @@ public final class AttackTrails {
     @SubscribeEvent public static void join(EntityJoinLevelEvent event){
         if(event.getLevel() instanceof ClientLevel level && event.getEntity() instanceof WarlordHellfireSlash s){bind(level);slashes.add(s);}
     }
-    public static Particle sweep(SimpleParticleType type,ClientLevel level,double x,double y,double z,double yaw,double unused,double ignored){
+    public static Particle sweep(SimpleParticleType type,ClientLevel level,double x,double y,double z,double yaw,double necroRadius,double ignored){
         if(level!=Minecraft.getInstance().level)return null;
-        bind(level);blades.add(new Edge(new Vec3(x,y,z),(float)-yaw,0,4.5F,clock,true));return null;
+        bind(level);blades.add(new Edge(new Vec3(x,y,z),(float)-yaw,0,necroRadius>0?(float)necroRadius:4.5F,clock,true));return null;
     }
     private static int color(LivingEntity e) {
         if(e instanceof AbstractWitherServantBase w && w.isCharging())return w instanceof NamelessWither?0x65FF43:0x9B4DFF;
@@ -71,7 +71,7 @@ public final class AttackTrails {
     static void beam(com.Polarice3.Goety.common.entities.projectiles.CorruptedBeam beam,Vec3 to,boolean green) {
         if(!(beam.level() instanceof ClientLevel level))return;
         bind(level);
-        Vec3 from=beam.position();
+        Vec3 from=BeamSockets.last(beam);
         if(beam.getViewVector(1).dot(beam.getViewVector(0))<1-1.0E-6)
             sweeps.addLast(new Sweep(from,to,green,clock));
     }
@@ -111,7 +111,8 @@ public final class AttackTrails {
             if(t>=1 || !event.getFrustum().isVisible(new AABB(edge.point,edge.point).inflate(edge.radius*2)))continue;
             Vec3 at=edge.point.subtract(cam);ps.pushPose();ps.translate(at.x,at.y,at.z);
             ps.mulPose(com.mojang.math.Axis.YP.rotationDegrees(edge.yaw));ps.mulPose(com.mojang.math.Axis.XP.rotationDegrees(edge.pitch));
-            if(edge.reaper)CombatEdges.arc(ps.last(),out,Vec3.ZERO,edge.radius,1.8*(t-0.5),1.8,0.8,0x57FFFF,0xFFFFFF,1-t*t);
+            if(edge.reaper && edge.radius<4.5F)CombatEdges.arc(ps.last(),out,Vec3.ZERO,edge.radius,1.8*(t-0.5),1.8,0.8,0x106E83,0xBBFFFF,(1-t)*0.5F);
+            else if(edge.reaper)CombatEdges.arc(ps.last(),out,Vec3.ZERO,edge.radius,1.8*(t-0.5),1.8,0.8,0x57FFFF,0xFFFFFF,1-t*t);
             else CombatEdges.arc(ps.last(),out,CombatEdges.Z.scale(-edge.radius*0.5),edge.radius,0,Math.PI,0,0x410416,0xE22018,(1-t)*0.15F);
             ps.popPose();
         }

@@ -1,6 +1,7 @@
 package cn.blockforge.generated.goetysupreme.renderer;
 
 import cn.blockforge.generated.goetysupreme.GeneratedMod;
+import cn.blockforge.generated.goetysupreme.block.AbominableSnowGolemSnowBlock;
 import cn.blockforge.generated.goetysupreme.entity.EnhancedWitherSkull;
 import cn.blockforge.generated.goetysupreme.entity.NamelessBeam;
 import cn.blockforge.generated.goetysupreme.entity.ServantWitherSkull;
@@ -51,11 +52,12 @@ public final class ClientMissileEffects {
     private static final class Flight {
         final ArrayDeque<Echo> echoes=new ArrayDeque<>();
         final MissilePath track;
-        final boolean bolt, strong;
+        final boolean bolt, strong, snow;
         boolean spirit, grave;
         Flight(Entity e) {
             bolt=e instanceof NecroBolt; strong=e instanceof EnhancedWitherSkull;
-            track=strong?new MissilePath(MissilePath.ENHANCED_LIMIT):new MissilePath();
+            snow=e instanceof AbominableSnowGolemSnowBlock;
+            track=strong?new MissilePath(MissilePath.ENHANCED_LIMIT):snow?new MissilePath(MissilePath.FADE):new MissilePath();
         }
     }
     private record Echo(Vec3 pos,float yaw,float pitch,ResourceLocation texture) {}
@@ -73,7 +75,7 @@ public final class ClientMissileEffects {
     @SubscribeEvent public static void join(EntityJoinLevelEvent event) {
         Entity e=event.getEntity();
         if (!(event.getLevel() instanceof ClientLevel level) || !(e instanceof NamelessBeam || e.getClass()==NecroBolt.class
-                || e instanceof HauntedSkullProjectile || e instanceof ServantWitherSkull)) return;
+                || e instanceof HauntedSkullProjectile || e instanceof ServantWitherSkull || e instanceof AbominableSnowGolemSnowBlock)) return;
         bind(level);
         active.put(e,new Flight(e));
     }
@@ -140,6 +142,21 @@ public final class ClientMissileEffects {
         skullBurst(level,x,y,z,enhanced>0?2:1,(float)power);
         return null;
     }
+    public static Particle snowImpact(SimpleParticleType type,ClientLevel level,double x,double y,double z,double nx,double ny,double nz) {
+        if(level!=Minecraft.getInstance().level)return null;
+        bind(level);
+        Vec3 axis=new Vec3(nx,ny,nz).normalize();
+        if(axis.lengthSqr()<1E-8)axis=CombatEdges.Y;
+        Vec3 u=MissilePath.side(axis,CombatEdges.Y,null),v=axis.cross(u).normalize();
+        Vec3[] rays=new Vec3[AbominableSnowGolemSnowBlock.SPLASH_SNOWFLAKE_COUNT];
+        for(int i=0;i<rays.length;i++) {
+            double theta=i*Math.PI*2/rays.length;
+            Vec3 radial=u.scale(Math.cos(theta)).add(v.scale(Math.sin(theta)));
+            rays[i]=radial.scale(0.82+level.random.nextDouble()*0.18).add(axis.scale(0.12+level.random.nextDouble()*0.24));
+        }
+        bursts.add(new Burst(new Vec3(x,y,z),clock,(float)AbominableSnowGolemSnowBlock.SPLASH_RADIUS,rays,4));
+        return null;
+    }
     public static void skullBurst(ClientLevel level,double x,double y,double z,int style,float power) {
         if(!(power>0) || !Float.isFinite(power))return;
         bind(level);
@@ -151,6 +168,13 @@ public final class ClientMissileEffects {
             rays[i]=new Vec3(horizontal*Math.cos(phi),dy,horizontal*Math.sin(phi)).scale(0.5+level.random.nextDouble()*0.5);
         }
         bursts.add(new Burst(new Vec3(x,y,z),clock,2*power,rays,style));
+        if(style==3) for(Vec3 ray:rays) {
+            Vec3 dir=new Vec3(ray.x,Math.abs(ray.y)+0.12,ray.z).normalize();
+            Vec3 p=new Vec3(x,y,z).add(dir.scale(power));
+            var soul=Minecraft.getInstance().particleEngine.createParticle(GeneratedMod.NAMELESS_SOUL.get(),
+                    p.x,p.y,p.z,dir.x*0.05,dir.y*0.05,dir.z*0.05);
+            if(soul!=null)soul.setColor(0.15F,0.50F,0.12F);
+        }
     }
 
     @SubscribeEvent public static void render(RenderLevelStageEvent event) {
@@ -264,6 +288,23 @@ public final class ClientMissileEffects {
         boolean near=camera.distanceToSqr(head)<32*32;
         int n=history.interpolate(path,camera,partial,near?STEPS:1,fade);
         if(n<2) return;
+        if(f.snow) {
+            Vec3 oldSide=null;
+            for(int i=1;i<n;i++) {
+                Vec3 a=path[i-1],b=path[i];
+                Vec3 side=MissilePath.side(b.subtract(a).normalize(),a,oldSide);
+                if(oldSide==null)oldSide=side;
+                float weight=(1-i/(float)n)*fade;
+                for(int sign=-1;sign<=1;sign+=2) {
+                    double drift=sign*(0.5+0.25*(1-weight));
+                    strip(matrix,out,a.add(oldSide.scale(drift)),b.add(side.scale(drift)),oldSide,side,
+                            0.25*weight,0.25*weight,weight*0.65F,weight*0.5F,0xD6F6FF,2,0,1);
+                }
+                if(i%STEPS==0)sprite(matrix,out,b,right,up,0.5,0.5,0xEFFFFF,weight*0.5F,4);
+                oldSide=side;
+            }
+            return;
+        }
         if(f.spirit || f.grave) {
             int tint=f.spirit?0x65FF43:0x57FFFF;
             for(int i=0;i<n;i+=near?STEPS:1) {
@@ -325,6 +366,18 @@ public final class ClientMissileEffects {
         Vec3 origin=b.center.subtract(camera);
         float fade=1-t, flash=Math.max(0,1-t/0.35F);
         double r=b.radius, expansion=1-fade*fade*fade;
+        if(b.style==4) {
+            if(flash>0)sprite(m,out,origin,right,up,r*flash,r*flash,0xF0FBFF,flash,4);
+            for(Vec3 ray:b.rays) {
+                Vec3 delta=ray.scale(r*expansion);
+                Vec3 tip=origin.add(delta.x,Mth.clamp(delta.y-0.5*t*t,-AbominableSnowGolemSnowBlock.SPLASH_HEIGHT,AbominableSnowGolemSnowBlock.SPLASH_HEIGHT),delta.z);
+                double size=r*0.18*fade;
+                sprite(m,out,tip,right,up,size,size,0xC4E9FF,fade,4);
+                sprite(m,out,tip,right,up,size*0.25,size*0.25,0xFFFFFF,fade,5);
+            }
+            return;
+        }
+        BlastCore.render(m,out,origin,r,t,b.style);
         if(b.style==3) {
             sprite(m,out,origin,right,up,r*fade,r*fade,0x65FF43,fade,4);
             if(flash>0) sprite(m,out,origin,right,up,r*flash,r*flash,0xE4FFD9,flash,4);
@@ -332,7 +385,6 @@ public final class ClientMissileEffects {
                 double s=r*0.14*fade;
                 Vec3 tip=origin.add(new Vec3(ray.x,Math.abs(ray.y)+t,ray.z).normalize().scale((r-Math.sqrt(5)*s)*expansion));
                 sprite(m,out,tip,right,up,s,s*2,0x39DA35,fade,3);
-                sprite(m,out,tip,right,up,s*0.5,s,0x112916,fade,5);
             }
             return;
         }
@@ -390,7 +442,7 @@ public final class ClientMissileEffects {
         vertex(pose.last(),out,new Vec3(r,r,0),1,0,0xFFFFFF,1);
         vertex(pose.last(),out,new Vec3(r,-r,0),1,1,0xFFFFFF,1);
     }
-    private static void vertex(PoseStack.Pose m,VertexConsumer out,Vec3 v,float u,float w,int color,float alpha){
+    static void vertex(PoseStack.Pose m,VertexConsumer out,Vec3 v,float u,float w,int color,float alpha){
         out.vertex(m.pose(),(float)v.x,(float)v.y,(float)v.z).color(color>>16&255,color>>8&255,color&255,(int)(255*alpha))
                 .uv(u,w).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(m.normal(),0,1,0).endVertex();
     }

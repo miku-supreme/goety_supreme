@@ -213,6 +213,8 @@ public final class ClientParticles {
                 cn.blockforge.generated.goetysupreme.renderer.ClientMissileEffects::impact);
         event.registerSpecial(GeneratedMod.SCYTHE_ARC.get(),
                 cn.blockforge.generated.goetysupreme.renderer.AttackTrails::sweep);
+        event.registerSpecial(GeneratedMod.SNOW_IMPACT.get(),
+                cn.blockforge.generated.goetysupreme.renderer.ClientMissileEffects::snowImpact);
         event.registerSpriteSet(GeneratedMod.SKULL_CLOUD_SMOKE.get(), SkullCloudSmokeParticle.Provider::new);
         event.registerSpecial(GeneratedMod.SUPREME_SOUL_EMITTER.get(),
                 new cn.blockforge.generated.goetysupreme.client.particles.SupremeSoulEmitterParticle.Provider());
