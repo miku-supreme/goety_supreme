@@ -555,7 +555,8 @@ public class GraveSoulNecromancerServant extends AbstractCairnNecromancer {
     }
 
     private void graveSoulJar() {
-        if (this.level().isClientSide || !(this.getTrueOwner() instanceof Player player)) {
+        if (cn.blockforge.generated.goetysupreme.util.GreenSmithSoulJarGuard.shouldBlockSoulJar(this)
+                || !(this.getTrueOwner() instanceof Player player)) {
             return;
         }
         ItemStack emptyJar = ItemStack.EMPTY;

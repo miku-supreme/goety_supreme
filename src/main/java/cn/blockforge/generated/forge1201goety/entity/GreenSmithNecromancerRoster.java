@@ -503,7 +503,12 @@ public final class GreenSmithNecromancerRoster {
                         + smith.soulJarLifespanBonusTicks());
                 minion.setPersistenceRequired();
                 smith.applySoulJarSummonBuffs(minion);
-                AbstractGreenSmith.markGreenSmithNecromancer(minion, smith);
+                // 贡品召回的高位死法不一定继承 Goety 的 AbstractNecromancer。
+                if (row == ranks.length - 1 && smallBossType != null) {
+                    minion.getPersistentData().putUUID(AbstractGreenSmith.NECROMANCER_TAG, smith.getUUID());
+                } else {
+                    AbstractGreenSmith.markGreenSmithNecromancer(minion, smith);
+                }
                 if (minion instanceof AbstractNecromancer necromancer) {
                     ResourceLocation minionId = ForgeRegistries.ENTITY_TYPES.getKey(minion.getType());
                     if (AbstractGreenSmith.isSunkenNecromancer(minionId)) {

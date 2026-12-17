@@ -74,14 +74,14 @@ public class CryptNecromancerServant extends AbstractCairnNecromancer {
 
     private int cryptSkillCool;
 
-    private int blizzardTicks;
+    private final FrostCast blizzard=new FrostCast();
 
     private static final int BLIZZARD_DURATION_TICKS = 100;
 
     private static final int BLIZZARD_BATCH_INTERVAL = 4;
 
     @Nullable
-    private Vec3 blizzardAnchor;
+
 
     private static final FoggyCloudParticleOption FROST_CLOUD =
             new FoggyCloudParticleOption(new ColorUtil(MapColor.SNOW.col), 1.5F, 6);
@@ -164,15 +164,7 @@ public class CryptNecromancerServant extends AbstractCairnNecromancer {
         if (this.cryptSkillCool > 0) {
             --this.cryptSkillCool;
         }
-        if (this.blizzardTicks > 0) {
-            --this.blizzardTicks;
-            if (!this.level().isClientSide && this.level() instanceof ServerLevel server) {
-                this.snowBlizzard(server);
-                if (this.blizzardTicks % CryptNecromancerConfig.BLIZZARD_BATCH_INTERVAL.get() == 0) {
-                    this.rainBlizzardBatch(server, 1 + Math.max(0, this.getNecroLevel()) / 2);
-                }
-            }
-        }
+        if(level() instanceof ServerLevel server)blizzard.tick(this,server,Math.max(0,getNecroLevel()));
     }
 
     public int cryptSkillCool() {
@@ -256,74 +248,95 @@ public class CryptNecromancerServant extends AbstractCairnNecromancer {
     }
 
     public void castBlizzard(ServerLevel server, LivingEntity target) {
-        this.blizzardTicks = CryptNecromancerConfig.BLIZZARD_DURATION_TICKS.get();
-        this.blizzardAnchor = target.position();
-        this.rainBlizzardBatch(server, 4 + Math.max(0, this.getNecroLevel()) * 2);
-        this.playSound(ModSounds.ICE_SPIKE_CAST.get(), 2.0F, 1.0F);
-    }
-
-    private void rainBlizzardBatch(ServerLevel server, int count) {
-        LivingEntity target = this.getTarget();
-        if (target != null && target.isAlive()) {
-            this.blizzardAnchor = target.position();
-        }
-        Vec3 location = this.blizzardAnchor;
-        if (location == null) {
-            return;
-        }
-        BlockPos cursor = BlockPos.containing(location.x, location.y + 1.5D, location.z);
-        int maxHeight = 15;
-        for (int i = 0; cursor.getY() < server.getMaxBuildHeight() && server.isEmptyBlock(cursor) && i < maxHeight; ++i) {
-            cursor = cursor.above();
-        }
-        Vec3 anchor = cursor.getCenter();
-        for (int j = 0; j < count; ++j) {
-            IceSpike spike = new IceSpike(this, server);
-            Vec3 pos = anchor.add(
-                    server.random.nextFloat() * 8.0F - 4.0F,
-                    server.random.nextFloat() * 3.0F - 1.0F,
-                    server.random.nextFloat() * 8.0F - 4.0F);
-            spike.setRain(true);
-            spike.setPos(pos);
-            Vec3 dir = location.subtract(pos);
-            spike.shoot(dir.x, dir.y, dir.z, 1.2F + server.random.nextFloat() * 0.6F, 20.0F);
-            server.addFreshEntity(spike);
-            server.sendParticles(FROST_CLOUD, pos.x, pos.y, pos.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
-            server.sendParticles(ParticleTypes.SNOWFLAKE, pos.x, pos.y, pos.z,
-                    8, 0.5D, 0.5D, 0.5D, 0.02D);
-        }
-    }
-
-    private void snowBlizzard(ServerLevel server) {
-        Vec3 location = this.blizzardAnchor;
-        if (location == null) {
-            return;
-        }
-        server.sendParticles(ParticleTypes.SNOWFLAKE,
-                location.x, location.y + 6.0D, location.z, 12, 4.0D, 3.5D, 4.0D, 0.05D);
-        if (this.blizzardTicks % 5 == 0) {
-            server.sendParticles(FROST_CLOUD,
-                    location.x, location.y + 2.0D, location.z, 1, 2.0D, 1.0D, 2.0D, 0.0D);
-        }
+        blizzard.start(this,server,target,Math.max(0,getNecroLevel()));
     }
 
     public void castIceStorm(ServerLevel server, LivingEntity target) {
-        int level = Math.max(0, this.getNecroLevel());
-        Vec3 dir = new Vec3(target.getX() - this.getX(), target.getEyeY() - this.getEyeY(),
-                target.getZ() - this.getZ()).normalize();
-        CryptIceStorm storm = new CryptIceStorm(ModEntityTypes.CRYPT_ICE_STORM.get(), server);
-        storm.setOwner(this);
-        storm.setPos(this.getX() + dir.x * 1.2D, this.getEyeY() + 0.2D, this.getZ() + dir.z * 1.2D);
-        storm.setExtraDamage(level);
-        storm.setDuration(level);
-        storm.setRange(1 + level);
-        storm.setSize(2.0F + level);
-        double power = 0.16D;
-        storm.xPower = dir.x * power;
-        storm.yPower = dir.y * power;
-        storm.zPower = dir.z * power;
-        server.addFreshEntity(storm);
-        this.playSound(ModSounds.SKULL_LORD_FLY.get(), 1.4F, 0.9F);
+        FrostCast.launch(this,server,target,Math.max(0,getNecroLevel()));
+    }
+
+    static final class FrostCast {
+        private int blizzardTicks;
+        private Vec3 blizzardAnchor;
+
+        boolean tick(net.minecraft.world.entity.Mob caster, ServerLevel server, int level) {
+            if(blizzardTicks<=0)return false;
+            --blizzardTicks;
+            snowBlizzard(server);
+            if(blizzardTicks % CryptNecromancerConfig.BLIZZARD_BATCH_INTERVAL.get()==0)
+                rainBlizzardBatch(caster,server,1+level/2);
+            return blizzardTicks>0;
+        }
+
+        void start(net.minecraft.world.entity.Mob caster, ServerLevel server, LivingEntity target, int level) {
+            this.blizzardTicks = CryptNecromancerConfig.BLIZZARD_DURATION_TICKS.get();
+            this.blizzardAnchor = target.position();
+            this.rainBlizzardBatch(caster, server, 4 + level * 2);
+            caster.playSound(ModSounds.ICE_SPIKE_CAST.get(), 2.0F, 1.0F);
+        }
+
+        private void rainBlizzardBatch(net.minecraft.world.entity.Mob caster, ServerLevel server, int count) {
+            LivingEntity target = caster.getTarget();
+            if (target != null && target.isAlive()) {
+                this.blizzardAnchor = target.position();
+            }
+            Vec3 location = this.blizzardAnchor;
+            if (location == null) {
+                return;
+            }
+            BlockPos cursor = BlockPos.containing(location.x, location.y + 1.5D, location.z);
+            int maxHeight = 15;
+            for (int i = 0; cursor.getY() < server.getMaxBuildHeight() && server.isEmptyBlock(cursor) && i < maxHeight; ++i) {
+                cursor = cursor.above();
+            }
+            Vec3 anchor = cursor.getCenter();
+            for (int j = 0; j < count; ++j) {
+                IceSpike spike = new IceSpike(caster, server);
+                Vec3 pos = anchor.add(
+                        server.random.nextFloat() * 8.0F - 4.0F,
+                        server.random.nextFloat() * 3.0F - 1.0F,
+                        server.random.nextFloat() * 8.0F - 4.0F);
+                spike.setRain(true);
+                spike.setPos(pos);
+                Vec3 dir = location.subtract(pos);
+                spike.shoot(dir.x, dir.y, dir.z, 1.2F + server.random.nextFloat() * 0.6F, 20.0F);
+                server.addFreshEntity(spike);
+                server.sendParticles(FROST_CLOUD, pos.x, pos.y, pos.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+                server.sendParticles(ParticleTypes.SNOWFLAKE, pos.x, pos.y, pos.z,
+                        8, 0.5D, 0.5D, 0.5D, 0.02D);
+            }
+        }
+
+        private void snowBlizzard(ServerLevel server) {
+            Vec3 location = this.blizzardAnchor;
+            if (location == null) {
+                return;
+            }
+            server.sendParticles(ParticleTypes.SNOWFLAKE,
+                    location.x, location.y + 6.0D, location.z, 12, 4.0D, 3.5D, 4.0D, 0.05D);
+            if (this.blizzardTicks % 5 == 0) {
+                server.sendParticles(FROST_CLOUD,
+                        location.x, location.y + 2.0D, location.z, 1, 2.0D, 1.0D, 2.0D, 0.0D);
+            }
+        }
+
+        static void launch(LivingEntity caster, ServerLevel server, LivingEntity target, int level) {
+            Vec3 dir = new Vec3(target.getX() - caster.getX(), target.getEyeY() - caster.getEyeY(),
+                    target.getZ() - caster.getZ()).normalize();
+            CryptIceStorm storm = new CryptIceStorm(ModEntityTypes.CRYPT_ICE_STORM.get(), server);
+            storm.setOwner(caster);
+            storm.setPos(caster.getX() + dir.x * 1.2D, caster.getEyeY() + 0.2D, caster.getZ() + dir.z * 1.2D);
+            storm.setExtraDamage(level);
+            storm.setDuration(level);
+            storm.setRange(1 + level);
+            storm.setSize(2.0F + level);
+            double power = 0.16D;
+            storm.xPower = dir.x * power;
+            storm.yPower = dir.y * power;
+            storm.zPower = dir.z * power;
+            server.addFreshEntity(storm);
+            caster.playSound(ModSounds.SKULL_LORD_FLY.get(), 1.4F, 0.9F);
+        }
     }
 
     @Override
@@ -355,7 +368,7 @@ public class CryptNecromancerServant extends AbstractCairnNecromancer {
 
     @Override
     public void soulJar() {
-        if (this.level().isClientSide) {
+        if (cn.blockforge.generated.goetysupreme.util.GreenSmithSoulJarGuard.shouldBlockSoulJar(this)) {
             return;
         }
         if (!(this.getTrueOwner() instanceof Player player)) {

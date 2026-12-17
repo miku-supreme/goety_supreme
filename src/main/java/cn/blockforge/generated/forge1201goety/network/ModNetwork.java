@@ -10,7 +10,7 @@ import cn.blockforge.generated.goetysupreme.network.WitherFlightPacket;
 import cn.blockforge.generated.goetysupreme.network.WitherRoarPacket;
 
 public final class ModNetwork {
-    private static final String PROTOCOL = "1.8";
+    private static final String PROTOCOL = "1.9";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             ResourceLocation.fromNamespaceAndPath(GeneratedMod.MOD_ID, "main"),
             () -> PROTOCOL,
@@ -21,6 +21,8 @@ public final class ModNetwork {
     }
 
     public static void init() {
+        CHANNEL.messageBuilder(RamFx.class,9,net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(RamFx::write).decoder(RamFx::read).consumerMainThread(RamFx::handle).add();
         CHANNEL.messageBuilder(BlinkTrace.class,8,net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(BlinkTrace::write).decoder(BlinkTrace::read).consumerMainThread(BlinkTrace::handle).add();
         CHANNEL.messageBuilder(ShotStyle.class,7,net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT)

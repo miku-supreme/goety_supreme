@@ -21,13 +21,17 @@ final class BlastCore {
         return grid;
     }
     static void render(PoseStack.Pose m,VertexConsumer out,Vec3 center,double radius,float t,int style) {
+        render(m,out,center,radius,t,style,radius*0.35);
+    }
+    static void render(PoseStack.Pose m,VertexConsumer out,Vec3 center,double radius,float t,int style,double initial) {
         boolean green=style==3, large=style==0;
         float fade=1-t;
         double rise=1-fade*fade*fade;
-        double extent=radius*(0.35+0.65*rise);
+        double extent=initial+(radius-initial)*rise;
         Vec3[][] grid=large || center.lengthSqr()<32*32?FINE:COARSE;
         int tint=green?0x36DC0B:style==2?0xD2A0FF:0xA557FF;
-        int bright=green?0xE4FFD9:0xEFDAFF;
+        if(style==5)tint=net.minecraft.util.FastColor.ARGB32.lerp((float)rise,0x36DC0B,0x9DF431);
+        int bright=green || style==5?0xE4FFD9:0xEFDAFF;
         // 镜头进入球体后减弱覆盖，不关闭世界深度测试。
         float visibility=(float)Math.min(1,center.length()/Math.max(extent,0.01));
         for(int layer=0;layer<2;layer++) {

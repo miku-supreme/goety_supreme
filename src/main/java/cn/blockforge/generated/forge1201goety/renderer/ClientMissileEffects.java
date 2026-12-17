@@ -64,7 +64,14 @@ public final class ClientMissileEffects {
     private record Echo(Vec3 pos,float yaw,float pitch,ResourceLocation texture) {}
     private static net.minecraft.client.model.SkullModel ghost;
     private static final float[] SIZES={0.85F,0.65F,0.45F,0.25F};
-    private record Burst(Vec3 center,long start,float radius,Vec3[] rays,int style) {}
+    private record Burst(Vec3 center,long start,float radius,Vec3[] rays,int style,Vec3 end,float initial) {
+        Burst(Vec3 center,long start,float radius,Vec3[] rays,int style){this(center,start,radius,rays,style,center,0);}
+    }
+    public static void ram(ClientLevel level,Vec3 from,Vec3 to,float initial){
+        bind(level);
+        bursts.add(new Burst(from,clock,cn.blockforge.generated.goetysupreme.entity.NamelessShockwave.RADIUS,
+                rays(level,16),5,to,initial));
+    }
 
     private static void bind(ClientLevel level) {
         if (world==level) return;
@@ -167,12 +174,19 @@ public final class ClientMissileEffects {
         if(!(power>0) || !Float.isFinite(power))return;
         bind(level);
         boolean strong=style==2;
-        Vec3[] rays=new Vec3[strong?32:16];
+        Vec3[] rays=rays(level,strong?32:16);
+        finishBurst(level,x,y,z,style,power,rays);
+    }
+    private static Vec3[] rays(ClientLevel level,int count){
+        Vec3[] rays=new Vec3[count];
         for(int i=0;i<rays.length;i++) {
             double phi=(i+level.random.nextDouble())*2*Math.PI/rays.length;
             double dy=level.random.nextDouble()*2-1, horizontal=Math.sqrt(1-dy*dy);
             rays[i]=new Vec3(horizontal*Math.cos(phi),dy,horizontal*Math.sin(phi)).scale(0.5+level.random.nextDouble()*0.5);
         }
+        return rays;
+    }
+    private static void finishBurst(ClientLevel level,double x,double y,double z,int style,float power,Vec3[] rays){
         bursts.add(new Burst(new Vec3(x,y,z),clock,2*power,rays,style));
         if(style==3) for(Vec3 ray:rays) {
             Vec3 dir=new Vec3(ray.x,Math.abs(ray.y)+0.12,ray.z).normalize();
@@ -401,8 +415,13 @@ public final class ClientMissileEffects {
             }
             return;
         }
-        BlastCore.render(m,out,origin,r,t,b.style);
-        if(b.style==3) {
+        if(b.style==5){
+            origin=b.center.lerp(b.end,expansion).subtract(camera);
+            BlastCore.render(m,out,origin,r,t,b.style,b.initial);
+            r=b.initial+(r-b.initial)*expansion;
+            expansion=1;
+        } else BlastCore.render(m,out,origin,r,t,b.style);
+        if(b.style==3 || b.style==5) {
             sprite(m,out,origin,right,up,r*fade,r*fade,0x65FF43,fade,4);
             if(flash>0) sprite(m,out,origin,right,up,r*flash,r*flash,0xE4FFD9,flash,4);
             for(Vec3 ray:b.rays) {

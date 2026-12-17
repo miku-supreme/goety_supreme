@@ -32,6 +32,7 @@ public final class GreenSmithBorrowSkill {
             case 0 -> borrowTridentStorm(smith, server, target);
             case 1 -> borrowThornBall(smith, server, target);
             case 2 -> borrowSpinScythe(smith, server, target);
+            case GreenSmithBorrowExtras.WIND, GreenSmithBorrowExtras.GHOST, GreenSmithBorrowExtras.FROST -> GreenSmithBorrowExtras.cast(smith,server,target);
             default -> borrowHauntedSkulls(smith, server, target);
         }
     }
@@ -82,6 +83,10 @@ public final class GreenSmithBorrowSkill {
         }
         Vec3 tip = chargeStaffTip(smith);
         int count = 4 + smith.castElapsed / 3;
+        if(smith.borrowedSkill>=AbstractGreenSmith.BORROW_SKILLS){
+            GreenSmithBorrowExtras.charge(smith,server,tip,count);
+            return;
+        }
         ParticleOptions primary;
         ParticleOptions secondary;
         switch (smith.borrowedSkill) {

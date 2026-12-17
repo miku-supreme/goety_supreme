@@ -36,7 +36,7 @@ public class SoulReaperRenderer extends MobRenderer<AbstractSoulReaper, SoulReap
         super(context, new SoulReaperModel(context.bakeLayer(SoulReaperModel.LAYER_LOCATION)), 0.6F);
         this.addLayer(new SoulReaperGlowLayer(this));
         this.addLayer(new BoneParticleLayer<>(this, SoulReaperModel::applyScytheTransform,
-                entity -> entity.getCastAnimation() == AbstractSoulReaper.CAST_ATTACK,
+                entity -> entity.getCastAnimation() == AbstractSoulReaper.CAST_ATTACK || entity.isDashVisible(),
                 0, 2, 0.12D, 0.01D, 0.0D,
                 ParticleTypes.SOUL, ParticleTypes.SOUL_FIRE_FLAME));
     }

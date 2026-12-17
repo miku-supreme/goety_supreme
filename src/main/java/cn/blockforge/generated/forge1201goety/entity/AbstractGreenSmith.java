@@ -597,6 +597,8 @@ public abstract class AbstractGreenSmith extends Summoned implements UndeadCapeB
     final CastQueue castQueue = new CastQueue();
 
     public int borrowedSkill;
+    int waveDelay;
+    CryptNecromancerServant.FrostCast borrowedBlizzard;
 
     boolean directSummonToMaster;
 
@@ -1191,6 +1193,7 @@ public abstract class AbstractGreenSmith extends Summoned implements UndeadCapeB
             if (this.isClone()) {
                 this.getNavigation().stop();
                 this.tickCloneBurst();
+                if (GreenSmithBorrowExtras.tickClone(this)) return;
             } else if (!this.isFleeingWarlord()) {
                 this.tickWindClones();
                 this.tickTridentBurst();
@@ -1304,7 +1307,7 @@ public abstract class AbstractGreenSmith extends Summoned implements UndeadCapeB
         if (this.castEffect == EFFECT_LASER_CHARGE) {
             this.tickLaserCharge();
         }
-        if (this.castEffect == EFFECT_BORROW && !this.castApplied) {
+        if ((this.castEffect == EFFECT_BORROW || this.castEffect == EFFECT_CLONE_BORROW && borrowedSkill>=BORROW_SKILLS) && !this.castApplied) {
             this.tickBorrowCharge();
         }
         if (this.castEffect == EFFECT_CLOUD && !this.castApplied) {
@@ -1802,6 +1805,11 @@ public abstract class AbstractGreenSmith extends Summoned implements UndeadCapeB
         }
         this.necromancers.removeIf(id -> {
             Entity entity = server.getEntity(id);
+            // 旧存档只补记本体召唤名册中、且已用贡品解锁的实体，不能按玩家名下的物种一刀切。
+            if(entity instanceof Summoned minion && !GreenSmithSoulJarGuard.isGreenSmithSummoned(minion)
+                    && smallBossSoulJarTypes.contains(ForgeRegistries.ENTITY_TYPES.getKey(minion.getType()))) {
+                minion.getPersistentData().putUUID(NECROMANCER_TAG,getUUID());
+            }
             return !(entity instanceof LivingEntity living) || !living.isAlive();
         });
     }

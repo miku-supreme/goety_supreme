@@ -147,7 +147,7 @@ public final class GreenSmithClones {
         }
         int[] pool = smith.cloneComboPool();
         int spell = pool[smith.getRandom().nextInt(pool.length)];
-        int borrowSkill = smith.getRandom().nextInt(AbstractGreenSmith.BORROW_SKILLS);
+        int borrowSkill = GreenSmithBorrowExtras.pick(smith);
         switch (spell) {
             case AbstractGreenSmith.SPELL_SUMMON -> {
                 smith.summonCooldown = SupremeMobsConfig.GREEN_SMITH_SUMMON_COOLDOWN.get();
@@ -320,6 +320,7 @@ public final class GreenSmithClones {
             case 0 -> smith.beginCloneBurst(AbstractGreenSmith.CLONE_BURST_STEAM);
             case 1 -> smith.beginCloneBurst(AbstractGreenSmith.CLONE_BURST_POISON);
             case 2 -> smith.cloneSnap();
+            case GreenSmithBorrowExtras.WIND, GreenSmithBorrowExtras.GHOST, GreenSmithBorrowExtras.FROST -> GreenSmithBorrowExtras.cloneCast(smith,server);
             default -> {
                 smith.cloneHauntedSkull(server);
                 smith.cloneDismissPending = true;

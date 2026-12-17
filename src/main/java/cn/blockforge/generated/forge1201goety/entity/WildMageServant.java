@@ -43,7 +43,7 @@ public class WildMageServant extends AbstractWildMage {
     }
 
     private void wildMageSoulJar() {
-        if (this.level().isClientSide) {
+        if (cn.blockforge.generated.goetysupreme.util.GreenSmithSoulJarGuard.shouldBlockSoulJar(this)) {
             return;
         }
         if (!(this.getTrueOwner() instanceof Player player)) {
@@ -71,4 +71,3 @@ public class WildMageServant extends AbstractWildMage {
         }
     }
 }
-

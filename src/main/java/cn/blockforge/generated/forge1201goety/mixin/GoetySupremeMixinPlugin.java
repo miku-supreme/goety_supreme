@@ -116,6 +116,7 @@ public final class GoetySupremeMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if(mixinClassName.endsWith(".AwakenSoulJarGuardMixin"))return classPresent(targetClassName);
         if (mixinClassName.endsWith(".GoetyPlinthMixin")) {
             return classPresent(targetClassName);
         }

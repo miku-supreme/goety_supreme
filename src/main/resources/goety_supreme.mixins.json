@@ -42,6 +42,7 @@
     "GoetyCryptAttackWindupMixin",
     "GoetyCryptAttackWindupStaticMixin",
     "GoetyNecromancerSoulJarMixin",
+    "AwakenSoulJarGuardMixin",
     "ReviveServantItemSoulJarGuardMixin",
     "GoetySoulEnergyCloneMixin",
     "GoetyDrownedNecromancerFocusMixin",

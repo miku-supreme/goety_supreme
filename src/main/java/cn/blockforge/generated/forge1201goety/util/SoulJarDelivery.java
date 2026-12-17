@@ -19,7 +19,7 @@ public final class SoulJarDelivery {
     }
 
     public static void deliver(Summoned servant, Item jarItem) {
-        if (servant.level().isClientSide) {
+        if (GreenSmithSoulJarGuard.shouldBlockSoulJar(servant)) {
             return;
         }
         if (!(servant.getTrueOwner() instanceof Player player)) {

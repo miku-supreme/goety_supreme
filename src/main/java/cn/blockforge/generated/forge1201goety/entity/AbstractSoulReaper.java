@@ -181,6 +181,7 @@ public abstract class AbstractSoulReaper extends Summoned {
     private int dashSharedCooldown;
 
     private boolean dashing;
+    private Vec3 dashOrigin;
     private static final EntityDataAccessor<Boolean> DASH_VISIBLE =
             SynchedEntityData.defineId(AbstractSoulReaper.class,EntityDataSerializers.BOOLEAN);
     public boolean isDashVisible() { return entityData.get(DASH_VISIBLE); }
@@ -1046,6 +1047,7 @@ public abstract class AbstractSoulReaper extends Summoned {
     }
 
     private void dashToward(LivingEntity target, double speed) {
+        dashOrigin=getBoundingBox().getCenter();
         this.dashing = true;
         this.dashTargetId = target.getUUID();
         this.dashBaseSpeed = speed;
@@ -1126,6 +1128,11 @@ public abstract class AbstractSoulReaper extends Summoned {
             Vec3 stopCenter = targetPoint.subtract(direction.scale(2.0D));
             this.setPos(stopCenter.x, stopCenter.y - this.getBbHeight() * 0.5D, stopCenter.z);
         }
+        Vec3 end=getBoundingBox().getCenter();
+        if(dashOrigin!=null && !isInvisible() && dashOrigin.distanceToSqr(end)>1E-6
+                && dashOrigin.distanceTo(end)<=2*dashBaseSpeed)
+            new cn.blockforge.generated.goetysupreme.network.RamFx(false,dashOrigin,end,getBbWidth()).send(this);
+        dashOrigin=null;
     }
 
     @Override

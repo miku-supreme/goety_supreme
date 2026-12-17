@@ -87,7 +87,7 @@ public class GreenSmithServant extends AbstractGreenSmith {
     }
 
     private void greenSmithSoulJar() {
-        if (this.isClone()) {
+        if (this.isClone() || cn.blockforge.generated.goetysupreme.util.GreenSmithSoulJarGuard.isGreenSmithSummoned(this)) {
             return;
         }
         if (this.level().isClientSide) {

@@ -765,6 +765,8 @@ public class NamelessWither extends NamelessWitherBase {
         this.ramTicks = this.ramRecoverTicks;
         this.entityData.set(DATA_SHELL_ACTIVE, false);
         if (this.level() instanceof ServerLevel server) {
+            new cn.blockforge.generated.goetysupreme.network.RamFx(true,getBoundingBox().getCenter(),
+                    position().add(0,0.5,0),NamelessSphereShell.wrapRadius(this)).send(this);
             NamelessShockwave.castAtAttack(server, this, this.getX(), this.getY(), this.getZ());
             NamelessClone.spawnSidePair(this);
             this.diamondSpawnDelay = 20;

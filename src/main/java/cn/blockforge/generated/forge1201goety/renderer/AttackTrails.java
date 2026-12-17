@@ -44,6 +44,12 @@ public final class AttackTrails {
     private static long clock;
     private record Edge(Vec3 point,float yaw,float pitch,float radius,long born,boolean reaper) {}
     private record Dash(MissilePath track,int color,float width) {}
+    public static void shortDash(ClientLevel level,Vec3 from,Vec3 to,float width){
+        bind(level);
+        MissilePath path=new MissilePath(MissilePath.FADE);
+        path.sample(from);path.sample(from.lerp(to,0.5));path.sample(to);path.stop(clock);
+        fading.add(new Dash(path,0x57FFFF,width));
+    }
     private static void bind(ClientLevel level) {
         if(world==level) return;
         running.clear();fading.clear();blades.clear();petals.clear();sweeps.clear();slashes.clear();world=level;clock=0;
@@ -147,6 +153,12 @@ public final class AttackTrails {
             Vec3 side=MissilePath.side(b.subtract(a).normalize(),a,previous);
             if(previous==null)previous=side;
             float start=fade*(1-(i-1f)/(n-1)),end=fade*(1-i/(float)(n-1));
+            if(d.color==0x57FFFF){
+                ClientMissileEffects.strip(pose,out,a,b,previous,side,d.width*start*0.5,d.width*end*0.5,
+                        start*0.65F,end*0.65F,0x106E83,2,0,1);
+                ClientMissileEffects.strip(pose,out,a,b,previous,side,d.width*start*0.15,d.width*end*0.15,
+                        start,end,0xBBFFFF,2,0,1);
+            }
             for(int sign=-1;sign<=1;sign+=2) {
                 double off=d.width*sign*0.35;
                 ClientMissileEffects.strip(pose,out,a.add(previous.scale(off)),b.add(side.scale(off)),previous,side,
