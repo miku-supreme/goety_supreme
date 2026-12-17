@@ -1,7 +1,7 @@
 package cn.blockforge.generated.goetysupreme.event;
 
 import com.Polarice3.Goety.client.render.IceSpikeRenderer;
-import com.Polarice3.Goety.client.render.NecroBoltRenderer;
+import cn.blockforge.generated.goetysupreme.renderer.NamelessBoltRenderer;
 import com.Polarice3.Goety.common.entities.ModEntityType;
 import com.Polarice3.Goety.common.entities.ally.golem.RedstoneMonstrosity;
 import net.minecraft.client.gui.screens.MenuScreens;
@@ -241,7 +241,7 @@ public final class ClientRenderers {
                 SakuraSpiritSlashRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.WITHER_SERVANT.get(), WitherServantRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.NAMELESS_WITHER.get(), NamelessWitherRenderer::new);
-        event.registerEntityRenderer(ModEntityTypes.NAMELESS_BEAM.get(), NecroBoltRenderer::new);
+        event.registerEntityRenderer(ModEntityTypes.NAMELESS_BEAM.get(), NamelessBoltRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.SERVANT_WITHER_SKULL.get(),
                 ServantWitherSkullRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.ENHANCED_WITHER_SKULL.get(),

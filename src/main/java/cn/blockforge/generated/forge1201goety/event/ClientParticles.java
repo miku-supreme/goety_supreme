@@ -209,6 +209,8 @@ public final class ClientParticles {
                 net.minecraft.client.particle.SoulParticle.Provider::new);
         event.registerSpriteSet(GeneratedMod.ROAR_WAVE.get(), RoarWaveParticle.Provider::new);
         event.registerSpriteSet(GeneratedMod.ASTRAL_SKULL_SPARK.get(), AstralSkullParticle.Provider::new);
+        event.registerSpecial(GeneratedMod.ASTRAL_IMPACT.get(),
+                cn.blockforge.generated.goetysupreme.renderer.ClientMissileEffects::impact);
         event.registerSpriteSet(GeneratedMod.SKULL_CLOUD_SMOKE.get(), SkullCloudSmokeParticle.Provider::new);
         event.registerSpecial(GeneratedMod.SUPREME_SOUL_EMITTER.get(),
                 new cn.blockforge.generated.goetysupreme.client.particles.SupremeSoulEmitterParticle.Provider());

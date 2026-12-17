@@ -248,6 +248,12 @@ public class ServantWitherSkull extends WitherSkull {
                         0.0D, 0.0D, 0.0D, 1.0D);
             }
             spawnScaledExplosionParticles(power);
+            if (isAstralSkull() && level() instanceof ServerLevel server && type != HitResult.Type.MISS) {
+                // count=0：单个原版粒子包携带实际碰撞点、威力和强化标识，不依赖随后移除的实体。
+                var hit = result.getLocation();
+                server.sendParticles(GeneratedMod.ASTRAL_IMPACT.get(), hit.x, hit.y, hit.z,
+                        0, power, this instanceof EnhancedWitherSkull ? 1 : 0, 0, 1);
+            }
             discard();
         }
     }
