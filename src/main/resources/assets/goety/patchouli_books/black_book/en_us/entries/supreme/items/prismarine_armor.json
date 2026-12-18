@@ -1,0 +1,37 @@
+{
+  "name": "Prismarine Armour",
+  "icon": "goety_supreme:prismarine_chestplate",
+  "category": "goety:supreme/items",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Prismarine gives the soldiers their hard shells and protects them from magic and lightning. Following the forging techniques in the Drowned Scroll, you fashion a suit of armour after the soldiers’ own."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Prismarine protects as well as diamond, though it resists magic a little less than Black Iron. In a full suit, Guardians and Elder Guardians leave you alone. Perhaps they mistake you for one of the lost prismarine folk who, the scroll says, made them from fish."
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_prismarine_helmet"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_prismarine_chestplate"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_prismarine_leggings"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_prismarine_boots"
+    }
+  ],
+  "extra_recipe_mappings": {
+    "goety_supreme:prismarine_helmet": 2,
+    "goety_supreme:prismarine_chestplate": 3,
+    "goety_supreme:prismarine_leggings": 4,
+    "goety_supreme:prismarine_boots": 5
+  }
+}

@@ -71,7 +71,7 @@ public final class AstralSetDropin {
     public static final RegistryObject<Item> ASTRAL_WITHER_SKULL_ITEM =
             ITEMS.register("astral_wither_skull",
                     () -> new BlockItem(ASTRAL_WITHER_SKULL.get(),
-                            new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+                            new Item.Properties().stacksTo(64).rarity(Rarity.EPIC)));
 
     public static final RegistryObject<Item> PRISON_STEEL_BLOCK_ITEM =
             ITEMS.register("prison_steel_block",

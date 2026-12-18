@@ -1,6 +1,5 @@
 package cn.blockforge.generated.goetysupreme.renderer;
 
-import com.Polarice3.Goety.common.entities.hostile.Wight;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
@@ -23,8 +22,6 @@ public final class SoulReaperFogClient {
     private static final float SOUL_G = 0.94F;
     private static final float SOUL_B = 1.00F;
 
-    private static final double UNSEEN_FOG_RANGE = 64.0D;
-
     private SoulReaperFogClient() {
     }
 
@@ -44,6 +41,7 @@ public final class SoulReaperFogClient {
         return Mth.clamp(1.0F - (float) omen.getDuration() / (float) total, 0.0F, 1.0F);
     }
 
+    // 只有渡魂之镰预兆可以改变雾色；普通尸鬼交给 Goety 自己处理。
     @SubscribeEvent
     public static void onComputeFogColor(ViewportEvent.ComputeFogColor event) {
         float progress = omenProgress();
@@ -59,12 +57,6 @@ public final class SoulReaperFogClient {
             event.setRed(Mth.lerp(k, 0.0F, SOUL_R));
             event.setGreen(Mth.lerp(k, 0.0F, SOUL_G));
             event.setBlue(Mth.lerp(k, 0.0F, SOUL_B));
-            return;
-        }
-        if (hasUnseenWight()) {
-            event.setRed(SOUL_R);
-            event.setGreen(SOUL_G);
-            event.setBlue(SOUL_B);
         }
     }
 
@@ -83,19 +75,5 @@ public final class SoulReaperFogClient {
             event.setFarPlaneDistance(far);
             event.setCanceled(true);
         }
-    }
-
-    private static boolean hasUnseenWight() {
-        LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null) {
-            return false;
-        }
-        if (player.isCreative() || player.isSpectator()) {
-            return false;
-        }
-        return !player.level().getEntitiesOfClass(Wight.class,
-                player.getBoundingBox().inflate(UNSEEN_FOG_RANGE),
-                wight -> wight.isAlive() && !wight.isScreaming() && !wight.isInvisible()
-                        && !wight.isHallucination()).isEmpty();
     }
 }

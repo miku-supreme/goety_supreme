@@ -5,7 +5,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "After you successfully reawakened the ancient guardian that slumbered in the abyss, you realised the power of the Heart of the Sea was far greater than you had ever imagined. Since it could fashion the ancient golem warriors of the ocean, perhaps it could also awaken some greater creation — and so the Prismarine Golem came to be."
+      "text": "The Drowned Scroll tells of towering statues built by the temple folk for their god of seas and storms. All vanished without a trace.$(br)The Terminus Scroll suggests they could walk. You secure a whole Heart of the Sea in a mould with Prismarine Bricks. Your Prismarine Golem stirs."
     },
     {
       "type": "patchouli:entity",
@@ -60,7 +60,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "Its size obviously prevents it from using any armour or weapon you might offer, but it will crush your enemies beneath its enormous bulk. It also seems to share some arcane bond with the Prismarine Guards, commanding them and granting them greater strength and speed.$(br2)You can right-click your Prismarine Golem with Prismarine, Prismarine Bricks or Dark Prismarine to repair its body."
+      "text": "Too large for your weapons or armour, the golem crushes foes under its weight. Its roar lends nearby soldiers strength and speed. Lightning charges it, too.$(br2)Repair its vast body with Dark Prismarine, Prismarine or Prismarine Bricks."
     },
     {
       "type": "patchouli:spotlight",

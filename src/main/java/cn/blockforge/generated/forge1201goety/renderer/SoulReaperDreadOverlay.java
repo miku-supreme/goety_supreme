@@ -54,7 +54,7 @@ public final class SoulReaperDreadOverlay {
     private static void drawOverlay(ForgeGui gui, GuiGraphics graphics, float partialTick,
             int screenWidth, int screenHeight) {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null) {
+        if (player == null || !player.hasEffect(GeneratedMod.SOUL_REAPER_OMEN.get())) {
             return;
         }
         if (player.isCreative() || player.isSpectator()) {
@@ -95,8 +95,10 @@ public final class SoulReaperDreadOverlay {
 
     private static void drawQuad(ResourceLocation texture, float alpha, int screenWidth,
             int screenHeight) {
+        boolean blendWasEnabled = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_BLEND);
         RenderSystem.disableDepthTest();
         RenderSystem.depthMask(false);
+        RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.setShader(GameRenderer::getPositionTexShader);
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, alpha);
@@ -109,6 +111,7 @@ public final class SoulReaperDreadOverlay {
         buffer.vertex((double) screenWidth, 0.0D, -90.0D).uv(1.0F, 0.0F).endVertex();
         buffer.vertex(0.0D, 0.0D, -90.0D).uv(0.0F, 0.0F).endVertex();
         tesselator.end();
+        if (!blendWasEnabled) RenderSystem.disableBlend();
         RenderSystem.depthMask(true);
         RenderSystem.enableDepthTest();
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);

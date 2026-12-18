@@ -1,0 +1,37 @@
+{
+  "name": "海晶石套装",
+  "icon": "goety_supreme:prismarine_chestplate",
+  "category": "goety:supreme/items",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "你意识到，海晶石作为海晶石卫兵的身躯，兼具不错的硬度和对魔法与雷电的抗性。于是，你借助沉溺卷轴中对于海晶石锻造方式的记载，参照海晶石卫兵的盔甲样式，制造了这套盔甲。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "在护甲值方面，海晶石与钻石护甲平分秋色，但在对魔法的抗性上略逊于黑铁护甲。$(br)当你装备全套海晶石护甲时，守卫者和远古守卫者会对你保持中立。这似乎是因为它们把你当成了早已灭绝的海晶石人。根据卷轴上的记载，海晶石人改造鱼类，创造了守卫者们。"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_prismarine_helmet"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_prismarine_chestplate"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_prismarine_leggings"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_prismarine_boots"
+    }
+  ],
+  "extra_recipe_mappings": {
+    "goety_supreme:prismarine_helmet": 2,
+    "goety_supreme:prismarine_chestplate": 3,
+    "goety_supreme:prismarine_leggings": 4,
+    "goety_supreme:prismarine_boots": 5
+  }
+}
