@@ -57,6 +57,11 @@ public final class PrismarineSoldierRenderer extends MobRenderer<PrismarineSoldi
         this.addLayer(new PrismarineEmpoweredLayer(this));
     }
 
+    @Override public void render(PrismarineSoldier entity,float yaw,float partial,PoseStack ps,MultiBufferSource buffers,int light){
+        SwingHistory.begin(entity,ps,partial);
+        super.render(entity,yaw,partial,ps,buffers,light);
+    }
+
     @Override
     public ResourceLocation getTextureLocation(PrismarineSoldier entity) {
         return TEXTURE;
@@ -165,6 +170,19 @@ public final class PrismarineSoldierRenderer extends MobRenderer<PrismarineSoldi
                 pose.translate(left ? -HAND_X : HAND_X, HAND_Z, 0.0F);
             }
             pose.scale(ITEM_SCALE, ITEM_SCALE, ITEM_SCALE);
+            if(entity instanceof PrismarineSoldier soldier && soldier.isAttackAnimating()
+                    && !(stack.getItem() instanceof net.minecraft.world.item.ProjectileWeaponItem)
+                    && !(stack.getItem() instanceof net.minecraft.world.item.ShieldItem)) {
+                int attack=soldier.getAttackAnimation();
+                boolean main=arm==soldier.getMainArm();
+                if(attack==PrismarineSoldier.ATTACK_MELEE || main && (attack==PrismarineSoldier.ATTACK_SINGLE || attack==PrismarineSoldier.ATTACK_HEAVY)) {
+                    pose.pushPose();
+                    var baked=net.minecraft.client.Minecraft.getInstance().getItemRenderer().getModel(stack,entity.level(),entity,entity.getId());
+                    baked.applyTransform(displayContext,pose,left);
+                    SwingHistory.sample(entity,pose,left?1:0,new org.joml.Vector3f(-0.5F,-0.5F,0),new org.joml.Vector3f(0.5F,0.5F,0));
+                    pose.popPose();
+                }
+            }
             this.itemInHandRenderer.renderItem(entity, stack, displayContext, left, pose, buffer, light);
             pose.popPose();
         }

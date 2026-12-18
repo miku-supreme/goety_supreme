@@ -240,7 +240,7 @@ public class ServantWitherSkull extends WitherSkull {
             float power = explosionPower();
             level().explode(this, getX(), getY(), getZ(), power, false,
                     Level.ExplosionInteraction.NONE);
-            if (!(getOwner() instanceof NamelessWither)) spawnScaledExplosionParticles(power);
+            if (!(getOwner() instanceof NamelessWither) && !getPersistentData().getBoolean("goety_storm:side_skull")) spawnScaledExplosionParticles(power);
             discard();
         }
     }

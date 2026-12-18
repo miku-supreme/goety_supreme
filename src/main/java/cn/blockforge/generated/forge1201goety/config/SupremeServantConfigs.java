@@ -20,7 +20,7 @@ public final class SupremeServantConfigs {
     public static final ForgeConfigSpec SPEC;
 
     static {
-        ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
+        ForgeConfigSpec.Builder builder = new BilingualBuilder();
         builder.comment("Goety Supreme servant configs.");
         builder.comment("Mutant Monsters servants.").push("mutant_monsters");
         MutantZombieServantConfig.buildInto(builder);

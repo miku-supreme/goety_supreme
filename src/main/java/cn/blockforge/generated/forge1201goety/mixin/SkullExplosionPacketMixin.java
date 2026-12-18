@@ -27,6 +27,11 @@ public abstract class SkullExplosionPacketMixin {
         supreme$send(link,packet,source,kind);
     }
     private static void supreme$send(ServerGamePacketListenerImpl link,Packet<?> packet,Entity source,Level.ExplosionInteraction kind) {
+        int storm=cn.blockforge.generated.goetysupreme.network.ShotStyle.stormStyle(source);
+        if(storm!=0 && packet instanceof ClientboundExplodePacket explosion){
+            ModNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(()->link.player),new SkullExplosionPacket(explosion,storm));
+            return;
+        }
         if(kind==Level.ExplosionInteraction.NONE && source instanceof ServantWitherSkull skull
                 && packet instanceof ClientboundExplodePacket explosion && explosion.getToBlow().isEmpty()
                 && (skull.isAstralSkull() || skull.getOwner() instanceof NamelessWither)) {

@@ -124,7 +124,7 @@ public final class SupremeMobsConfig {
     public static final ForgeConfigSpec.DoubleValue COAL_GOLEM_SMASH_KNOCKBACK;
 
     static {
-        ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
+        ForgeConfigSpec.Builder builder = new BilingualBuilder();
         builder.comment("Hostile mob configs.");
 
         builder.comment("Wither Warlord.").push("wither_warlord");

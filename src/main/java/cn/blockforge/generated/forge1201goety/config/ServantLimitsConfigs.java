@@ -7,7 +7,7 @@ public final class ServantLimitsConfigs {
     public static final ForgeConfigSpec SPEC;
 
     static {
-        ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
+        ForgeConfigSpec.Builder builder = new BilingualBuilder();
         builder.comment("Goety Supreme servant limits.");
         ServantCapConfig.buildInto(builder);
         SoarWingServantConfig.buildInto(builder);

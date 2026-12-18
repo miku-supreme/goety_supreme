@@ -22,7 +22,7 @@ public final class PerformanceConfig {
     public static final ForgeConfigSpec SPEC;
 
     static {
-        ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
+        ForgeConfigSpec.Builder builder = new BilingualBuilder();
         builder.comment("Client performance options.").push("performance");
 
         CLASS_WARMUP_ENABLED = builder

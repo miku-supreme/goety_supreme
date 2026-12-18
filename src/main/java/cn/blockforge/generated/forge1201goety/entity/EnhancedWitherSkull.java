@@ -28,6 +28,15 @@ public class EnhancedWitherSkull extends ServantWitherSkull {
 
     private float explosionPower = EXPLOSION_POWER;
 
+    private static final net.minecraft.core.particles.ParticleOptions SIDE_DUST = new net.minecraft.core.particles.DustParticleOptions(
+            new org.joml.Vector3f(207/255F,211/255F,222/255F),1.0F);
+
+    @Override public net.minecraft.core.particles.ParticleOptions getTrailParticle(){
+        if(cn.blockforge.generated.goetysupreme.network.ShotStyle.is(this,8)
+                || getPersistentData().getBoolean("goety_storm:side_skull"))return SIDE_DUST;
+        return super.getTrailParticle();
+    }
+
     public EnhancedWitherSkull(EntityType<? extends WitherSkull> type, Level level) {
         super(type, level);
     }

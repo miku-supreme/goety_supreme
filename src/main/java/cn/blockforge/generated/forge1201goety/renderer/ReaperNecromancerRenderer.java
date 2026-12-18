@@ -32,6 +32,7 @@ public class ReaperNecromancerRenderer extends MobRenderer<AbstractReaperNecroma
     public ReaperNecromancerRenderer(EntityRendererProvider.Context context) {
         super(context, new ReaperNecromancerModel(context.bakeLayer(ReaperNecromancerModel.LAYER_LOCATION)), 0.6F);
         this.addLayer(new ReaperGlowLayer(this));
+        this.addLayer(new SwingHistory.Layer<>(this));
         this.addLayer(new BoneParticleLayer<>(this, ReaperNecromancerModel::applyScytheTransform,
                 entity -> entity.getCastAnimation() == AbstractReaperNecromancer.CAST_ATTACK,
                 0, 2, 0.12D, 0.01D, 0.0D,
@@ -46,6 +47,7 @@ public class ReaperNecromancerRenderer extends MobRenderer<AbstractReaperNecroma
     @Override
     public void render(AbstractReaperNecromancer entity, float entityYaw, float partialTick, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight) {
+        SwingHistory.begin(entity,poseStack,partialTick);
         BoneParticleFx.captureFrameBase(entity.getId(), poseStack.last().pose());
         super.render(entity, entityYaw, partialTick, poseStack, buffer, packedLight);
     }

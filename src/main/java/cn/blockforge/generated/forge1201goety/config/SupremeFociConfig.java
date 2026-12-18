@@ -45,7 +45,7 @@ public final class SupremeFociConfig {
     public static final ForgeConfigSpec SPEC;
 
     static {
-        ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
+        ForgeConfigSpec.Builder builder = new BilingualBuilder();
         builder.comment("Goety Supreme focus configs.");
         CorruptedFocusLaserConfig.buildInto(builder);
         PlayerMobFocusConfig.buildInto(builder);

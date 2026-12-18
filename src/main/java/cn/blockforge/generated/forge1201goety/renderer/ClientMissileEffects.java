@@ -113,7 +113,7 @@ public final class ClientMissileEffects {
                 }
                 return true;
             }
-            if(e instanceof ServantWitherSkull skull && !skull.isAstralSkull()) {
+            if(flight.special!=8 && e instanceof ServantWitherSkull skull && !skull.isAstralSkull()) {
                 if(!(skull.getOwner() instanceof NamelessWither) && !ShotStyle.is(e,3)) return false;
                 flight.spirit=true;
                 if(!flight.echoes.isEmpty() && flight.echoes.getFirst().pos.distanceToSqr(e.position())>=16) flight.echoes.clear();
@@ -180,7 +180,7 @@ public final class ClientMissileEffects {
     public static void skullBurst(ClientLevel level,double x,double y,double z,int style,float power) {
         if(!(power>0) || !Float.isFinite(power))return;
         bind(level);
-        boolean strong=style==2;
+        boolean strong=style==2 || style==8;
         Vec3[] rays=rays(level,strong?32:16);
         finishBurst(level,x,y,z,style,power,rays);
     }
@@ -322,6 +322,19 @@ public final class ClientMissileEffects {
         boolean near=camera.distanceToSqr(head)<32*32;
         int n=history.interpolate(path,camera,partial,near?STEPS:1,fade);
         if(n<2) return;
+        if(f.special==7 || f.special==8){
+            Vec3 prior=null;
+            int color=f.special==7?0:0xCFD3DE;
+            double width=f.special==7?0.65:0.5;
+            for(int i=1;i<n;i++){
+                Vec3 a=path[i-1],b=path[i];
+                var side=MissilePath.side(b.subtract(a).normalize(),a,prior);
+                float start=fade*(1-(i-1F)/(n-1)),end=fade*(1-i/(float)(n-1));
+                strip(matrix,out,a,b,prior==null?side:prior,side,width*start,width*end,start,end,color,2,0.5F,0.5F);
+                prior=side;
+            }
+            return;
+        }
         if(f.special!=0) {
             if(f.arrow!=null && !f.arrow.isRemoved())path[0]=arrowCenter(f.arrow,partial).subtract(camera);
             boolean ice=f.special==4;
@@ -439,6 +452,16 @@ public final class ClientMissileEffects {
             r=b.initial+(r-b.initial)*expansion;
             expansion=1;
         } else BlastCore.render(m,out,origin,r,t,b.style);
+        if(b.style==7 || b.style==8){
+            int color=b.style==7?0:0xCFD3DE;
+            for(var ray:b.rays){
+                var tip=origin.add(ray.scale(r*expansion));
+                var side=MissilePath.side(ray,origin,right);
+                strip(m,out,origin.lerp(tip,t),tip,side,side,r*0.12*fade,0,fade,0,color,2,0,1);
+                sprite(m,out,tip,right,up,r*0.07*fade,r*0.07*fade,color,fade,5);
+            }
+            return;
+        }
         if(b.style==3 || b.style==5) {
             sprite(m,out,origin,right,up,r*fade,r*fade,0x65FF43,fade,4);
             if(flash>0) sprite(m,out,origin,right,up,r*flash,r*flash,0xE4FFD9,flash,4);

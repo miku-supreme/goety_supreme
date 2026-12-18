@@ -35,6 +35,7 @@ public class SoulReaperRenderer extends MobRenderer<AbstractSoulReaper, SoulReap
     public SoulReaperRenderer(EntityRendererProvider.Context context) {
         super(context, new SoulReaperModel(context.bakeLayer(SoulReaperModel.LAYER_LOCATION)), 0.6F);
         this.addLayer(new SoulReaperGlowLayer(this));
+        this.addLayer(new SwingHistory.Layer<>(this));
         this.addLayer(new BoneParticleLayer<>(this, SoulReaperModel::applyScytheTransform,
                 entity -> entity.getCastAnimation() == AbstractSoulReaper.CAST_ATTACK || entity.isDashVisible(),
                 0, 2, 0.12D, 0.01D, 0.0D,
@@ -49,6 +50,7 @@ public class SoulReaperRenderer extends MobRenderer<AbstractSoulReaper, SoulReap
     @Override
     public void render(AbstractSoulReaper entity, float entityYaw, float partialTick, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight) {
+        SwingHistory.begin(entity,poseStack,partialTick);
         BoneParticleFx.captureFrameBase(entity.getId(), poseStack.last().pose());
         super.render(entity, entityYaw, partialTick, poseStack, buffer, packedLight);
     }

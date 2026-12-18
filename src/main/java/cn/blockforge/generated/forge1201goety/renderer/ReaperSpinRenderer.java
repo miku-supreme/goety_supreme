@@ -79,30 +79,34 @@ public class ReaperSpinRenderer extends EntityRenderer<ReaperSpinEntity> {
             poseStack.scale(widthScale, 1.0F, widthScale);
         }
         // 两道刃光和模型共享翻转、旋转轴及宽度；移回枢轴后再压平模型。
-        var fx=ClientMissileEffects.effects(bufferSource);
         var camera=new net.minecraft.world.phys.Vec3(new org.joml.Matrix4f(poseStack.last().pose()).invert()
                 .transformPosition(new org.joml.Vector3f()));
-        for(int i=0;i<2;i++) {
-            var last=CombatEdges.Z;
-            net.minecraft.world.phys.Vec3 normal=null;
-            double previous=0;
-            for(int j=0;j<=32;j++) {
-                double t=j/32.0,angle=bladeAngle+i*Math.PI+Math.PI*0.85*(t-1);
-                var radial=new net.minecraft.world.phys.Vec3(Math.sin(angle),0,Math.cos(angle));
-                double width=bladeRadius*0.2*Math.sin(Math.PI*t);
-                var center=radial.scale(bladeRadius);
-                var tangent=new net.minecraft.world.phys.Vec3(radial.z,0,-radial.x);
-                var side=MissilePath.side(tangent,center.subtract(camera),normal);
-                // 弧段共享边缘、透明度和纹理中线，不再在每一小段内重复整张渐变。
-                if(j>0){
-                    var left=normal.scale(previous);var right=side.scale(width);
-                    float power=(float)t;
-                    CombatEdges.band(poseStack.last(),fx,last.subtract(left),center.subtract(right),last,center,
-                            0x57FFFF,0x57FFFF,0,power);
-                    CombatEdges.band(poseStack.last(),fx,last,center,last.add(left),center.add(right),
-                            0x57FFFF,0xBBFFFF,power,power);
+        for(int pass=0;pass<2;pass++) {
+            var fx=pass==0?ClientMissileEffects.effects(bufferSource):bufferSource.getBuffer(RenderType.lightning());
+            for(int i=0;i<2;i++) {
+                var last=CombatEdges.Z;
+                net.minecraft.world.phys.Vec3 normal=null;
+                double previous=0;
+                for(int j=0;j<=32;j++) {
+                    double t=j/32.0,angle=bladeAngle+i*Math.PI+Math.PI*0.85*(t-1);
+                    var radial=new net.minecraft.world.phys.Vec3(Math.sin(angle),0,Math.cos(angle));
+                    double width=bladeRadius*0.2*Math.sin(Math.PI*t);
+                    var center=radial.scale(bladeRadius);
+                    var tangent=new net.minecraft.world.phys.Vec3(radial.z,0,-radial.x);
+                    var side=MissilePath.side(tangent,center.subtract(camera),normal);
+                    if(j>0){
+                        var left=normal.scale(previous);var right=side.scale(width);
+                        if(pass==0){
+                            CombatEdges.band(poseStack.last(),fx,last.subtract(left),center.subtract(right),last.subtract(left.scale(0.5)),center.subtract(right.scale(0.5)),0x57FFFF,0x57FFFF,0,1);
+                            CombatEdges.band(poseStack.last(),fx,last.subtract(left.scale(0.5)),center.subtract(right.scale(0.5)),last.add(left),center.add(right),0x57FFFF,0x57FFFF,1,1);
+                        }else{
+                            // 闪电材质仅写入位置与颜色，不能复用带纹理的顶点格式。
+                            for(var v:new net.minecraft.world.phys.Vec3[]{last.add(left.scale(0.8)),last.add(left),center.add(right),center.add(right.scale(0.8))})
+                                fx.vertex(poseStack.last().pose(),(float)v.x,(float)v.y,(float)v.z).color(255,255,255,255).endVertex();
+                        }
+                    }
+                    last=center;normal=side;previous=width;
                 }
-                last=center;normal=side;previous=width;
             }
         }
         poseStack.mulPose(Axis.ZP.rotationDegrees(FLATTEN_DEGREES));

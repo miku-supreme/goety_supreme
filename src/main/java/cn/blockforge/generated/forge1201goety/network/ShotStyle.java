@@ -29,6 +29,11 @@ public record ShotStyle(int id,UUID uuid,int style,net.minecraft.world.phys.Vec3
     }
     private static final String KEY="goety_supreme:shot_style";
     public static boolean is(Entity e,int value){return e.getPersistentData().getInt(KEY)==value;}
+    private static final net.minecraft.resources.ResourceLocation GIANT=net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("goety_storm","wither_storm_skull");
+    public static int stormStyle(Entity e){
+        if(e instanceof EnhancedWitherSkull && e.getPersistentData().getBoolean("goety_storm:side_skull"))return 8;
+        return e!=null && GIANT.equals(net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(e.getType()))?7:0;
+    }
     @SubscribeEvent public static void tracking(PlayerEvent.StartTracking event) {
         if(!(event.getEntity() instanceof ServerPlayer player))return;
         var entity=event.getTarget();
@@ -38,7 +43,8 @@ public record ShotStyle(int id,UUID uuid,int style,net.minecraft.world.phys.Vec3
             return;
         }
         if(!(entity instanceof Projectile p))return;
-        int style;
+        int style=stormStyle(p);
+        if(style!=0){ModNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(()->player),new ShotStyle(p,style));return;}
         if(p.getClass()==NecroBolt.class && p.getOwner() instanceof AbstractGreenSmith) style=1;
         else if(p instanceof HauntedSkullProjectile && p.getOwner() instanceof GraveGolem g && GraveSoulBoundEnhancements.stages(g)>0)style=2;
         else if(p instanceof ServantWitherSkull && p.getOwner() instanceof NamelessWither)style=3;
@@ -71,7 +77,7 @@ public record ShotStyle(int id,UUID uuid,int style,net.minecraft.world.phys.Vec3
                     h.xPower=p.power.x;h.yPower=p.power.y;h.zPower=p.power.z;
                 }
                 if(p.style!=0)e.getPersistentData().putInt(KEY,p.style);
-                if(p.style==4 || p.style==5)cn.blockforge.generated.goetysupreme.renderer.ClientMissileEffects.special(e,p.style);
+                if(p.style==4 || p.style==5 || p.style==7 || p.style==8)cn.blockforge.generated.goetysupreme.renderer.ClientMissileEffects.special(e,p.style);
             }
         }
     }
