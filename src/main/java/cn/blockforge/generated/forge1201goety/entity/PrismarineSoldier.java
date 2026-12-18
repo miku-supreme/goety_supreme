@@ -1090,8 +1090,8 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
             hitAny = true;
         }
         if (hitAny && this.level() instanceof ServerLevel serverLevel) {
-            serverLevel.sendParticles(ParticleTypes.SWEEP_ATTACK, this.getX() + fwdX * radius * 0.6D,
-                    this.getY() + 1.0D, this.getZ() + fwdZ * radius * 0.6D, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+            serverLevel.sendParticles(cn.blockforge.generated.goetysupreme.GeneratedMod.SCYTHE_ARC.get(),
+                    getX(),getY()+1.0D,getZ(),0,Math.toDegrees(facing),radius,1.0D,1);
         }
     }
 
@@ -1131,8 +1131,8 @@ public class PrismarineSoldier extends Summoned implements RangedAttackMob {
             hitAny = true;
         }
         if (hitAny && this.level() instanceof ServerLevel serverLevel) {
-            serverLevel.sendParticles(ParticleTypes.SWEEP_ATTACK, this.getX() + fwdX * radius * 0.6D,
-                    this.getY() + 1.0D, this.getZ() + fwdZ * radius * 0.6D, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+            serverLevel.sendParticles(cn.blockforge.generated.goetysupreme.GeneratedMod.SCYTHE_ARC.get(),
+                    getX(),getY()+1.0D,getZ(),0,Math.toDegrees(facing),radius,handSide,1);
         }
     }
 

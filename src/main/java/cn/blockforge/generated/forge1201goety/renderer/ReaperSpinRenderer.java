@@ -80,16 +80,29 @@ public class ReaperSpinRenderer extends EntityRenderer<ReaperSpinEntity> {
         }
         // 两道刃光和模型共享翻转、旋转轴及宽度；移回枢轴后再压平模型。
         var fx=ClientMissileEffects.effects(bufferSource);
+        var camera=new net.minecraft.world.phys.Vec3(new org.joml.Matrix4f(poseStack.last().pose()).invert()
+                .transformPosition(new org.joml.Vector3f()));
         for(int i=0;i<2;i++) {
             var last=CombatEdges.Z;
+            net.minecraft.world.phys.Vec3 normal=null;
             double previous=0;
             for(int j=0;j<=32;j++) {
-                double t=j/32.0,angle=bladeAngle+i*Math.PI+Math.PI*0.85*(t-0.5);
+                double t=j/32.0,angle=bladeAngle+i*Math.PI+Math.PI*0.85*(t-1);
                 var radial=new net.minecraft.world.phys.Vec3(Math.sin(angle),0,Math.cos(angle));
                 double width=bladeRadius*0.2*Math.sin(Math.PI*t);
-                if(j>0)ClientMissileEffects.soulStrip(poseStack.last(),fx,last.scale(bladeRadius),radial.scale(bladeRadius),
-                        last,radial,previous,width,1);
-                last=radial;previous=width;
+                var center=radial.scale(bladeRadius);
+                var tangent=new net.minecraft.world.phys.Vec3(radial.z,0,-radial.x);
+                var side=MissilePath.side(tangent,center.subtract(camera),normal);
+                // 弧段共享边缘、透明度和纹理中线，不再在每一小段内重复整张渐变。
+                if(j>0){
+                    var left=normal.scale(previous);var right=side.scale(width);
+                    float power=(float)t;
+                    CombatEdges.band(poseStack.last(),fx,last.subtract(left),center.subtract(right),last,center,
+                            0x57FFFF,0x57FFFF,0,power);
+                    CombatEdges.band(poseStack.last(),fx,last,center,last.add(left),center.add(right),
+                            0x57FFFF,0xBBFFFF,power,power);
+                }
+                last=center;normal=side;previous=width;
             }
         }
         poseStack.mulPose(Axis.ZP.rotationDegrees(FLATTEN_DEGREES));

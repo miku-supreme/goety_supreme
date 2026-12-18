@@ -65,10 +65,6 @@ public class ReaperSpinEntity extends Projectile {
 
     private int outboundTicks = OUTBOUND_TICKS;
 
-    private boolean homingLost;
-    private double closestDistSqr = Double.MAX_VALUE;
-    private LivingEntity trackedTarget;
-
     public ReaperSpinEntity(EntityType<? extends ReaperSpinEntity> type, Level level) {
         super(type, level);
         this.noPhysics = true;
@@ -252,56 +248,7 @@ public class ReaperSpinEntity extends Projectile {
             }
             return null;
         }
-        LivingEntity target = this.resolveTarget();
-        if (target == null) {
-            return null;
-        }
-        if (!cn.blockforge.generated.goetysupreme.util.HomingTurn.hasLineOfSight(this, target)) {
-            this.homingLost = true;
-            return null;
-        }
-        if (target != this.trackedTarget) {
-            this.trackedTarget = target;
-            this.closestDistSqr = Double.MAX_VALUE;
-        }
-        double distSqr = this.distanceToSqr(target);
-        double threshold = target.getBbWidth();
-        if (this.closestDistSqr < Double.MAX_VALUE && distSqr > this.closestDistSqr
-                && this.closestDistSqr < threshold * threshold) {
-            this.homingLost = true;
-            return null;
-        }
-        this.closestDistSqr = Math.min(this.closestDistSqr, distSqr);
-        return target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
-    }
-
-    @Nullable
-    private LivingEntity resolveTarget() {
-        if (this.homingLost) {
-            return null;
-        }
-        Entity owner = this.getOwner();
-        if (owner instanceof AbstractReaperNecromancer caster) {
-            LivingEntity target = caster.getTarget();
-            if (target != null && target.isAlive() && !caster.isMyAlly(target)) {
-                return target;
-            }
-            return null;
-        }
-        if (owner instanceof Mob mob) {
-            LivingEntity target = mob.getTarget();
-            if (target != null && target.isAlive() && target != owner
-                    && !owner.isAlliedTo(target) && !target.isAlliedTo(owner)) {
-                return target;
-            }
-        }
-        if (owner instanceof LivingEntity living) {
-            LivingEntity target = living.getLastHurtMob();
-            if (target != null && target.isAlive() && target != owner
-                    && !owner.isAlliedTo(target) && !target.isAlliedTo(owner)) {
-                return target;
-            }
-        }
+        // 去程不读取主人的目标或攻击记录；只有返程允许转向投掷者。
         return null;
     }
 
@@ -314,7 +261,6 @@ public class ReaperSpinEntity extends Projectile {
             Entity owner = this.getOwner();
             for (LivingEntity victim : victims) {
                 if (this.hurtIgnoringInvulnerability(victim)) {
-                    this.homingLost = true;
                     if (owner instanceof AbstractReaperNecromancer caster) {
                         caster.harvestSoul(victim);
                         caster.applySoulJarSapped(victim);

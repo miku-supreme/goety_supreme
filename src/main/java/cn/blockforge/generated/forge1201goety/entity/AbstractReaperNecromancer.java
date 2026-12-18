@@ -381,6 +381,7 @@ public abstract class AbstractReaperNecromancer extends Summoned implements Unde
         super.defineSynchedData();
         this.entityData.define(DATA_CAST_ANIMATION, CAST_NONE);
         this.entityData.define(DATA_CAST_TICKS, 0);
+        this.entityData.define(CAST_RELEASED, false);
         this.entityData.define(DATA_SOUL_JAR_UPGRADES, 0);
         this.entityData.define(DATA_ATTACK_SPEED, DEFAULT_ATTACK_SPEED);
     }
@@ -946,6 +947,7 @@ public abstract class AbstractReaperNecromancer extends Summoned implements Unde
         ++this.castElapsed;
         if (!this.castApplied && this.castElapsed >= this.castImpact) {
             this.castApplied = true;
+            this.entityData.set(CAST_RELEASED, true);
             this.applyCast(this.castAnimation);
             this.directSummonToMaster = false;
         }
@@ -1056,12 +1058,16 @@ public abstract class AbstractReaperNecromancer extends Summoned implements Unde
         return this.getCastAnimation() != CAST_NONE;
     }
 
+    private static final EntityDataAccessor<Boolean> CAST_RELEASED =
+            SynchedEntityData.defineId(AbstractReaperNecromancer.class, EntityDataSerializers.BOOLEAN);
+
     public boolean isSpellCastingParticles() {
         int cast = this.getCastAnimation();
-        return cast != CAST_NONE && cast != CAST_ATTACK;
+        return cast != CAST_NONE && cast != CAST_ATTACK && !this.entityData.get(CAST_RELEASED);
     }
 
     private void setCastAnimation(int animation, int length) {
+        this.entityData.set(CAST_RELEASED, false);
         this.castAnimation = animation;
         this.castLength = length;
         this.castElapsed = 0;

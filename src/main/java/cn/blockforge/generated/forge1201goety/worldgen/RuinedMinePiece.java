@@ -40,7 +40,7 @@ public class RuinedMinePiece extends TemplateStructurePiece {
 
     public RuinedMinePiece(StructureTemplateManager templateManager, BlockPos pos) {
         super(ModStructures.RUINED_MINE_PIECE.get(), 0, templateManager,
-                TEMPLATE_LOCATION, TEMPLATE_NAME, makeSettings(templateManager), pos);
+                TEMPLATE_LOCATION, TEMPLATE_LOCATION.toString(), makeSettings(templateManager), pos);
         this.cachedTemplate = PreparedStructureTemplates.get(templateManager.getOrCreate(TEMPLATE_LOCATION));
         this.template = this.cachedTemplate;
     }
@@ -84,6 +84,12 @@ public class RuinedMinePiece extends TemplateStructurePiece {
      *
      * <p>运行时模板已过滤外围空气，但保留内部空气及全部实心方块，不能再按地面高度裁剪建筑。
      */
+    // 旧档存的是裸路径；父类在构造期间就用这个位置计算包围盒，不能等放置时再换模板。
+    @Override
+    protected ResourceLocation makeTemplateLocation() {
+        return TEMPLATE_LOCATION;
+    }
+
     @Override
     public void postProcess(net.minecraft.world.level.WorldGenLevel level,
                             net.minecraft.world.level.StructureManager manager,
@@ -127,6 +133,6 @@ public class RuinedMinePiece extends TemplateStructurePiece {
     @Override
     protected void addAdditionalSaveData(net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext context, CompoundTag tag) {
         super.addAdditionalSaveData(context, tag);
-        tag.putString("Template", TEMPLATE_NAME);
+        tag.putString("Template", TEMPLATE_LOCATION.toString());
     }
 }

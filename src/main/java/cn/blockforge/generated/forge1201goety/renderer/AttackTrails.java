@@ -42,7 +42,7 @@ public final class AttackTrails {
     private static final Vec3[] samples=new Vec3[MissilePath.LIMIT*3];
     private static ClientLevel world;
     private static long clock;
-    private record Edge(Vec3 point,float yaw,float pitch,float radius,long born,boolean reaper) {}
+    private record Edge(Vec3 point,float yaw,float pitch,float radius,long born,boolean reaper,float hand) {}
     private record Dash(MissilePath track,int color,float width) {}
     public static void shortDash(ClientLevel level,Vec3 from,Vec3 to,float width){
         bind(level);
@@ -58,9 +58,9 @@ public final class AttackTrails {
     @SubscribeEvent public static void join(EntityJoinLevelEvent event){
         if(event.getLevel() instanceof ClientLevel level && event.getEntity() instanceof WarlordHellfireSlash s){bind(level);slashes.add(s);}
     }
-    public static Particle sweep(SimpleParticleType type,ClientLevel level,double x,double y,double z,double yaw,double necroRadius,double ignored){
+    public static Particle sweep(SimpleParticleType type,ClientLevel level,double x,double y,double z,double yaw,double necroRadius,double hand){
         if(level!=Minecraft.getInstance().level)return null;
-        bind(level);blades.add(new Edge(new Vec3(x,y,z),(float)-yaw,0,necroRadius>0?(float)necroRadius:4.5F,clock,true));return null;
+        bind(level);blades.add(new Edge(new Vec3(x,y,z),(float)-yaw,0,necroRadius>0?(float)necroRadius:4.5F,clock,true,(float)hand));return null;
     }
     private static int color(LivingEntity e) {
         if(e instanceof AbstractWitherServantBase w && w.isCharging())return w instanceof NamelessWither?0x65FF43:0x9B4DFF;
@@ -107,7 +107,7 @@ public final class AttackTrails {
         });
         fading.removeIf(d->d.track.fade(clock,0)<=0);
         slashes.removeIf(Entity::isRemoved);
-        for(var s:slashes) if(!s.isInvisible())blades.add(new Edge(s.position(),s.getYRot(),-s.getXRot(),s.getRadius(),clock,false));
+        for(var s:slashes) if(!s.isInvisible())blades.add(new Edge(s.position(),s.getYRot(),-s.getXRot(),s.getRadius(),clock,false,0));
         blades.removeIf(e->clock-e.born>=MissilePath.FADE);
         petals.removeIf(e->clock-e.born>=MissilePath.FADE);
     }
@@ -136,8 +136,9 @@ public final class AttackTrails {
             if(t>=1 || !event.getFrustum().isVisible(new AABB(edge.point,edge.point).inflate(edge.radius*2)))continue;
             Vec3 at=edge.point.subtract(cam);ps.pushPose();ps.translate(at.x,at.y,at.z);
             ps.mulPose(com.mojang.math.Axis.YP.rotationDegrees(edge.yaw));ps.mulPose(com.mojang.math.Axis.XP.rotationDegrees(edge.pitch));
-            if(edge.reaper && edge.radius<4.5F)CombatEdges.arc(ps.last(),out,Vec3.ZERO,edge.radius,1.8*(t-0.5),1.8,0.8,0x106E83,0xBBFFFF,(1-t)*0.5F);
-            else if(edge.reaper)CombatEdges.arc(ps.last(),out,Vec3.ZERO,edge.radius,1.8*(t-0.5),1.8,0.8,0x57FFFF,0xFFFFFF,1-t*t);
+            if(edge.hand!=0)CombatEdges.crescent(ps.last(),out,edge.radius/1.2,0,0x6AB9AE,0xB7FFF6,1-t*t,true,edge.hand);
+            else if(edge.reaper && edge.radius<4.5F)CombatEdges.melee(ps.last(),out,edge.radius,1.8*(t-0.5),0x106E83,0xBBFFFF,(1-t)*0.5F);
+            else if(edge.reaper)CombatEdges.melee(ps.last(),out,edge.radius,1.8*(t-0.5),0x57FFFF,0xFFFFFF,1-t*t);
             else CombatEdges.arc(ps.last(),out,CombatEdges.Z.scale(-edge.radius*0.5),edge.radius,0,Math.PI,0,0x410416,0xE22018,(1-t)*0.15F);
             ps.popPose();
         }

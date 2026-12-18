@@ -1,0 +1,57 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety_supreme:max_necromancer",
+  "activation_item": {
+    "item": "goety:necro_cape"
+  },
+  "craftType": "necroturgy",
+  "entity_to_convert": {
+    "tag": "goetyawaken:wraith",
+    "display_name": "entity.goety.wraith"
+  },
+  "entity_to_convert_into": "goetyawaken:wraith_necromancer_servant",
+  "soulCost": 10,
+  "duration": 30,
+  "research": "forbidden",
+  "ingredients": [
+    {
+      "item": "goety:necro_staff"
+    },
+    {
+      "item": "goety:necro_cape"
+    },
+    {
+      "item": "goety:nameless_crown"
+    },
+    {
+      "item": "goety:spooky_focus"
+    },
+    {
+      "item": "minecraft:bone"
+    },
+    {
+      "item": "goety_supreme:green_apple"
+    },
+    {
+      "item": "goety:ectoplasm"
+    },
+    {
+      "type": "forge:partial_nbt",
+      "item": "goetyawaken:wraith_necromancer_soul_jar",
+      "nbt": {
+        "entity": {
+          "entity": "goetyawaken:wraith_necromancer_servant"
+        }
+      }
+    }
+  ],
+  "result": {
+    "item": "goety:jei_dummy/none"
+  },
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "goetyawaken"
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety_supreme:max_necromancer",
+  "activation_item": {
+    "item": "goety:necro_cape"
+  },
+  "craftType": "necroturgy",
+  "entity_to_convert": {
+    "tag": "goetyawaken:parched",
+    "display_name": "entity.goetyawaken.parched"
+  },
+  "entity_to_convert_into": "goetyawaken:parched_necromancer_servant",
+  "soulCost": 10,
+  "duration": 30,
+  "research": "mistral",
+  "ingredients": [
+    {
+      "item": "goety:wind_staff"
+    },
+    {
+      "item": "goety:necro_cape"
+    },
+    {
+      "item": "goety:necro_crown"
+    },
+    {
+      "item": "goety:razor_wind_focus"
+    },
+    {
+      "item": "minecraft:bone"
+    },
+    {
+      "item": "goety_supreme:green_apple"
+    },
+    {
+      "item": "goety:ectoplasm"
+    },
+    {
+      "type": "forge:partial_nbt",
+      "item": "goetyawaken:parched_necromancer_soul_jar",
+      "nbt": {
+        "entity": {
+          "entity": "goetyawaken:parched_necromancer_servant"
+        }
+      }
+    }
+  ],
+  "result": {
+    "item": "goety:jei_dummy/none"
+  },
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "goetyawaken"
+    }
+  ]
+}

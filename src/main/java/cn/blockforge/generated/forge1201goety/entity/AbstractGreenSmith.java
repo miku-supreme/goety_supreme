@@ -775,6 +775,7 @@ public abstract class AbstractGreenSmith extends Summoned implements UndeadCapeB
         super.defineSynchedData();
         this.entityData.define(DATA_CAST_ANIMATION, CAST_NONE);
         this.entityData.define(DATA_CAST_TICKS, 0);
+        this.entityData.define(CAST_RELEASED, false);
         this.entityData.define(CHARGE_WINDOW,0);
         this.entityData.define(DATA_ANTI_HEAL, 0);
         this.entityData.define(DATA_FIELD_ACTIVE, false);
@@ -1132,9 +1133,12 @@ public abstract class AbstractGreenSmith extends Summoned implements UndeadCapeB
         return this.getCastAnimation() != CAST_NONE;
     }
 
+    private static final EntityDataAccessor<Boolean> CAST_RELEASED =
+            SynchedEntityData.defineId(AbstractGreenSmith.class, EntityDataSerializers.BOOLEAN);
+
     public boolean isSpellCastingParticles() {
         int cast = this.getCastAnimation();
-        return cast != CAST_NONE && cast != CAST_ATTACK;
+        return cast != CAST_NONE && cast != CAST_ATTACK && !this.entityData.get(CAST_RELEASED);
     }
 
     public int getAntiHealTicks() {
@@ -1191,6 +1195,11 @@ public abstract class AbstractGreenSmith extends Summoned implements UndeadCapeB
             this.tickCooldowns();
             this.tickWarlordEncounter();
             if (this.isClone()) {
+                AbstractGreenSmith source=master();
+                if(source!=this && source.isAlive() && source.level()==level()) {
+                    cloneSlot=getPersistentData().getInt("GreenSmithSlot");
+                    GreenSmithClones.pinToSlot(source,this);
+                }
                 this.getNavigation().stop();
                 this.tickCloneBurst();
                 if (GreenSmithBorrowExtras.tickClone(this)) return;
@@ -1315,6 +1324,7 @@ public abstract class AbstractGreenSmith extends Summoned implements UndeadCapeB
         }
         if (!this.castApplied && this.castElapsed >= this.castImpact) {
             this.castApplied = true;
+            this.entityData.set(CAST_RELEASED, true);
             this.applyCast(this.castEffect);
             this.directSummonToMaster = false;
         }
@@ -1418,6 +1428,7 @@ public abstract class AbstractGreenSmith extends Summoned implements UndeadCapeB
 
     void setCastAnimation(int animation, int length) {
         this.entityData.set(CHARGE_WINDOW,0);
+        this.entityData.set(CAST_RELEASED, false);
         this.castAnimation = animation;
         this.castLength = length;
         this.castElapsed = 0;

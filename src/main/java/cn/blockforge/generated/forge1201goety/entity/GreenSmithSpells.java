@@ -261,6 +261,9 @@ public final class GreenSmithSpells {
             clone.setLimitedLife(AbstractGreenSmith.CLONE_FALLBACK_LIFE);
             clone.getPersistentData().putBoolean(AbstractGreenSmith.CLONE_TAG, true);
             clone.cloneSlot = i;
+            clone.getPersistentData().putInt("GreenSmithSlot",i);
+            clone.setNoGravity(true);
+            GreenSmithClones.pinToSlot(smith,clone);
             clone.setHealth(clone.getMaxHealth());
             if (target != null) {
                 clone.setTarget(target);

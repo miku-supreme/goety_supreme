@@ -1,0 +1,51 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety_supreme:max_necromancer",
+  "activation_item": {
+    "item": "goety:necro_cape"
+  },
+  "craftType": "necroturgy",
+  "entity_to_convert": {
+    "tag": "goety_supreme:reaper_necromancer_convert_source",
+    "display_name": "entity.goety.reaper_servant"
+  },
+  "entity_to_convert_into": "goety_supreme:reaper_necromancer_servant",
+  "soulCost": 5,
+  "duration": 10,
+  "research": "buried",
+  "ingredients": [
+    {
+      "item": "goety_supreme:broken_reaper_scythe"
+    },
+    {
+      "item": "goety:necro_cape"
+    },
+    {
+      "item": "goety:necro_crown"
+    },
+    {
+      "item": "goety:reaping_focus"
+    },
+    {
+      "item": "minecraft:bone"
+    },
+    {
+      "item": "goety_supreme:green_apple"
+    },
+    {
+      "item": "goety:ectoplasm"
+    },
+    {
+      "type": "forge:partial_nbt",
+      "item": "goety_supreme:reaper_soul_jar",
+      "nbt": {
+        "entity": {
+          "entity": "goety_supreme:reaper_necromancer_servant"
+        }
+      }
+    }
+  ],
+  "result": {
+    "item": "goety:jei_dummy/none"
+  }
+}

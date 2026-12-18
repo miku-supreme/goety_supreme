@@ -47,32 +47,37 @@ public class ScorchbackRenderer extends MobRenderer<Scorchback, ScorchbackModel>
         var out=ClientMissileEffects.effects(buffers);
         double scale=beast.isBaby()?0.5:1;
         float opacity=Math.min(1,Math.max(0,(5-age)/3));
-        net.minecraft.world.phys.Vec3[] ring=null;
+        net.minecraft.world.phys.Vec3 prev=null,normal=null;
+        double lastWidth=0;
+        float lastAlpha=0;
         for(int i=0;i<=24;i++) {
             float w=i/24F;
             float at=net.minecraft.util.Mth.lerp(w,Math.max(impact-2,tick-3),tick);
             var point=cn.blockforge.generated.goetysupreme.util.ScorchbackCombatMath.localToWorld(
                     cn.blockforge.generated.goetysupreme.util.ScorchbackComboSweep.localPosition(at),
                     net.minecraft.world.phys.Vec3.ZERO,beast.getActionYaw(),scale);
-            point=point.multiply(1.5,1,1.5);
+            // 沿头尖历史位置拖出气流，最宽处贴住头部，旧位置逐渐散开。
             var outward=point.multiply(1,0,1).normalize();
-            var next=new net.minecraft.world.phys.Vec3[8];
-            for(int j=0;j<8;j++) {
-                double angle=j*Math.PI/4;
-                next[j]=point.add(outward.scale(Math.cos(angle)*2*scale*w)).add(0,Math.sin(angle)*1.6*scale*w,0);
+            double envelope=Math.sqrt(w);
+            double width=scale*1.5*envelope;
+            float alpha=opacity*w;
+            if(prev!=null) {
+                for(int sign=-1;sign<=1;sign+=2) {
+                    var left=prev.add(normal.scale(sign*lastWidth));
+                    var right=point.add(outward.scale(sign*width));
+                    int edge=sign>0?0xFFAE65:0xD25A00;
+                    ClientMissileEffects.vertex(ps.last(),out,prev,0.75F,0.5F,0xFF8A00,lastAlpha);
+                    ClientMissileEffects.vertex(ps.last(),out,left,0.75F,0.5F,edge,0);
+                    ClientMissileEffects.vertex(ps.last(),out,right,0.75F,0.5F,edge,0);
+                    ClientMissileEffects.vertex(ps.last(),out,point,0.75F,0.5F,0xFF8A00,alpha);
+                }
+                // 气流内部的浅色亮纹与头部共用局部坐标，不在前方生成独立刀光。
+                ClientMissileEffects.strip(ps.last(),out,prev,point,normal,outward,
+                        lastWidth*0.15,width*0.15,lastAlpha,alpha,0xFFAE65,2,0.5F,0.5F);
+                ClientMissileEffects.strip(ps.last(),out,prev,point,CombatEdges.Y,CombatEdges.Y,
+                        lastWidth*0.35,width*0.35,lastAlpha,alpha,0xFFAE65,4,0.5F,0.5F);
             }
-            if(ring!=null)for(int j=0;j<8;j++) {
-                int k=(j+1)%8;
-                int color=j==0 || j==7?0xFFAE65:j==3 || j==4?0xD25A00:0xFF8A00;
-                float alpha=opacity*w*0.65F;
-                for(var v:new net.minecraft.world.phys.Vec3[]{ring[j],ring[k],next[k],next[j]})
-                    ClientMissileEffects.vertex(ps.last(),out,v,0.75F,0.5F,color,alpha);
-            }
-            if(i==24)for(int j=0;j<8;j+=2) {
-                for(var v:new net.minecraft.world.phys.Vec3[]{point,next[j],next[j+1],next[(j+2)%8]})
-                    ClientMissileEffects.vertex(ps.last(),out,v,0.75F,0.5F,0xFFAE65,opacity*0.65F);
-            }
-            ring=next;
+            prev=point;normal=outward;lastWidth=width;lastAlpha=alpha;
         }
     }
 

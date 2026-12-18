@@ -1,0 +1,51 @@
+{
+  "type": "goety:ritual",
+  "ritual_type": "goety_supreme:max_necromancer",
+  "activation_item": {
+    "item": "goety:necro_cape"
+  },
+  "craftType": "deep",
+  "entity_to_convert": {
+    "tag": "goety:necromancer/drowned_convert",
+    "display_name": "entity.minecraft.drowned"
+  },
+  "entity_to_convert_into": "goety:drowned_necromancer_servant",
+  "soulCost": 5,
+  "duration": 30,
+  "research": "buried",
+  "ingredients": [
+    {
+      "item": "goety:abyss_staff"
+    },
+    {
+      "item": "goety:necro_cape"
+    },
+    {
+      "item": "goety:necro_crown"
+    },
+    {
+      "item": "goety:rotting_focus"
+    },
+    {
+      "item": "minecraft:bone"
+    },
+    {
+      "item": "goety_supreme:green_apple"
+    },
+    {
+      "item": "goety:ectoplasm"
+    },
+    {
+      "type": "forge:partial_nbt",
+      "item": "goety:soul_jar",
+      "nbt": {
+        "entity": {
+          "entity": "goety:drowned_necromancer_servant"
+        }
+      }
+    }
+  ],
+  "result": {
+    "item": "goety:jei_dummy/none"
+  }
+}

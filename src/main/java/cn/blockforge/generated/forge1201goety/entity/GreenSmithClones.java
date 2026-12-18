@@ -240,7 +240,10 @@ public final class GreenSmithClones {
         double z = master.getZ() + Math.sin(angle) * CLONE_SLOT_RADIUS;
         clone.getNavigation().stop();
         clone.setDeltaMovement(0.0D, 0.0D, 0.0D);
-        clone.setPos(x, master.getY(), z);
+        clone.setNoGravity(true);
+        if(clone.distanceToSqr(x,master.getY(),z)>CLONE_SLOT_RADIUS*CLONE_SLOT_RADIUS) {
+            clone.teleportTo(x,master.getY(),z);
+        } else clone.setPos(x, master.getY(), z);
         clone.fallDistance = 0.0F;
     }
 

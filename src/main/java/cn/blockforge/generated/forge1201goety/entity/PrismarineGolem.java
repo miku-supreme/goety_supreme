@@ -391,7 +391,8 @@ public class PrismarineGolem extends AbstractGolemServant {
         if (held.is(net.minecraft.world.level.block.Blocks.PRISMARINE.asItem())) {
             return 15.0F;
         }
-        if (held.is(net.minecraft.world.level.block.Blocks.PRISMARINE_BRICKS.asItem())) {
+        if (held.is(net.minecraft.world.level.block.Blocks.PRISMARINE_BRICKS.asItem())
+                || held.is(net.minecraft.world.level.block.Blocks.DARK_PRISMARINE.asItem())) {
             return 35.0F;
         }
         return 0.0F;

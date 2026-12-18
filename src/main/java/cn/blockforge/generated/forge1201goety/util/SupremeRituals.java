@@ -52,6 +52,10 @@ public final class SupremeRituals {
                     () -> new ModRitualFactory(
                             r -> new cn.blockforge.generated.goetysupreme.entity.CheckedConvertRitual(r, true, true)));
 
+    public static final RegistryObject<ModRitualFactory> MAX_NECROMANCER =
+            RITUALS.register("max_necromancer", () -> new ModRitualFactory(
+                    r -> new cn.blockforge.generated.goetysupreme.entity.CheckedConvertRitual(r,true,true)));
+
     public static final RegistryObject<ModRitualFactory> SOAR_WING_CONVERT =
             RITUALS.register("soar_wing_convert",
                     () -> new ModRitualFactory(

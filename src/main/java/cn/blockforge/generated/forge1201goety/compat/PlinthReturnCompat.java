@@ -2,6 +2,15 @@ package cn.blockforge.generated.goetysupreme.compat;
 
 import cn.blockforge.generated.goetysupreme.GeneratedMod;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import com.Polarice3.Goety.api.entities.ally.IServant;
+import net.minecraftforge.event.TickEvent;
+import java.util.Set;
+import java.util.UUID;
+import java.util.WeakHashMap;
+import java.util.Collections;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -29,6 +38,7 @@ public final class PlinthReturnCompat {
         if(event.getLevel().isClientSide() || !(event.getEntity() instanceof Mob mob))return;
         var id=ForgeRegistries.ENTITY_TYPES.getKey(mob.getType());
         if(id==null || !GeneratedMod.MOD_ID.equals(id.getNamespace()) || !eligible(id.getPath()) || Api.constructor==null)return;
+        if(mob.getPersistentData().getCompound("Plinth").getBoolean("Resting"))pending.add(mob);
         var selector=mob.goalSelector;
         var existing=selector.getAvailableGoals().stream().filter(g->GOAL.equals(g.getGoal().getClass().getName())).toList();
         try {
@@ -38,6 +48,50 @@ public final class PlinthReturnCompat {
             selector.addGoal(0,goal);
         }catch(ReflectiveOperationException error){
             com.mojang.logging.LogUtils.getLogger().warn("无法为 {} 注册底座寻路",id,error);
+        }
+    }
+    // 实体加入事件可能早于方块实体就绪；休眠实体自身的 tick 会被上游取消。
+    private static final Set<Mob> pending=Collections.newSetFromMap(new WeakHashMap<>());
+    @SubscribeEvent public static void reconcile(TickEvent.LevelTickEvent event){
+        if(event.phase!=TickEvent.Phase.END || !(event.level instanceof ServerLevel level) || pending.isEmpty())return;
+        var it=pending.iterator();
+        while(it.hasNext()){
+            Mob mob=it.next();
+            if(mob.isRemoved() || !mob.isAlive()){it.remove();continue;}
+            if(mob.level()!=level)continue;
+            var data=mob.getPersistentData().getCompound("Plinth");
+            if(!data.getBoolean("Resting") || !data.contains("PlinthPos") || !level.dimension().location().toString().equals(data.getString("PlinthDim"))){it.remove();continue;}
+            BlockPos pos=BlockPos.of(data.getLong("PlinthPos"));
+            if(!level.isLoaded(pos))continue;
+            try {
+                Class<?> hooks=Class.forName("com.Polarice3.Goety.common.blocks.entities.PlinthHooks");
+                Class<?> plate=Class.forName("com.Polarice3.Goety.common.blocks.entities.PlinthBlockEntity");
+                int half=(int)hooks.getMethod("footprint",Mob.class).invoke(null,mob)/2;
+                if(!level.hasChunksAt(pos.offset(-half,0,-half),pos.offset(half,0,half)))continue;
+                Object block=level.getBlockEntity(pos);
+                boolean valid=plate.isInstance(block) && (boolean)hooks.getMethod("footprintComplete",Level.class,BlockPos.class,Mob.class).invoke(null,level,pos,mob);
+                UUID occupant=valid?(UUID)plate.getMethod("getOccupant").invoke(block):null;
+                boolean centered=valid && (boolean)hooks.getMethod("isOverCenter",Mob.class,plate).invoke(null,mob,block);
+                boolean conflict=occupant!=null && !mob.getUUID().equals(occupant);
+                if(!valid || conflict || !centered || mob.getTarget()!=null){
+                    hooks.getMethod("wake",Mob.class,net.minecraft.world.entity.LivingEntity.class).invoke(null,mob,mob.getTarget());
+                    if(!valid || conflict)hooks.getMethod("clearPlinth",Mob.class).invoke(null,mob);
+                }else{
+                    if(mob instanceof IServant servant && servant.getBoundPos()==null && !servant.isCommanded()
+                            && !servant.isPatrolling() && !servant.isStaying() && !servant.isWandering())servant.setBoundPos(pos);
+                    if((boolean)hooks.getMethod("stopResting",Mob.class).invoke(null,mob)
+                            || mob instanceof IServant s && !pos.equals(s.getBoundPos())){
+                        hooks.getMethod("wake",Mob.class,net.minecraft.world.entity.LivingEntity.class).invoke(null,mob,null);
+                    }else{
+                        if(occupant==null)plate.getMethod("setOccupant",UUID.class).invoke(block,mob.getUUID());
+                        mob.getNavigation().stop();mob.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                        mob.setNoAi(true);mob.setSilent(true);
+                    }
+                }
+            }catch(ReflectiveOperationException | LinkageError error){
+                com.mojang.logging.LogUtils.getLogger().warn("底座重载接口不匹配，保留原生处理",error);
+            }
+            it.remove();
         }
     }
     public static boolean eligible(String path){

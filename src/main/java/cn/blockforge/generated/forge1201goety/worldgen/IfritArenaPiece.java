@@ -24,7 +24,7 @@ public final class IfritArenaPiece extends TemplateStructurePiece {
     public static final ResourceLocation TEMPLATE_LOCATION = ResourceLocation.fromNamespaceAndPath(GeneratedMod.MOD_ID, TEMPLATE_NAME);
 
     public IfritArenaPiece(StructureTemplateManager manager, BlockPos pos, Rotation rotation) {
-        super(ModStructures.IFRIT_ARENA_PIECE.get(), 0, manager, TEMPLATE_LOCATION, TEMPLATE_NAME,
+        super(ModStructures.IFRIT_ARENA_PIECE.get(), 0, manager, TEMPLATE_LOCATION, TEMPLATE_LOCATION.toString(),
                 settings(manager, rotation), pos);
         this.template = PreparedStructureTemplates.get(manager.getOrCreate(TEMPLATE_LOCATION));
     }
@@ -39,6 +39,12 @@ public final class IfritArenaPiece extends TemplateStructurePiece {
         var size = manager.getOrCreate(TEMPLATE_LOCATION).getSize();
         return new StructurePlaceSettings().setRotation(rotation).setIgnoreEntities(false)
                 .setRotationPivot(new BlockPos(size.getX() / 2, 0, size.getZ() / 2));
+    }
+
+    // 旧档存的是裸路径；父类在构造期间就用这个位置计算包围盒，不能等放置时再换模板。
+    @Override
+    protected ResourceLocation makeTemplateLocation() {
+        return TEMPLATE_LOCATION;
     }
 
     @Override
@@ -63,6 +69,7 @@ public final class IfritArenaPiece extends TemplateStructurePiece {
     @Override
     protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
         super.addAdditionalSaveData(context, tag);
+        tag.putString("Template", TEMPLATE_LOCATION.toString());
         tag.putString("ArenaRotation", placeSettings.getRotation().name());
     }
 }
