@@ -1121,7 +1121,7 @@ public final class PlayerMobWandSpellGoal extends Goal {
     private static boolean castNow(ServerLevel level, PlayerMobServant mob, ItemStack wand,
             FocusEntry entry) {
         try (cn.blockforge.generated.goetysupreme.util.PlayerMobWandFocusContext.Scope ignored =
-                cn.blockforge.generated.goetysupreme.util.PlayerMobWandFocusContext.use(wand, entry.stack())) {
+                cn.blockforge.generated.goetysupreme.util.PlayerMobWandFocusContext.use(mob, wand, entry.stack())) {
             return castNowWithFocus(level, mob, wand, entry);
         }
     }

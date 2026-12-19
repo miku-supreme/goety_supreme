@@ -72,7 +72,7 @@ final class PlayerMobWandCastFinish {
     static void completeCast(PlayerMobWandSpellGoal goal, boolean fireResult) {
         try (cn.blockforge.generated.goetysupreme.util.PlayerMobWandFocusContext.Scope ignored =
                 cn.blockforge.generated.goetysupreme.util.PlayerMobWandFocusContext.use(
-                        goal.castingWand, goal.castingFocus)) {
+                        goal.mob, goal.castingWand, goal.castingFocus)) {
             completeCastWithFocus(goal, fireResult);
         }
     }
@@ -222,7 +222,7 @@ final class PlayerMobWandCastFinish {
     static void interruptCast(PlayerMobWandSpellGoal goal) {
         try (cn.blockforge.generated.goetysupreme.util.PlayerMobWandFocusContext.Scope ignored =
                 cn.blockforge.generated.goetysupreme.util.PlayerMobWandFocusContext.use(
-                        goal.castingWand, goal.castingFocus)) {
+                        goal.mob, goal.castingWand, goal.castingFocus)) {
             interruptCastWithFocus(goal);
         }
     }

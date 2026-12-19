@@ -31,7 +31,9 @@ public final class SoulReaperFogClient {
             return -1.0F;
         }
         MobEffectInstance omen = player.getEffect(GeneratedMod.SOUL_REAPER_OMEN.get());
-        if (omen == null) {
+        // 尸鬼入场本身就可能触发预兆。Goety 正在处理尸鬼雾时，不覆盖雾色或距离。
+        if (omen == null || com.Polarice3.Goety.common.entities.hostile.Wight.findWight(
+                player, net.minecraft.world.entity.EntitySelector.ENTITY_STILL_ALIVE::test) != null) {
             return -1.0F;
         }
         int total = omen.getAmplifier() == SoulReaperOmenEffect.PHASE_ARRIVAL

@@ -21,7 +21,6 @@ public class ScorchbackRenderer extends MobRenderer<Scorchback, ScorchbackModel>
     public ScorchbackRenderer(EntityRendererProvider.Context context) {
         super(context, new ScorchbackModel(context.bakeLayer(ScorchbackModel.LAYER)), 1.0F);
         this.addLayer(new ScorchbackGlowLayer(this));
-        this.addLayer(new SwingHistory.Layer<>(this));
         this.addLayer(new ScorchbackChargeSpinLayer(this, context.getModelSet()));
     }
 
@@ -33,8 +32,10 @@ public class ScorchbackRenderer extends MobRenderer<Scorchback, ScorchbackModel>
     @Override
     public void render(Scorchback entity, float entityYaw, float partialTicks, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight) {
-        SwingHistory.begin(entity,poseStack,partialTicks);
         super.render(entity, entityYaw, partialTicks, poseStack, buffer, packedLight);
+        if (!entity.isInvisible() && entity.isAlive() && "combo".equals(entity.currentClipKey())) {
+            ScorchbackSweepBands.render(poseStack.last(), buffer, entity, partialTicks);
+        }
         SupremeChargeAuraRenderer.render(entity, entity.supremeChargeAura(), partialTicks, poseStack, buffer);
     }
 

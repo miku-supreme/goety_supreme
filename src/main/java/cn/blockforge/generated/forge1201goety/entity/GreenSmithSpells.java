@@ -189,6 +189,7 @@ public final class GreenSmithSpells {
         if (!(smith.level() instanceof ServerLevel server)) {
             return;
         }
+        rallyWave(server,smith,0x36DC0B);
         MobEffect shielded = GreenSmithFx.shielded();
         MobEffect ironHide = GreenSmithFx.ironHide();
         MobEffect rallying = GreenSmithFx.rallying();
@@ -229,6 +230,14 @@ public final class GreenSmithSpells {
                     ally.getY() + ally.getBbHeight() * 0.5D, ally.getZ(), 8, 0.4D, 0.5D, 0.4D, 0.02D);
         }
         smith.playGoetySound("wind_horn", 1.5F, 1.0F);
+    }
+
+    // 觉醒无名者的全军强化波：半径、高度、持续时间分别为 32、7、40。只作视觉提示。
+    static void rallyWave(ServerLevel level,LivingEntity source,int rgb){
+        var color=new com.Polarice3.Goety.utils.ColorUtil(rgb);
+        level.sendParticles(new com.Polarice3.Goety.client.particles.SmashParticleOption(
+                color,(float)AbstractGreenSmith.RALLY_RADIUS,7.0F,40),source.getX(),source.getY()+0.5D,source.getZ(),
+                0,0,0,0,0);
     }
 
     public static float rollRallyHeal(AbstractGreenSmith smith, float perLevelBonus) {

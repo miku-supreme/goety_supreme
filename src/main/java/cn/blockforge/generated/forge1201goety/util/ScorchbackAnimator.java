@@ -243,6 +243,16 @@ public final class ScorchbackAnimator {
         }
     }
 
+    /** 让头部轨迹读取刚才驱动模型的同一时钟，不能再从同步刻另减一刻。 */
+    public static float comboTime(Scorchback entity) {
+        OutBlend state = OUT_BLENDS.get(entity.getId());
+        return state != null && "combo".equals(state.lastClip) ? state.lastTick : -1;
+    }
+
+    public static GolemClip comboClip() {
+        return clips().get("combo");
+    }
+
     private static Map<String, GolemClip> clips() {
         if (clips == null) {
             clips = load();

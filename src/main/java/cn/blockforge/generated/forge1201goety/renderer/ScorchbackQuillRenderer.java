@@ -34,7 +34,7 @@ public class ScorchbackQuillRenderer extends EntityRenderer<ScorchbackQuill> {
     @Override
     public void render(ScorchbackQuill entity, float entityYaw, float partialTick, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight) {
-        if(entity.isRemoved() || entity.getFuse()==0) return;
+        if(entity.isRemoved() || entity.getFuse()==0 || entity.expiredOnClient()) return;
         this.renderTrail(entity, partialTick, poseStack, buffer);
         poseStack.pushPose();
         float yaw = Mth.rotLerp(partialTick, entity.yRotO, entity.getYRot());

@@ -129,6 +129,8 @@ final class WarlordCharge {
             warlord.playSound(SoundEvents.RAVAGER_ROAR, 2.2F, 0.7F);
         }
         if (warlord.skillTick == AbstractWitherWarlord.CHARGE_HORN_TICK) {
+            if(warlord.level() instanceof net.minecraft.server.level.ServerLevel server)
+                GreenSmithSpells.rallyWave(server,warlord,0x410416);
             warlord.playSound(GeneratedMod.WARLORD_CHARGE_HORN.get(), 2.0F, 1.0F);
             warlord.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,
                     AbstractWitherWarlord.CHARGE_SPEED_TICKS, 0, false, true));

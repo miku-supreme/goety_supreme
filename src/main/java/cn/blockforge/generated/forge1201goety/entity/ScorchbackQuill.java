@@ -52,6 +52,17 @@ public class ScorchbackQuill extends Entity implements net.minecraftforge.entity
             new DustParticleOptions(new Vector3f(1.0F, 0.19F, 0.035F), 0.7F);
 
     private int life = DEFAULT_LIFE;
+    // 客户端不能只依赖末次同步或移除包。按游戏时间计算，不回写服务端引信。
+    private long clientFuseEnd = Long.MAX_VALUE;
+    private long clientLifeEnd = Long.MAX_VALUE;
+
+    private void observeFuse(int remaining) {
+        if (remaining >= 0) clientFuseEnd = Math.min(clientFuseEnd, level().getGameTime() + remaining);
+    }
+
+    public boolean expiredOnClient() {
+        return level().isClientSide && level().getGameTime() >= Math.min(clientLifeEnd, clientFuseEnd);
+    }
     private final List<Vec3> trailPositions = new ArrayList<>();
 
     public List<Vec3> trailPositions() {
@@ -104,6 +115,7 @@ public class ScorchbackQuill extends Entity implements net.minecraftforge.entity
     @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
         if (DATA_FUSE.equals(key) && isEmbedded()) {
+            if (level().isClientSide) observeFuse(getFuse());
             setDeltaMovement(Vec3.ZERO);
             if (trailPositions!=null) trailPositions.clear();
         }
@@ -126,10 +138,12 @@ public class ScorchbackQuill extends Entity implements net.minecraftforge.entity
 
     @Override
     public void readSpawnData(net.minecraft.network.FriendlyByteBuf buffer) {
+        clientLifeEnd = level().getGameTime() + DEFAULT_LIFE;
         this.aim = new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble());
         this.turnAt = buffer.readLong();
         this.diving = buffer.readBoolean();
         this.entityData.set(DATA_FUSE, buffer.readInt());
+        observeFuse(getFuse());
         if(buffer.readBoolean()) {
             launchOrigin=new Vec3(buffer.readDouble(),buffer.readDouble(),buffer.readDouble());
             rise=new Vec3(buffer.readVector3f());
@@ -191,7 +205,9 @@ public class ScorchbackQuill extends Entity implements net.minecraftforge.entity
     public void tick() {
         super.tick();
         boolean client = this.level().isClientSide();
-        if (!client && --this.life <= 0) {
+        if (isRemoved()) return;
+        if (--this.life <= 0 || expiredOnClient()) {
+            this.trailPositions.clear();
             this.discard();
             return;
         }
@@ -199,7 +215,7 @@ public class ScorchbackQuill extends Entity implements net.minecraftforge.entity
             this.trailPositions.clear();
             this.setDeltaMovement(Vec3.ZERO);
             if (!client) {
-                int fuse = this.getFuse() - 1;
+                int fuse = Math.max(0, this.getFuse() - 1);
                 this.entityData.set(DATA_FUSE, fuse);
                 if (fuse <= 0) {
                     this.blast();
@@ -262,6 +278,9 @@ public class ScorchbackQuill extends Entity implements net.minecraftforge.entity
             if (!client) {
                 armFuse(FUSE_TICKS);
                 this.impactFx(block);
+            } else if (diving) {
+                // 下落端撞地后，若后续同步中断，也只保留一个原生引信周期。
+                observeFuse(FUSE_TICKS);
             }
             return;
         }

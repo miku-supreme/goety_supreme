@@ -68,7 +68,7 @@ final class PlayerMobWandCastBegin {
     static boolean beginCast(PlayerMobWandSpellGoal goal, FocusEntry entry, Layout layout) {
         ItemStack wand = goal.wandOf(layout);
         try (cn.blockforge.generated.goetysupreme.util.PlayerMobWandFocusContext.Scope ignored =
-                cn.blockforge.generated.goetysupreme.util.PlayerMobWandFocusContext.use(wand, entry.stack())) {
+                cn.blockforge.generated.goetysupreme.util.PlayerMobWandFocusContext.use(goal.mob, wand, entry.stack())) {
             return beginCastWithFocus(goal, entry, layout);
         }
     }
@@ -244,7 +244,7 @@ final class PlayerMobWandCastBegin {
     static void tickWindup(PlayerMobWandSpellGoal goal) {
         try (cn.blockforge.generated.goetysupreme.util.PlayerMobWandFocusContext.Scope ignored =
                 cn.blockforge.generated.goetysupreme.util.PlayerMobWandFocusContext.use(
-                        goal.castingWand, goal.castingFocus)) {
+                        goal.mob, goal.castingWand, goal.castingFocus)) {
             tickWindupWithFocus(goal);
         }
     }

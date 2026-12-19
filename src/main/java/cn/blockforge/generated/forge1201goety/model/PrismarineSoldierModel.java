@@ -256,6 +256,22 @@ public final class PrismarineSoldierModel extends HierarchicalModel<PrismarineSo
         return "idle";
     }
 
+    public boolean drawsBlade(PrismarineSoldier entity, HumanoidArm arm) {
+        BlendState state = this.blendStates.get(entity);
+        if (state == null || !entity.isAttackAnimating()) return false;
+        if (state.attackAnimation == PrismarineSoldier.ATTACK_HEAVY)
+            return arm == entity.getMainArm() && "heavy_slam".equals(state.current);
+        if (!"melee".equals(state.current)) return false;
+        return swingWindow(state.attackAnimation, arm == entity.getMainArm(), state.currentTime);
+    }
+
+    // 对齐 MELEE_ATTACK 双臂关键帧；另一只手随腰部转动不算挥砍。
+    static boolean swingWindow(int attack, boolean main, float time) {
+        if (main) return (attack == PrismarineSoldier.ATTACK_SINGLE || attack == PrismarineSoldier.ATTACK_MELEE)
+                && time >= 0.4167F && time < 0.75F;
+        return attack == PrismarineSoldier.ATTACK_MELEE && time >= 0.75F && time <= 1.0417F;
+    }
+
     private boolean isAttackClip(String name) {
         // block_counter 是格挡结束后的独立收招片段，不算攻击片段：
         // 否则它会沿用格挡开始时刻的计时，被永远钉在动画末帧（反击动作“丢失”）。

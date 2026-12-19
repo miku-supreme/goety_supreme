@@ -173,9 +173,7 @@ public final class PrismarineSoldierRenderer extends MobRenderer<PrismarineSoldi
             if(entity instanceof PrismarineSoldier soldier && soldier.isAttackAnimating()
                     && !(stack.getItem() instanceof net.minecraft.world.item.ProjectileWeaponItem)
                     && !(stack.getItem() instanceof net.minecraft.world.item.ShieldItem)) {
-                int attack=soldier.getAttackAnimation();
-                boolean main=arm==soldier.getMainArm();
-                if(attack==PrismarineSoldier.ATTACK_MELEE || main && (attack==PrismarineSoldier.ATTACK_SINGLE || attack==PrismarineSoldier.ATTACK_HEAVY)) {
+                if(this.getParentModel().drawsBlade(soldier,arm)) {
                     pose.pushPose();
                     var baked=net.minecraft.client.Minecraft.getInstance().getItemRenderer().getModel(stack,entity.level(),entity,entity.getId());
                     baked.applyTransform(displayContext,pose,left);

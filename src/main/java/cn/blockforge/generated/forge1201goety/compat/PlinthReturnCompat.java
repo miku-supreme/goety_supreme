@@ -50,6 +50,42 @@ public final class PlinthReturnCompat {
             com.mojang.logging.LogUtils.getLogger().warn("无法为 {} 注册底座寻路",id,error);
         }
     }
+    // 只在主人主动绑定时启动一次。上游对底座过小也返回 SUCCESS，必须再验中心与完整性。
+    public static void onBound(Mob mob, net.minecraft.world.entity.player.Player player) {
+        if (!(mob.level() instanceof ServerLevel level) || !(mob instanceof IServant servant)
+                || servant.getTrueOwner()!=player || !mob.isAlive() || mob.getTarget()!=null || mob.isNoAi()) return;
+        var id=ForgeRegistries.ENTITY_TYPES.getKey(mob.getType());
+        if (id==null || !GeneratedMod.MOD_ID.equals(id.getNamespace()) || !eligible(id.getPath())) return;
+        try {
+            Class<?> hooks=Class.forName("com.Polarice3.Goety.common.blocks.entities.PlinthHooks");
+            var assigned=(net.minecraft.core.GlobalPos)hooks.getMethod("getPlinth",Mob.class).invoke(null,mob);
+            if (assigned==null || !assigned.dimension().equals(level.dimension())
+                    || !assigned.pos().equals(servant.getBoundPos()) || !level.isLoaded(assigned.pos())
+                    || (boolean)hooks.getMethod("stopResting",Mob.class).invoke(null,mob)) return;
+            var plate=Class.forName("com.Polarice3.Goety.common.blocks.entities.PlinthBlockEntity");
+            var block=level.getBlockEntity(assigned.pos());
+            if (!plate.isInstance(block) || !(boolean)hooks.getMethod("footprintComplete",Level.class,BlockPos.class,Mob.class)
+                    .invoke(null,level,assigned.pos(),mob)) return;
+            UUID occupant=(UUID)plate.getMethod("getOccupant").invoke(block);
+            if (occupant!=null && !occupant.equals(mob.getUUID())) return;
+            for (var wrapped:mob.goalSelector.getAvailableGoals()) {
+                Goal goal=wrapped.getGoal();
+                if (!GOAL.equals(goal.getClass().getName())) continue;
+                var idle=goal.getClass().getDeclaredField("idleTicks");
+                idle.setAccessible(true);
+                int delay=hooks.getField("RETURN_DELAY").getInt(null);
+                // 重新指定底座会唤醒已休眠的傀儡；该次指令不应被旧底座的唤醒冷却挡住。
+                mob.getPersistentData().getCompound("Plinth").remove("WokeAt");
+                if (!wrapped.isRunning()) idle.setInt(goal,delay-1);
+                // 当刻调用原生寻路；下一次选择器检查仍由原生 canUse 接管移动互斥和中断。
+                goal.start();
+                return;
+            }
+        } catch (ReflectiveOperationException | LinkageError error) {
+            com.mojang.logging.LogUtils.getLogger().warn("底座即时返座接口不可用，保留原生延迟",error);
+        }
+    }
+
     // 实体加入事件可能早于方块实体就绪；休眠实体自身的 tick 会被上游取消。
     private static final Set<Mob> pending=Collections.newSetFromMap(new WeakHashMap<>());
     @SubscribeEvent public static void reconcile(TickEvent.LevelTickEvent event){

@@ -12,6 +12,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Pseudo
 @Mixin(targets = "com.Polarice3.Goety.common.blocks.entities.PlinthHooks", remap = false)
 public abstract class GoetyPlinthMixin {
+    @Inject(method = "tryBindToPlinth", at = @At("RETURN"), remap = false, require = 0)
+    private static void supreme$onBind(net.minecraft.world.item.ItemStack stack,
+            net.minecraft.world.entity.player.Player player, net.minecraft.world.entity.LivingEntity entity,
+            CallbackInfoReturnable<net.minecraft.world.InteractionResult> result) {
+        if (result.getReturnValue() == net.minecraft.world.InteractionResult.SUCCESS
+                && entity instanceof net.minecraft.world.entity.Mob mob && !mob.level().isClientSide) {
+            cn.blockforge.generated.goetysupreme.compat.PlinthReturnCompat.onBound(mob, player);
+        }
+    }
+
     @Inject(method = "canRest", at = @At("RETURN"), cancellable = true, remap = false)
     private static void supreme$allowGolem(Entity entity, CallbackInfoReturnable<Boolean> result) {
         if (result.getReturnValueZ() || entity == null) return;

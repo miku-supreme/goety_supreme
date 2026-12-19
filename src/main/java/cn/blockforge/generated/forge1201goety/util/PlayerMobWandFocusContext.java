@@ -1,5 +1,6 @@
 package cn.blockforge.generated.goetysupreme.util;
 
+import net.minecraft.world.entity.LivingEntity;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import net.minecraft.world.item.ItemStack;
@@ -31,16 +32,32 @@ public final class PlayerMobWandFocusContext {
         return null;
     }
 
+    // Goety 从施法者重新找杖时可能取到不同的物品栈；优先使用本次施法选定的真实聚晶。
+    public static ItemStack forCaster(LivingEntity caster) {
+        if (caster == null) return null;
+        Deque<Binding> bindings = ACTIVE.get();
+        for (var it = bindings.descendingIterator(); it.hasNext();) {
+            Binding binding = it.next();
+            if (binding.caster() == caster) return binding.focus();
+        }
+        if (bindings.isEmpty()) ACTIVE.remove();
+        return null;
+    }
+
     public static Scope use(ItemStack wand, ItemStack focus) {
+        return use(null, wand, focus);
+    }
+
+    public static Scope use(LivingEntity caster, ItemStack wand, ItemStack focus) {
         if (wand == null || wand.isEmpty() || focus == null || focus.isEmpty()) {
             return Scope.EMPTY;
         }
-        Binding binding = new Binding(wand, focus);
+        Binding binding = new Binding(caster, wand, focus);
         ACTIVE.get().addLast(binding);
         return new Scope(binding);
     }
 
-    private record Binding(ItemStack wand, ItemStack focus) {
+    private record Binding(LivingEntity caster, ItemStack wand, ItemStack focus) {
     }
 
     public static final class Scope implements AutoCloseable {

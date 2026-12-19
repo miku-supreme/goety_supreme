@@ -198,21 +198,27 @@ final class WarlordBlazing {
         if (aim != null && (!aim.isAlive() || aim == warlord)) {
             aim = null;
         }
-        Vec3 origin = warlord.saberOrigin(look);
         if (aim != null) {
-            Vec3 toTarget = aim.getEyePosition().subtract(origin);
-            if (toTarget.lengthSqr() > 1.0E-4D) {
-                look = toTarget.normalize();
-            }
+            // 先锁定身体到目标的前向，不能让偏移到前方的刀口反向瞄准贴身目标。
+            Vec3 forward=aim.getEyePosition().subtract(warlord.getEyePosition());
+            if(forward.lengthSqr()>1.0E-4D)look=forward.normalize();
         }
+        Vec3 origin = warlord.saberOrigin(look);
+        if(aim!=null)look=bladeDirection(look,aim.getEyePosition().subtract(origin));
         WarlordHellfireSlash slash = new WarlordHellfireSlash(warlord.level(), warlord);
         slash.setPos(origin.x, origin.y, origin.z);
         slash.shoot(look.x, look.y, look.z, (float) WarlordHellfireSlash.SPEED, 0.0F);
-        if (aim != null) {
+        if (aim != null && aim.getEyePosition().subtract(origin).dot(look)>0) {
             slash.setTrackingTarget(aim);
         }
         warlord.level().addFreshEntity(slash);
         warlord.playSound(SoundEvents.WITHER_SHOOT, 2.0F, 0.5F);
+    }
+
+    static Vec3 bladeDirection(Vec3 forward, Vec3 fromBlade) {
+        double ahead=forward.dot(fromBlade);
+        // 距离小于剑气自身半径时，不用侧移量和高差决定发射角。
+        return ahead <= WarlordHellfireSlash.BASE_RADIUS ? forward : fromBlade.normalize();
     }
 
     static Vec3 saberOrigin(AbstractWitherWarlord warlord, Vec3 look) {

@@ -2,7 +2,6 @@ package cn.blockforge.generated.goetysupreme.renderer;
 
 import cn.blockforge.generated.goetysupreme.entity.*;
 import cn.blockforge.generated.goetysupreme.model.*;
-import cn.blockforge.generated.goetysupreme.util.ScorchbackCombatMath;
 import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.EntityModel;
@@ -28,6 +27,8 @@ final class SwingHistory {
         double time=-1;
         boolean moving;
         int stroke;
+        int serial;
+        long lastMillis=-1;
     }
     private static final class Frame {
         final Matrix4f inverse=new Matrix4f();
@@ -46,20 +47,8 @@ final class SwingHistory {
             if(e.isInvisible() || !e.isAlive())return;
             ps.pushPose();
             try {
-                if(e instanceof Scorchback beast && getParentModel() instanceof ScorchbackModel model){
-                    if(!"combo".equals(beast.currentClipKey()))return;
-                    float tick=beast.getActionTick()-1+partial;
-                    int slot=tick<=ScorchbackCombatMath.COMBO_HIT_1+5?0:1;
-                    float phase=tick-(slot==0?ScorchbackCombatMath.COMBO_HIT_1:ScorchbackCombatMath.COMBO_HIT_2);
-                    if(phase< -2 || phase>5)return;
-                    var part=model.root();if(part.hasChild("root"))part=part.getChild("root");
-                    part.translateAndRotate(ps);
-                    for(String bone:new String[]{"hip","body","neck","head"}){
-                        part=part.getChild(bone);part.translateAndRotate(ps);
-                    }
-                    sample(e,ps,slot,new Vector3f(0,-0.8125F,-2.125F),new Vector3f(0,0.8125F,-2.125F));
-                } else if(getParentModel() instanceof HierarchicalModel<?> model){
-                    boolean active=e instanceof AbstractSoulReaper soul && soul.getCastAnimation()==AbstractSoulReaper.CAST_ATTACK
+                if(getParentModel() instanceof HierarchicalModel<?> model){
+                    boolean active=e instanceof AbstractSoulReaper soul && soul.visualCast()==AbstractSoulReaper.CAST_ATTACK
                             || e instanceof AbstractReaperNecromancer necro && necro.getCastAnimation()==AbstractReaperNecromancer.CAST_ATTACK;
                     if(!active)return;
                     long millis=e instanceof AbstractSoulReaper soul?soul.attackAnimationState.getAccumulatedTime():
@@ -81,7 +70,64 @@ final class SwingHistory {
         Matrix4f relative=new Matrix4f(f.inverse).mul(ps.last().pose());
         Vec3 start=new Vec3(relative.transformPosition(hilt)),end=new Vec3(relative.transformPosition(tip));
         Vec3 origin=e.getPosition(f.partial);
-        record(f.tracks[slot],start.add(origin),end.add(origin),end,e.tickCount+(double)f.partial);
+        double now=e.tickCount+(double)f.partial;
+        if(e instanceof AbstractSoulReaper soul){
+            recordScythe(f.tracks[slot],start.add(origin),end.add(origin),now,
+                    soul.animationSerial(),soul.attackAnimationState.getAccumulatedTime());
+        }else record(f.tracks[slot],start.add(origin),end.add(origin),end,now);
+    }
+
+    // 以真实挥击序号断带，不因挥击中途减速断开。保留原始端点，在绘制时沿刃轴延长。
+    private static void recordScythe(Track path,Vec3 root,Vec3 tip,double now,int serial,long millis){
+        Sample last=path.points.peekLast();
+        double dt=(now-path.time)/20;
+        if(last!=null && (dt<0 || dt>0.4 || last.tip.distanceToSqr(tip)>64 || last.root.distanceToSqr(root)>64)){
+            path.points.clear();last=null;
+        }
+        if(last==null || serial!=path.serial || millis<path.lastMillis)path.stroke++;
+        else if(dt==0)return;
+        path.time=now;path.serial=serial;path.lastMillis=millis;
+        path.points.addLast(new Sample(root,tip,now,path.stroke));
+        while(path.points.size()>56)path.points.removeFirst();
+    }
+
+    // 旋转时刃根可能向内折返。取刃上横向速度为零的位置作为内包络，避免四边形自交。
+    private static Vec3 innerRail(Vec3 root,Vec3 tip,Vec3 rootMotion,Vec3 tipMotion){
+        Vec3 axis=tip.subtract(root);
+        double a=axis.cross(rootMotion).y,b=axis.cross(tipMotion).y;
+        if(a*b>=0)return root;
+        return root.lerp(tip,a/(a-b));
+    }
+
+    private static void drawScythe(Track track,PoseStack.Pose pose,VertexConsumer out,Vec3 camera,double now,int body,int rim){
+        if(track.points.size()<2)return;
+        Sample[] s=track.points.toArray(Sample[]::new);
+        for(int i=1;i<s.length;i++){
+            Sample a=s[i-1],b=s[i];
+            if(a.stroke!=b.stroke)continue;
+            Sample prev=i>1 && s[i-2].stroke==a.stroke?s[i-2]:a;
+            Sample next=i+1<s.length && s[i+1].stroke==b.stroke?s[i+1]:b;
+            Vec3 root=innerRail(a.root,a.tip,b.root.subtract(prev.root),b.tip.subtract(prev.tip));
+            Vec3 startOffset=root.subtract(a.root);
+            Vec3 endRoot=innerRail(b.root,b.tip,next.root.subtract(a.root),next.tip.subtract(a.tip));
+            Vec3 edge=a.root.lerp(a.tip,1.2);
+            float alpha=(float)Math.min(1,1-(now-a.time)/LIFE);
+            // 按实际帧间隔补到现有高帧率采样密度；相邻段严格共享端点。
+            int steps=Math.max(1,(int)Math.ceil((b.time-a.time)*56/LIFE));
+            for(int j=1;j<=steps;j++){
+                double t=j/(double)steps;
+                Vec3 r=MissilePath.curve(prev.root,a.root,b.root,next.root,t);
+                Vec3 tip=MissilePath.curve(prev.tip,a.tip,b.tip,next.tip,t);
+                Vec3 e=r.lerp(tip,1.2);
+                r=j==steps?endRoot:r.add(startOffset.lerp(endRoot.subtract(b.root),t));
+                float f=(float)Math.min(1,1-(now-(a.time+(b.time-a.time)*t))/LIFE);
+                Vec3 h=root.subtract(camera),k=r.subtract(camera),l=edge.subtract(camera),m=e.subtract(camera);
+                Vec3 p=h.lerp(l,0.8),q=k.lerp(m,0.8);
+                quad(pose,out,h,p,k,q,body,body,alpha*0.65F,alpha,f*0.65F,f);
+                quad(pose,out,p,l,q,m,body,rim,alpha,alpha,f,f);
+                root=r;edge=e;alpha=f;
+            }
+        }
     }
     private static void record(Track path,Vec3 root,Vec3 tip,Vec3 relative,double now){
         double dt=(now-path.time)/20;
@@ -103,35 +149,31 @@ final class SwingHistory {
     static void draw(PoseStack.Pose pose,VertexConsumer out,Vec3 camera,float partial){
         for(var entry:frames.entrySet()){
             LivingEntity e=entry.getKey();if(e==null || e.isRemoved() || e.isInvisible() || e.level()!=Minecraft.getInstance().level)continue;
-            boolean beast=e instanceof Scorchback, soldier=e instanceof PrismarineSoldier;
-            int body=beast?0xFF8A00:soldier?0x6AB9AE:e instanceof AbstractSoulReaper?0x57FFFF:0x106E83;
-            int rim=beast?0xFFAE65:soldier?0xB7FFF6:e instanceof AbstractSoulReaper?0xFFFFFF:0xBBFFFF;
+            boolean soldier=e instanceof PrismarineSoldier;
+            int body=soldier?0x6AB9AE:e instanceof AbstractSoulReaper?0x57FFFF:0x106E83;
+            int rim=soldier?0xB7FFF6:e instanceof AbstractSoulReaper?0xFFFFFF:0xBBFFFF;
             double now=e.tickCount+(double)partial;
             for(Track track:entry.getValue().tracks){
                 while(!track.points.isEmpty() && now-track.points.getFirst().time>LIFE)track.points.removeFirst();
+                if(e instanceof AbstractSoulReaper){
+                    drawScythe(track,pose,out,camera,now,body,rim);
+                    continue;
+                }
                 Sample prev=null;
                 for(Sample point:track.points){
                     if(prev!=null && prev.stroke==point.stroke){
                         float a=(float)Math.min(1,1-(now-prev.time)/LIFE),b=(float)Math.min(1,1-(now-point.time)/LIFE);
                         Vec3 h=prev.root.subtract(camera),t=prev.tip.subtract(camera),h2=point.root.subtract(camera),t2=point.tip.subtract(camera);
-                        if(beast){
-                            var center=h.lerp(t,0.5);var next=h2.lerp(t2,0.5);
-                            quad(pose,out,h,center,h2,next,body,rim,0,a,0,b);
-                            quad(pose,out,center,t,next,t2,rim,body,a,0,b,0);
-                            var side=MissilePath.side(next.subtract(center).normalize(),center,null);
-                            ClientMissileEffects.strip(pose,out,center,next,side,side,h.distanceTo(t)*0.35,h2.distanceTo(t2)*0.35,a,b,body,2,0.5F,0.5F);
-                        }else{
-                            var mid=h.lerp(t,0.8);var next=h2.lerp(t2,0.8);
-                            quad(pose,out,h,mid,h2,next,body,body,a*0.65F,a,b*0.65F,b);
-                            quad(pose,out,mid,t,next,t2,body,rim,a,a,b,b);
-                        }
+                        var mid=h.lerp(t,0.8);var next=h2.lerp(t2,0.8);
+                        quad(pose,out,h,mid,h2,next,body,body,a*0.65F,a,b*0.65F,b);
+                        quad(pose,out,mid,t,next,t2,body,rim,a,a,b,b);
                     }
                     prev=point;
                 }
             }
         }
     }
-    private static void quad(PoseStack.Pose m,VertexConsumer out,Vec3 a,Vec3 b,Vec3 c,Vec3 d,int inner,int outer,float aa,float ab,float ac,float ad){
+    static void quad(PoseStack.Pose m,VertexConsumer out,Vec3 a,Vec3 b,Vec3 c,Vec3 d,int inner,int outer,float aa,float ab,float ac,float ad){
         ClientMissileEffects.vertex(m,out,a,0.75F,0.5F,inner,aa);ClientMissileEffects.vertex(m,out,b,0.75F,0.5F,outer,ab);
         ClientMissileEffects.vertex(m,out,d,0.75F,0.5F,outer,ad);ClientMissileEffects.vertex(m,out,c,0.75F,0.5F,inner,ac);
     }

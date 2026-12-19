@@ -3,7 +3,6 @@ package cn.blockforge.generated.goetysupreme.event;
 import com.Polarice3.Goety.common.items.WaystoneItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -48,14 +47,9 @@ public final class MobilePrisonBindingEvents {
         if (!(player.level() instanceof ServerLevel level)) {
             return;
         }
-        // 旧版 Goety 没有 PlinthBlock；按实际方块注册名放行原生路石处理。
-        var key=net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(level.getBlockState(stored.pos()).getBlock());
-        if(key!=null && key.getNamespace().equals("goety") && (key.getPath().equals("plinth") || key.getPath().startsWith("plinth_")))return;
+        // 只接管机动监狱本体和骨架，底座及普通坐标由原生路石处理。
         BlockPos anchor = MobilePrisonBlockEntity.findAnchor(level, stored.pos());
         if (anchor == null) {
-            event.setCanceled(true);
-            player.displayClientMessage(
-                    Component.translatable("info.goety_supreme.prison.bind_not_prison"), true);
             return;
         }
         golem.bindMobilePrison(anchor);

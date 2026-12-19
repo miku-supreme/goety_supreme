@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = ScatterBomb.class, remap = false)
 public abstract class GoetyScatterBombHomingMixin {
 
-    @Inject(method = "m_8119_", at = @At("HEAD"), require = 0)
+    @Inject(method = {"m_8119_", "tick"}, at = @At("HEAD"), require = 1)
     private void goetySupreme$steerAntiairBomb(CallbackInfo callback) {
         ScatterBomb self = (ScatterBomb) (Object) this;
         if (self.level().isClientSide()) {
@@ -53,12 +53,15 @@ public abstract class GoetyScatterBombHomingMixin {
         Vec3 aim = living.position()
                 .add(0.0D, living.getBbHeight() * 0.5D, 0.0D)
                 .subtract(self.position());
-        if (aim.lengthSqr() < 1.0E-4D) {
+        // 越过目标所在的垂直面后不再调头，保留原速度、消散计时与碰撞处理。
+        if (aim.lengthSqr() < 1.0E-4D || motion.dot(aim) <= 0) {
+            data.putBoolean(RagingStarSupport.ANTIAIR_HOMING, false);
             return;
         }
         Vec3 steered = cn.blockforge.generated.goetysupreme.util.HomingTurn.limit(
-                motion, aim, cn.blockforge.generated.goetysupreme.util.HomingTurn.DEGREES_PER_TICK)
+                motion, aim, 45.0F / 20.0F)
                 .normalize().scale(speed);
         self.setDeltaMovement(steered);
+        if(!motion.equals(steered))self.hasImpulse=true;
     }
 }
