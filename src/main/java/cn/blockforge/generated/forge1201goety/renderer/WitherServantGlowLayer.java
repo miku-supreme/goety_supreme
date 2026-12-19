@@ -1,4 +1,5 @@
 package cn.blockforge.generated.goetysupreme.renderer;
+import cn.blockforge.generated.goetysupreme.GeneratedMod;
 
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -22,6 +23,10 @@ public final class WitherServantGlowLayer extends RenderLayer<WitherServant, Wit
     private static final Map<ResourceLocation, RenderType> GLOW_TYPES = new ConcurrentHashMap<>();
 
     private final ResourceLocation maskTexture;
+    private static final ResourceLocation WHITE = ResourceLocation.fromNamespaceAndPath(GeneratedMod.MOD_ID,
+            "textures/entity/wither_servant_eyes.png");
+    private static final ResourceLocation PURPLE = ResourceLocation.fromNamespaceAndPath(GeneratedMod.MOD_ID,
+            "textures/entity/wither_servant_storm_eyes.png");
 
     public WitherServantGlowLayer(RenderLayerParent<WitherServant, WitherServantModel> parent,
             ResourceLocation maskTexture) {
@@ -38,15 +43,17 @@ public final class WitherServantGlowLayer extends RenderLayer<WitherServant, Wit
     public void render(PoseStack poseStack, MultiBufferSource bufferSource, int packedLight,
             WitherServant servant, float limbSwing, float limbSwingAmount, float partialTick,
             float ageInTicks, float netHeadYaw, float headPitch) {
-        if (servant.isInvisible() || !servant.isStarEmbedded()) {
+        if (servant.isInvisible()) {
             return;
         }
+        ResourceLocation texture = servant.isStarEmbedded() ? maskTexture :
+                ("plain_wither".equals(servant.getPersistentData().getString("goety_storm:minion")) ? PURPLE : WHITE);
         this.getParentModel().renderToBuffer(poseStack,
-                bufferSource.getBuffer(trueColorGlowType(this.maskTexture)),
+                bufferSource.getBuffer(trueColorGlowType(texture)),
                 LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);
     }
 
-    private static RenderType trueColorGlowType(ResourceLocation texture) {
+    public static RenderType trueColorGlowType(ResourceLocation texture) {
         return GLOW_TYPES.computeIfAbsent(texture, TrueColorGlowStates::build);
     }
 
