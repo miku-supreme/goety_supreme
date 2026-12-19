@@ -564,6 +564,31 @@ public final class ScorchbackModel extends EntityModel<Scorchback> {
         return LayerDefinition.create(mesh, 256, 256);
     }
 
+    // 必须在移动、瞄准与后坐力都计算完成之后，保存真正画出的姿势。
+    private final AnimationHandoff handoff = new AnimationHandoff();
+    private final java.util.Map<Scorchback, ClipState> states = new java.util.WeakHashMap<>();
+    private static final class ClipState {
+        String clip;
+        float tick;
+        int serial;
+    }
+
+    public void finishPose(Scorchback entity, String clip, float tick, float age) {
+        if ("death".equals(clip)) {
+            states.remove(entity);
+            return;
+        }
+        ClipState s = states.computeIfAbsent(entity, ignored -> new ClipState());
+        // 同招连续发动时，空闲状态可能在两次同步之间被略过。
+        boolean restart = !"idle".equals(clip) && tick + 2.0F < s.tick;
+        if (!clip.equals(s.clip) || restart) {
+            s.serial++;
+        }
+        s.clip = clip;
+        s.tick = tick;
+        handoff.finish(entity, root(), s.serial, age, 3);
+    }
+
     @Override
     public void setupAnim(Scorchback entity, float limbSwing, float limbSwingAmount,
             float ageInTicks, float netHeadYaw, float headPitch) {

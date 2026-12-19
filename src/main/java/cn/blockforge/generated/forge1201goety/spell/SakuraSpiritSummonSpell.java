@@ -303,7 +303,7 @@ public final class SakuraSpiritSummonSpell extends SummonSpell {
             MobEffect effect = lookupEffect(effectEntry[0]);
             if (effect != null) {
                 spirit.addEffect(new MobEffectInstance(effect, -1,
-                        Integer.parseInt(effectEntry[1]) - 1, false, true));
+                        Integer.parseInt(effectEntry[1]) - 1, false, false, true));
             }
         }
     }

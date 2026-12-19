@@ -1268,7 +1268,7 @@ public class AbominableSnowGolemServant extends AbstractFrostGolemServant {
         GolemServantConfig.SnowSection snow = GolemServantConfig.SNOW;
         addEffect(new MobEffectInstance(GoetyEffects.CHILL_HIDE.get(),
                 snow.CHILL_HIDE_TICKS.get(), snow.CHILL_HIDE_LEVEL.get() - 1,
-                false, true, true));
+                false, false, true));
         double radius = snow.CHILL_HIDE_ALLY_RADIUS.get();
         AABB area = getBoundingBox().inflate(radius);
         for (LivingEntity nearby : server.getEntitiesOfClass(LivingEntity.class, area)) {

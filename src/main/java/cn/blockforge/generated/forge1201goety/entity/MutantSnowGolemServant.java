@@ -457,7 +457,7 @@ public class MutantSnowGolemServant extends AbstractMutantServant implements ISe
                 continue;
             }
             nearby.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                    GoetyEffects.CHILL_HIDE.get(), MutantSnowGolemServantConfig.ALLY_CHILL_HIDE_TICKS.get(), MutantSnowGolemServantConfig.ALLY_CHILL_HIDE_LEVEL.get() - 1, false, true, true));
+                    GoetyEffects.CHILL_HIDE.get(), MutantSnowGolemServantConfig.ALLY_CHILL_HIDE_TICKS.get(), MutantSnowGolemServantConfig.ALLY_CHILL_HIDE_LEVEL.get() - 1, false, false, true));
         }
     }
 

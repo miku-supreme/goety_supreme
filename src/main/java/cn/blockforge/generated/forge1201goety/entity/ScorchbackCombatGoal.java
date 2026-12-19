@@ -15,7 +15,7 @@ final class ScorchbackCombatGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        if (this.mob.isBusy() || this.mob.comboCooldown > 0 || this.mob.slamCooldown > 0) {
+        if (!this.mob.canStartMelee()) {
             return false;
         }
         LivingEntity target = this.mob.getTarget();
@@ -39,13 +39,6 @@ final class ScorchbackCombatGoal extends Goal {
 
     @Override
     public void start() {
-        this.mob.getNavigation().stop();
-        if (this.mob.getRandom().nextFloat() < 0.7F) {
-            this.mob.startAction(Action.COMBO);
-            this.mob.comboCooldown = 50;
-        } else {
-            this.mob.startAction(Action.SLAM);
-            this.mob.slamCooldown = 60;
-        }
+        mob.tryMelee();
     }
 }

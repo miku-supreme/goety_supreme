@@ -274,7 +274,7 @@ public class SecondRounderSpiderServant extends AbstractJerotesServant {
                     : roll <= 3 ? MobEffects.REGENERATION
                     : roll <= 4 ? MobEffects.INVISIBILITY : null;
             if (effect != null) {
-                addEffect(new MobEffectInstance(effect, -1));
+                addEffect(new MobEffectInstance(effect, -1, 0, false, false, true));
             }
         }
         return data;

@@ -55,21 +55,7 @@ public final class RagingMonstrosityAnimator {
 
     private static final Map<Integer, float[]> ANIM_STATE = new HashMap<>();
 
-    private static final class OutBlend {
 
-        String lastClip = "";
-
-        float lastTick;
-
-        String fromClip = "";
-        float fromTick;
-
-        float endAge;
-    }
-
-    private static final Map<Integer, OutBlend> OUT_BLENDS = new HashMap<>();
-
-    private static final int OUT_BLEND_TICKS = 3;
 
     private static final class ActionClock {
 
@@ -196,36 +182,6 @@ public final class RagingMonstrosityAnimator {
             clip.apply(lookup, tick);
         }
 
-        OutBlend blend = OUT_BLENDS.computeIfAbsent(entity.getId(), key -> new OutBlend());
-        boolean action = !(IDLE.equals(wanted) || WALK.equals(wanted));
-        if (action) {
-            blend.endAge = 0.0F;
-        } else if (blend.endAge <= 0.0F
-                && !blend.lastClip.isEmpty()
-                && !IDLE.equals(blend.lastClip)
-                && !WALK.equals(blend.lastClip)
-                && !blend.lastClip.equals(wanted)) {
-            blend.fromClip = blend.lastClip;
-            blend.fromTick = blend.lastTick;
-            blend.endAge = ageInTicks + OUT_BLEND_TICKS;
-        }
-        if (blend.endAge > 0.0F) {
-            float weight = Mth.clamp((blend.endAge - ageInTicks) / (float) OUT_BLEND_TICKS, 0.0F, 1.0F);
-            if (weight <= 0.0F) {
-                blend.endAge = 0.0F;
-            } else {
-                GolemClip from = all.get(blend.fromClip);
-                if (from != null) {
-                    from.apply(lookup, blend.fromTick, weight);
-                }
-            }
-        }
-        blend.lastClip = wanted;
-        blend.lastTick = tick;
-        if (OUT_BLENDS.size() > 256) {
-            OUT_BLENDS.clear();
-        }
-
         if (blendWalk) {
             GolemClip walk = all.get(WALK);
             if (walk != null) {
@@ -244,6 +200,7 @@ public final class RagingMonstrosityAnimator {
                 RagingArmAim.apply(model, entity, aimTarget, partial, tick);
             }
         }
+        model.finishPose(entity, wanted, tick, ageInTicks);
     }
 
     private static void invalidateStatePhase(RedstoneMonstrosity entity) {
@@ -314,7 +271,6 @@ public final class RagingMonstrosityAnimator {
         cachedParts = List.of();
         cachedPartsRoot = null;
         ANIM_STATE.clear();
-        OUT_BLENDS.clear();
         ACTION_CLOCKS.clear();
     }
 }

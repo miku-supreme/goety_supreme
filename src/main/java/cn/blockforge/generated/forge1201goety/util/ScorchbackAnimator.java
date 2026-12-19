@@ -41,9 +41,7 @@ public final class ScorchbackAnimator {
 
     private static final Map<Integer, Clock> ACTION_CLOCKS = new HashMap<>();
 
-    private static final Map<Integer, OutBlend> OUT_BLENDS = new HashMap<>();
 
-    private static final int OUT_BLEND_TICKS = 3;
     private static final float ACTION_SNAP_TICKS = 2.0F;
     private static final float ACTION_RESYNC_GAIN = 0.08F;
     private static final float ACTION_RESYNC_LIMIT = 0.04F;
@@ -54,14 +52,6 @@ public final class ScorchbackAnimator {
         float time;
         float lastAge;
         boolean valid;
-    }
-
-    private static final class OutBlend {
-        String lastClip = "";
-        float lastTick;
-        String fromClip = "";
-        float fromTick;
-        float endAge;
     }
 
     private ScorchbackAnimator() {
@@ -111,35 +101,6 @@ public final class ScorchbackAnimator {
             clip.apply(lookup, tick);
         }
 
-        OutBlend blend = OUT_BLENDS.computeIfAbsent(entity.getId(), key -> new OutBlend());
-        if (OUT_BLENDS.size() > 256) {
-            OUT_BLENDS.clear();
-            blend = OUT_BLENDS.computeIfAbsent(entity.getId(), key -> new OutBlend());
-        }
-        boolean action = !(IDLE.equals(wanted) || WALK.equals(wanted));
-        if (action) {
-            blend.endAge = 0.0F;
-        } else if (blend.endAge <= 0.0F && !blend.lastClip.isEmpty()
-                && !IDLE.equals(blend.lastClip) && !WALK.equals(blend.lastClip)
-                && !blend.lastClip.equals(wanted)) {
-            blend.fromClip = blend.lastClip;
-            blend.fromTick = blend.lastTick;
-            blend.endAge = ageInTicks + OUT_BLEND_TICKS;
-        }
-        if (blend.endAge > 0.0F) {
-            float weight = Mth.clamp((blend.endAge - ageInTicks) / (float) OUT_BLEND_TICKS, 0.0F, 1.0F);
-            if (weight <= 0.0F) {
-                blend.endAge = 0.0F;
-            } else {
-                GolemClip from = all.get(blend.fromClip);
-                if (from != null) {
-                    from.apply(lookup, blend.fromTick, weight);
-                }
-            }
-        }
-        blend.lastClip = wanted;
-        blend.lastTick = tick;
-
         if (blendWalk) {
             GolemClip walk = all.get(WALK);
             if (walk != null) {
@@ -157,6 +118,7 @@ public final class ScorchbackAnimator {
         if ("rain".equals(wanted)) {
             applyQuillRecoil(model, tick);
         }
+        model.finishPose(entity, wanted, tick, ageInTicks);
     }
 
     private static void applyQuillRecoil(ScorchbackModel model, float tick) {
@@ -245,8 +207,8 @@ public final class ScorchbackAnimator {
 
     /** 让头部轨迹读取刚才驱动模型的同一时钟，不能再从同步刻另减一刻。 */
     public static float comboTime(Scorchback entity) {
-        OutBlend state = OUT_BLENDS.get(entity.getId());
-        return state != null && "combo".equals(state.lastClip) ? state.lastTick : -1;
+        Clock state = ACTION_CLOCKS.get(entity.getId());
+        return state != null && "combo".equals(entity.currentClipKey()) && "combo".equals(state.clip) ? state.time : -1;
     }
 
     public static GolemClip comboClip() {
@@ -304,6 +266,5 @@ public final class ScorchbackAnimator {
         cachedPartsRoot = null;
         ANIM_STATE.clear();
         ACTION_CLOCKS.clear();
-        OUT_BLENDS.clear();
     }
 }

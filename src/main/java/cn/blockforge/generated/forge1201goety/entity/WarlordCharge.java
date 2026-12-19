@@ -133,7 +133,7 @@ final class WarlordCharge {
                 GreenSmithSpells.rallyWave(server,warlord,0x410416);
             warlord.playSound(GeneratedMod.WARLORD_CHARGE_HORN.get(), 2.0F, 1.0F);
             warlord.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,
-                    AbstractWitherWarlord.CHARGE_SPEED_TICKS, 0, false, true));
+                    AbstractWitherWarlord.CHARGE_SPEED_TICKS, 0, false, false, true));
             boolean any = false;
             for (LivingEntity minion : warlord.getLivingMinions()) {
                 any = true;
@@ -146,7 +146,7 @@ final class WarlordCharge {
             if (!any) {
                 MobEffect rallied = AbstractWitherWarlord.goetyEffect("rallied");
                 if (rallied != null) {
-                    warlord.addEffect(new MobEffectInstance(rallied, 200, 0, false, true));
+                    warlord.addEffect(new MobEffectInstance(rallied, 200, 0, false, false, true));
                 }
             }
         }
@@ -160,10 +160,10 @@ final class WarlordCharge {
         target.setHealth(Math.min(target.getMaxHealth(),
                 target.getHealth() + target.getMaxHealth() * 0.5F));
         target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,
-                AbstractWitherWarlord.CHARGE_SPEED_TICKS, 0, false, true));
+                AbstractWitherWarlord.CHARGE_SPEED_TICKS, 0, false, false, true));
         MobEffect rallied = AbstractWitherWarlord.goetyEffect("rallied");
         if (rallied != null) {
-            target.addEffect(new MobEffectInstance(rallied, 200, 1, false, true));
+            target.addEffect(new MobEffectInstance(rallied, 200, 1, false, false, true));
         }
     }
 }

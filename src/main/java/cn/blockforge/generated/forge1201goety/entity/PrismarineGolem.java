@@ -775,15 +775,15 @@ public class PrismarineGolem extends AbstractGolemServant {
         var allyBox = this.getBoundingBox().inflate(ROAR_ALLY_RADIUS);
         for (PrismarineSoldier ally : this.level().getEntitiesOfClass(PrismarineSoldier.class, allyBox, e -> true)) {
             ally.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                    net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED, 360, 1), this);
+                    net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED, 360, 1, false, false, true), this);
             ally.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                    com.Polarice3.Goety.common.effects.GoetyEffects.SHIELDED.get(), 360, 0), this);
+                    com.Polarice3.Goety.common.effects.GoetyEffects.SHIELDED.get(), 360, 0, false, false, true), this);
         }
         // 自身：10 秒暴怒 II + 重振 II
         this.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                com.Polarice3.Goety.common.effects.GoetyEffects.RAMPAGE.get(), 200, 1), this);
+                com.Polarice3.Goety.common.effects.GoetyEffects.RAMPAGE.get(), 200, 1, false, false, true), this);
         this.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                com.Polarice3.Goety.common.effects.GoetyEffects.RALLYING.get(), 200, 1), this);
+                com.Polarice3.Goety.common.effects.GoetyEffects.RALLYING.get(), 200, 1, false, false, true), this);
         // 嘴部声纹：复用强化红石巨兽的 RoarWaveParticle
         PrismarineGolemRoarGoal.spawnRoarWave(this);
     }

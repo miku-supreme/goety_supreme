@@ -256,9 +256,9 @@ public class GoetyZombieServant extends ZombieServant implements RagingStarServa
         }
         buffWithBannerEffects(this);
         addEffect(new MobEffectInstance(GoetyEffects.SHIELDING.get(),
-                RagingStarSupport.BUFF_DURATION, 1));
+                RagingStarSupport.BUFF_DURATION, 1, false, false, true));
         addEffect(new MobEffectInstance(GoetyEffects.RALLYING.get(),
-                RagingStarSupport.BUFF_DURATION, 0));
+                RagingStarSupport.BUFF_DURATION, 0, false, false, true));
     }
 
     private static void buffWithBannerEffects(LivingEntity unit) {

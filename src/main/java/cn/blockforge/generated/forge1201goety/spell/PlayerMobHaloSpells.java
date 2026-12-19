@@ -627,7 +627,7 @@ public final class PlayerMobHaloSpells {
                 brute.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.NETHERITE_LEGGINGS));
                 brute.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.NETHERITE_BOOTS));
                 brute.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,
-                        EffectsUtil.infiniteEffect(), 1));
+                        EffectsUtil.infiniteEffect(), 1, false, false, true));
             }
             ((ISummonSpell) spell).SummonSap(caster, brute);
             ((ISummonSpell) spell).setTarget(caster, brute);

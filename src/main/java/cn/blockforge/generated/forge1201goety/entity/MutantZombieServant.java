@@ -618,8 +618,8 @@ public class MutantZombieServant extends AbstractMutantServant implements IServa
         if (!isBerserk() || !isAlive()) {
             return;
         }
-        addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, berserkTicks, 0, false, true, true));
-        addEffect(new MobEffectInstance(GoetyEffects.RALLYING.get(), berserkTicks, 0, false, true, true));
+        addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, berserkTicks, 0, false, false, true));
+        addEffect(new MobEffectInstance(GoetyEffects.RALLYING.get(), berserkTicks, 0, false, false, true));
     }
 
     public boolean isBerserk() {
@@ -659,7 +659,7 @@ public class MutantZombieServant extends AbstractMutantServant implements IServa
             return;
         }
         entity.addEffect(new MobEffectInstance(GoetyEffects.NECROSIS.get(), (MutantZombieServantConfig.SOUL_JAR_BUFF_SECONDS.get() * 20), 0,
-                false, true, true), this);
+                false, false, true), this);
         entity.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, (MutantZombieServantConfig.SOUL_JAR_BUFF_SECONDS.get() * 20), 0,
                 false, false, true), this);
         entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, (MutantZombieServantConfig.SOUL_JAR_BUFF_SECONDS.get() * 20), 0,

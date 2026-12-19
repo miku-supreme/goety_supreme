@@ -154,7 +154,7 @@ public class SerponIntruder extends AbstractSerpon implements EliteServant {
                 if (!level().isClientSide()) {
                     removeEffect(MobEffects.MOVEMENT_SPEED);
                     removeEffect(MobEffects.JUMP);
-                    addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 20, 0));
+                    addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 20, 0, false, false, true));
                 }
                 getLookControl().setLookAt(getTarget(), 360.0F, 360.0F);
                 lookAt(getTarget(), 360.0F, 360.0F);

@@ -166,6 +166,36 @@ public final class RagingMonstrosityModel extends EntityModel<RedstoneMonstrosit
         return part == null ? SafeModelParts.dummy() : part;
     }
 
+    // 必须在移动、瞄准与后坐力都计算完成之后，保存真正画出的姿势。
+    private final AnimationHandoff handoff = new AnimationHandoff();
+    private final java.util.Map<RedstoneMonstrosity, ClipState> states = new java.util.WeakHashMap<>();
+    private static final class ClipState {
+        String clip;
+        float tick;
+        int serial;
+        float chargeUntil;
+        int duration = 3;
+    }
+
+    public void finishPose(RedstoneMonstrosity entity, String clip, float tick, float age) {
+        if ("death".equals(clip)) {
+            states.remove(entity);
+            return;
+        }
+        ClipState s = states.computeIfAbsent(entity, ignored -> new ClipState());
+        // 同招连续发动时，空闲状态可能在两次同步之间被略过。
+        boolean restart = !"idle".equals(clip) && tick + 2.0F < s.tick;
+        if (!clip.equals(s.clip) || restart) {
+            s.serial++;
+            if ("charge".equals(s.clip)) s.chargeUntil = age + 8;
+            // 短暂经过待机再切入攻击时，延续原收招窗口，不重新追加八刻。
+            s.duration = s.chargeUntil > age ? Math.max(3, (int)Math.ceil(s.chargeUntil - age)) : 3;
+        }
+        s.clip = clip;
+        s.tick = tick;
+        handoff.finish(entity, root(), s.serial, age, s.duration);
+    }
+
     @Override
     public void setupAnim(RedstoneMonstrosity entity, float limbSwing, float limbSwingAmount,
             float ageInTicks, float netHeadYaw, float headPitch) {

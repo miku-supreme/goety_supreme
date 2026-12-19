@@ -1046,10 +1046,10 @@ public class SedimentLordServant extends AbstractSedimentServant {
             MobEffect shielded = goetyEffect("shielded");
             MobEffect rallying = goetyEffect("rallying");
             if (shielded != null) {
-                addEffect(new MobEffectInstance(shielded, 15 * 20, 1));
+                addEffect(new MobEffectInstance(shielded, 15 * 20, 1, false, false, true));
             }
             if (rallying != null) {
-                addEffect(new MobEffectInstance(rallying, 15 * 20, 0));
+                addEffect(new MobEffectInstance(rallying, 15 * 20, 0, false, false, true));
             }
         }
         if (target != null) {
@@ -1538,7 +1538,7 @@ public class SedimentLordServant extends AbstractSedimentServant {
     private void applyGoetyEffect(LivingEntity target, String path, int duration, int amplifier) {
         MobEffect effect = goetyEffect(path);
         if (effect != null) {
-            target.addEffect(new MobEffectInstance(effect, duration, amplifier));
+            target.addEffect(new MobEffectInstance(effect, duration, amplifier, false, !"charged".equals(path), true));
         }
     }
 

@@ -298,7 +298,30 @@ public class Scorchback extends Summoned implements SupremeChargeAuraHolder {
         this.entityData.set(DATA_ACTION_TICK, tick);
     }
 
+    boolean canStartMelee() {
+        return !isBusy() && (comboCooldown <= 0 || slamCooldown <= 0);
+    }
+
+    static Action selectMelee(int combo, int slam, float roll) {
+        if (combo > 0) return slam <= 0 ? Action.SLAM : Action.NONE;
+        return slam > 0 || roll < 0.7F ? Action.COMBO : Action.SLAM;
+    }
+
+    boolean tryMelee() {
+        if (!canStartMelee()) return false;
+        startAction(selectMelee(comboCooldown, slamCooldown,
+                comboCooldown <= 0 && slamCooldown <= 0 ? getRandom().nextFloat() : 0));
+        return true;
+    }
+
     public void startAction(Action action) {
+        if (isBusy()) return;
+        if (action == Action.COMBO || action == Action.SLAM) {
+            if (action == Action.COMBO ? comboCooldown > 0 : slamCooldown > 0) return;
+            getNavigation().stop();
+            if (action == Action.COMBO) comboCooldown = 50;
+            else slamCooldown = 60;
+        }
         this.setAction(action);
         this.setActionTick(0);
         this.entityData.set(DATA_ACTION_YAW, this.getYRot());
@@ -481,10 +504,24 @@ public class Scorchback extends Summoned implements SupremeChargeAuraHolder {
         this.setActionTick(this.getAction() == Action.NONE ? 0 : t + 1);
     }
 
+    private Vec3 impactCenter;
+
+    private void groundAttack(int age, double radius, float damage, double lift, boolean deflect) {
+        if (age < 0 || age > 6) return;
+        if (age == 0 || impactCenter == null) {
+            impactCenter = position().add(ScorchbackCombatMath.forward(getActionYaw()));
+        }
+        emitGroundWave(impactCenter, radius, age);
+        if (age != 0) return;
+        redstoneSmashFx(impactCenter);
+        slamGround(impactCenter, radius, damage, lift);
+        if (deflect) deflectProjectiles(impactCenter, radius + 0.5D);
+    }
+
     private void tickCombo(int t) {
         this.emitComboSweep(t - COMBO_HIT_1, false);
         this.emitComboSweep(t - COMBO_HIT_2, true);
-        this.emitGroundWave(ScorchbackCombatMath.COMBO_SLAM_RADIUS, t - COMBO_SLAM);
+        groundAttack(t - COMBO_SLAM, ScorchbackCombatMath.COMBO_SLAM_RADIUS, 20.0F, 0.9D, false);
         if (t == COMBO_HIT_1 || t == COMBO_HIT_2) {
             this.hitFan(3.8D, 20.0F, true);
             this.playSound(GeneratedMod.SCORCHBACK_ATTACK.get(), 1.2F, 0.95F + t * 0.002F);
@@ -495,9 +532,6 @@ public class Scorchback extends Summoned implements SupremeChargeAuraHolder {
                         at.x, at.y, at.z,
                         12, 0.4D, 0.3D, 0.4D, 0.2D);
             }
-        } else if (t == COMBO_SLAM) {
-            this.redstoneSmashFx(ScorchbackCombatMath.COMBO_SLAM_RADIUS);
-            this.slamGround(ScorchbackCombatMath.COMBO_SLAM_RADIUS, 20.0F, 0.9D);
         }
     }
 
@@ -551,27 +585,27 @@ public class Scorchback extends Summoned implements SupremeChargeAuraHolder {
         }
     }
 
-    private void redstoneSmashFx(double radius) {
+    private void redstoneSmashFx(Vec3 center) {
         this.playSound(ModSounds.REDSTONE_MONSTROSITY_SMASH.get(), 1.6F, 0.75F);
         this.playSound(GeneratedMod.SCORCHBACK_ATTACK.get(), 1.0F, 0.8F);
         if (this.level() instanceof ServerLevel server) {
             ColorUtil color = new ColorUtil(11163136);
             server.sendParticles(new SlamParticleOption(color,
                             (float) (this.getBbWidth() * 2.0D), 20),
-                    this.getX(), this.getY() + 0.1D, this.getZ(),
+                    center.x, center.y + 0.1D, center.z,
                     1, 0.0D, 0.0D, 0.0D, 0.0D);
         }
     }
 
-    private void slamGround(double radius, float damage, double lift) {
-        AABB area = this.getBoundingBox().inflate(radius, 2.5D, radius);
+    private void slamGround(Vec3 center, double radius, float damage, double lift) {
+        AABB area = this.getBoundingBox().move(center.subtract(position())).inflate(radius, 2.5D, radius);
         for (LivingEntity target : this.level().getEntitiesOfClass(LivingEntity.class, area)) {
             if (!this.canAttackTarget(target)) {
                 continue;
             }
             target.hurt(this.damageSources().mobAttack(this), damage);
             ignite(target);
-            Vec3 push = target.position().subtract(this.position());
+            Vec3 push = target.position().subtract(center);
             if (push.lengthSqr() < 1.0E-4D) {
                 push = new Vec3(0.0D, 0.0D, 1.0D);
             }
@@ -581,33 +615,27 @@ public class Scorchback extends Summoned implements SupremeChargeAuraHolder {
         }
         if (this.level() instanceof ServerLevel server) {
             server.sendParticles(ParticleTypes.EXPLOSION,
-                    this.getX(), this.getY() + 0.2D, this.getZ(), 2, radius * 0.4D, 0.1D, radius * 0.4D, 0.0D);
+                    center.x, center.y + 0.2D, center.z, 2, radius * 0.4D, 0.1D, radius * 0.4D, 0.0D);
             server.sendParticles(ParticleTypes.CRIT,
-                    this.getX(), this.getY() + 0.3D, this.getZ(), 40, radius * 0.5D, 0.1D, radius * 0.5D, 0.25D);
+                    center.x, center.y + 0.3D, center.z, 40, radius * 0.5D, 0.1D, radius * 0.5D, 0.25D);
         }
     }
 
     private void tickSlam(int t) {
-        this.emitGroundWave(ScorchbackCombatMath.SLAM_RADIUS, t - SLAM_IMPACT);
-        if (t != SLAM_IMPACT) {
-            return;
-        }
-        this.redstoneSmashFx(ScorchbackCombatMath.SLAM_RADIUS);
-        this.slamGround(ScorchbackCombatMath.SLAM_RADIUS, 16.0F, 0.55D);
-        this.deflectProjectiles(ScorchbackCombatMath.SLAM_RADIUS + 0.5D);
+        groundAttack(t - SLAM_IMPACT, ScorchbackCombatMath.SLAM_RADIUS, 16.0F, 0.55D, true);
     }
 
-    private void emitGroundWave(double maxRadius, int age) {
+    private void emitGroundWave(Vec3 center, double maxRadius, int age) {
         if (age < 0 || age > 6 || age % 2 != 0 || !(this.level() instanceof ServerLevel server)) {
             return;
         }
         double radius = maxRadius * (age + 2.0D) / 8.0D;
         for (int i = 0; i < 16; i++) {
             double angle = Math.PI * 2.0D * i / 16.0D;
-            double x = this.getX() + Math.cos(angle) * radius;
-            double z = this.getZ() + Math.sin(angle) * radius;
+            double x = center.x + Math.cos(angle) * radius;
+            double z = center.z + Math.sin(angle) * radius;
             net.minecraft.world.phys.BlockHitResult floor = server.clip(new net.minecraft.world.level.ClipContext(
-                    new Vec3(x, this.getY() + 0.8D, z), new Vec3(x, this.getY() - 1.5D, z),
+                    new Vec3(x, center.y + 0.8D, z), new Vec3(x, center.y - 1.5D, z),
                     net.minecraft.world.level.ClipContext.Block.COLLIDER,
                     net.minecraft.world.level.ClipContext.Fluid.NONE, this));
             if (floor.getType() == net.minecraft.world.phys.HitResult.Type.MISS) {
@@ -622,14 +650,14 @@ public class Scorchback extends Summoned implements SupremeChargeAuraHolder {
         }
     }
 
-    private void deflectProjectiles(double radius) {
-        AABB area = this.getBoundingBox().inflate(radius);
+    private void deflectProjectiles(Vec3 center, double radius) {
+        AABB area = this.getBoundingBox().move(center.subtract(position())).inflate(radius);
         for (Projectile projectile : this.level().getEntitiesOfClass(Projectile.class, area)) {
             Entity owner = projectile.getOwner();
             if (owner == this || (owner instanceof LivingEntity living && this.isAlliedTo(living))) {
                 continue;
             }
-            Vec3 back = projectile.position().subtract(this.position());
+            Vec3 back = projectile.position().subtract(center);
             if (back.lengthSqr() < 1.0E-4D) {
                 back = new Vec3(0.0D, 1.0D, 0.0D);
             }
@@ -645,6 +673,7 @@ public class Scorchback extends Summoned implements SupremeChargeAuraHolder {
         }
         if (t == CHARGE_GO) {
             this.playSound(GeneratedMod.SCORCHBACK_STEP.get(), 1.4F, 0.8F);
+            this.playSound(GeneratedMod.SCORCHBACK_ATTACK.get(), 1.5F, 0.75F);
             this.burstChargeStart();
         }
         if (t < CHARGE_GO || t >= CHARGE_END) {
@@ -680,7 +709,6 @@ public class Scorchback extends Summoned implements SupremeChargeAuraHolder {
                     ScorchbackCombatMath.CHARGE_KNOCKBACK_LIFT,
                     pushZ / pushDistSqr * ScorchbackCombatMath.CHARGE_KNOCKBACK_SPEED);
             victim.hurtMarked = true;
-            this.playSound(GeneratedMod.SCORCHBACK_ATTACK.get(), 1.5F, 0.75F);
         }
         if ((t - CHARGE_GO) % ScorchbackCombatMath.CHARGE_SPIKE_INTERVAL == 0) {
             this.placeChargeQuills((t - CHARGE_GO) / ScorchbackCombatMath.CHARGE_SPIKE_INTERVAL);
@@ -1079,9 +1107,9 @@ public class Scorchback extends Summoned implements SupremeChargeAuraHolder {
 
     @Override
     public boolean doHurtTarget(Entity target) {
-        if (!this.isBusy() && target instanceof LivingEntity living && this.canAttackTarget(living)) {
-            this.startAction(Action.COMBO);
-            return true;
+        if (!canStartMelee()) return false;
+        if (target instanceof LivingEntity living && this.canAttackTarget(living)) {
+            return tryMelee();
         }
         return super.doHurtTarget(target);
     }
