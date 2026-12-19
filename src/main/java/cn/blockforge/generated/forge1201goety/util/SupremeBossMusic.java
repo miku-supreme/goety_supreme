@@ -73,6 +73,8 @@ public final class SupremeBossMusic {
             playIfPresent(mage, GeneratedMod.POLARGEIST_THEME.get());
         } else if (entity instanceof GreenSmith smith) {
             playIfPresent(smith, GeneratedMod.GREEN_SMITH_THEME.get());
+        } else if (entity instanceof cn.blockforge.generated.goetysupreme.entity.SoarWing wing) {
+            playIfPresent(wing, GeneratedMod.SOAR_WING_THEME.get());
         } else if (entity instanceof WitherWarlord warlord) {
             // 用户口径：黑大帅二阶段不再换曲，全程只用一首主题曲。
             playIfPresent(warlord, GeneratedMod.WARLORD_THEME.get());

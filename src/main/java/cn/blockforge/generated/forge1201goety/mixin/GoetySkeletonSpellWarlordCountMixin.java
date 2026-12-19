@@ -9,7 +9,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import com.Polarice3.Goety.common.magic.SpellStat;
-import com.Polarice3.Goety.common.entities.ally.undead.skeleton.AbstractSkeletonServant;
+import com.Polarice3.Goety.common.entities.ally.undead.skeleton.WitherSkeletonServant;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import com.Polarice3.Goety.utils.BlockFinder;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -97,19 +98,19 @@ public abstract class GoetySkeletonSpellWarlordCountMixin {
         return fallback == null ? origin : fallback;
     }
 
-    /**
-     * Goety 原版把召唤物一律 {@code moveTo(blockPos, 0, 0)}（朝向正南），主人面朝其它方向时
-     * 这四只骷髅就会背对前进方向、看起来像面向主人。阵列启用时改为继承施法者的水平朝向。
-     */
-    @Redirect(method = "SpellResult", at = @At(value = "INVOKE",
-            target = "Lcom/Polarice3/Goety/common/entities/ally/undead/skeleton/AbstractSkeletonServant;m_20035_(Lnet/minecraft/core/BlockPos;FF)V"),
-            remap = false, require = 0)
-    private void goetySupreme$witherSkeletonFacing(AbstractSkeletonServant servant, BlockPos pos,
-            float yaw, float pitch) {
-        if (this.goetySupreme$formationActive && this.goetySupreme$formationCaster != null) {
-            servant.moveTo(pos, this.goetySupreme$formationCaster.getYRot(), 0.0F);
-        } else {
-            servant.moveTo(pos, yaw, pitch);
+    /** 与先锋一样，在 finalizeSpawn 之后设置朝向，保留落地位置与原始强化调用。 */
+    @ModifyArg(method = "SpellResult", at = @At(value = "INVOKE",
+            target = "Lcom/Polarice3/Goety/common/magic/spells/necromancy/SkeletonSpell;buffSummon(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/LivingEntity;I)V"),
+            index = 1, remap = false, require = 1)
+    private LivingEntity goetySupreme$witherSkeletonFacing(LivingEntity summoned) {
+        LivingEntity caster = this.goetySupreme$formationCaster;
+        if (this.goetySupreme$formationActive && caster != null && summoned instanceof WitherSkeletonServant servant) {
+            servant.setYHeadRot(caster.getYHeadRot());
+            servant.setYRot(caster.getYRot());
+            servant.setYBodyRot(caster.getYRot());
+            servant.yHeadRotO = servant.getYHeadRot();
+            servant.yBodyRotO = servant.yRotO = servant.getYRot();
         }
+        return summoned;
     }
 }

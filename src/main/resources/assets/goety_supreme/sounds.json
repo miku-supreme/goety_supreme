@@ -42,6 +42,14 @@
       }
     ]
   },
+  "soar_wing_theme": {
+    "sounds": [
+      {
+        "name": "goety_supreme:soar_wing_theme",
+        "stream": true
+      }
+    ]
+  },
   "warlord_theme": {
     "sounds": [
       {

@@ -73,46 +73,53 @@ public class NightHowlFluteItem extends Item {
         if (!(level instanceof ServerLevel server) || !(entity instanceof Player player)) {
             return stack;
         }
-        if (canSummonHere(server, player)) {
-            Vec3 spawn = player.position().add(0.0D, SPAWN_HEIGHT, 0.0D);
+        int rest = sinceRest(player);
+        String failure = failure(server.dimensionType().hasSkyLight(), server.getSkyDarken(), rest);
+        Vec3 spawn = player.position().add(0.0D, SPAWN_HEIGHT, 0.0D);
+        if (failure == null && !summonSoarWing(server, player, spawn)) failure = "spawn";
+        if (failure == null) {
             server.playSound(null, player.blockPosition(), GeneratedMod.NIGHT_HOWL_FLUTE_SOUND.get(),
                     SoundSource.NEUTRAL, 16.0F, 0.7F);
             server.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,
                     spawn.x, spawn.y + 0.5D, spawn.z,
                     64, 1.6D, 0.9D, 1.6D, 0.04D);
-            summonSoarWing(server, player, spawn);
             if (!player.getAbilities().instabuild) {
                 stack.shrink(1);
             }
         } else {
             player.displayClientMessage(
-                    Component.translatable("item.goety_supreme.night_howl_flute.failure"), true);
+                    Component.translatable("item.goety_supreme.night_howl_flute.failure." + failure,
+                            Math.max(0, rest), NO_SLEEP_TICKS), true);
             server.playSound(null, player.blockPosition(), SoundEvents.FIRE_EXTINGUISH,
                     SoundSource.NEUTRAL, 1.0F, 1.0F);
         }
         return stack;
     }
 
-    /** 夜晚 + 超过三天没睡觉。 */
+    /** 沿用幻翼的天光检查和个人统计，不对主动吹笛额外抽签。 */
     public static boolean canSummonHere(ServerLevel level, Player player) {
-        if (!level.isNight()) {
-            return false;
-        }
-        if (!(player instanceof net.minecraft.server.level.ServerPlayer serverPlayer)) {
-            return false;
-        }
-        int sinceRest = serverPlayer.getStats().getValue(Stats.CUSTOM.get(Stats.TIME_SINCE_REST));
-        return sinceRest >= NO_SLEEP_TICKS;
+        return failure(level.dimensionType().hasSkyLight(), level.getSkyDarken(), sinceRest(player)) == null;
     }
 
-    private static void summonSoarWing(ServerLevel level, Player player, Vec3 spawn) {
+    private static int sinceRest(Player player) {
+        return player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
+                ? serverPlayer.getStats().getValue(Stats.CUSTOM.get(Stats.TIME_SINCE_REST)) : -1;
+    }
+
+    static String failure(boolean skylight, int darkness, int rest) {
+        if (rest < 0) return "stats";
+        if (skylight && darkness < 5) return "night";
+        return rest < NO_SLEEP_TICKS ? "rest" : null;
+    }
+
+    private static boolean summonSoarWing(ServerLevel level, Player player, Vec3 spawn) {
         SoarWing soar = ModEntityTypes.SOAR_WING.get().create(level);
         if (soar == null) {
-            return;
+            return false;
         }
         soar.moveTo(spawn.x, spawn.y, spawn.z, player.getYRot(), 0.0F);
         soar.finalizeSpawn(level, level.getCurrentDifficultyAt(player.blockPosition()),
                 MobSpawnType.MOB_SUMMONED, null, null);
-        level.addFreshEntity(soar);
+        return level.addFreshEntity(soar) && !soar.isRemoved();
     }
 }

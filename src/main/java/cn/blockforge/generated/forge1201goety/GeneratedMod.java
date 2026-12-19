@@ -372,6 +372,9 @@ public final class GeneratedMod {
     public static final RegistryObject<SoundEvent> GREEN_SMITH_THEME = SOUNDS.register("green_smith_theme",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MOD_ID, "green_smith_theme")));
 
+    public static final RegistryObject<SoundEvent> SOAR_WING_THEME = SOUNDS.register("soar_wing_theme",
+            () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MOD_ID, "soar_wing_theme")));
+
     public static final RegistryObject<SoundEvent> WARLORD_THEME = SOUNDS.register("warlord_theme",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MOD_ID, "warlord_theme")));
 
