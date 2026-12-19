@@ -16,7 +16,7 @@ import cn.blockforge.generated.goetysupreme.renderer.MutantEndermanVoidEyeLayer;
 public final class MutantEndermanVoidEyeLayer extends RenderLayer<MutantEnderman, EntityModel<MutantEnderman>> {
     private static final ResourceLocation GLINT =
             ResourceLocation.fromNamespaceAndPath("goety", "textures/entity/enderling/endersent_glint.png");
-    private static final ResourceLocation EYE=ResourceLocation.fromNamespaceAndPath("goety","textures/entity/enderling/endersent_eye.png");
+    private static final ResourceLocation EYE=ResourceLocation.fromNamespaceAndPath("goety_supreme","textures/entity/mutant_chest_void_eye.png");
     private final net.minecraft.client.model.geom.ModelPart eye;
     private net.minecraft.client.model.geom.ModelPart pelvis;
     private EntityModel<?> current;
@@ -35,8 +35,8 @@ public final class MutantEndermanVoidEyeLayer extends RenderLayer<MutantEnderman
         if (!(entity instanceof MutantEndermanServantRenderState state)
                 || !state.hasVoidEyeUpgrade() || entity.isInvisible()) return;
         float time = entity.tickCount + partialTick;
-        getParentModel().renderToBuffer(poses, buffers.getBuffer(RenderType.energySwirl(GLINT,
-                Mth.cos(time * 0.02F) * 3.0F % 1.0F, time * 0.01F % 1.0F)), light,
+        var swirl=RenderType.energySwirl(GLINT,Mth.cos(time * 0.02F) * 3.0F % 1.0F, time * 0.01F % 1.0F);
+        getParentModel().renderToBuffer(poses, buffers.getBuffer(swirl), light,
                 OverlayTexture.NO_OVERLAY, 0.5F, 0.5F, 0.5F, 1.0F);
         // 仅在突变模组的专属渲染器加载。委托模型可能临时换成分身，不能沿用上一次的骨架。
         if(current!=getParentModel()) {
@@ -52,6 +52,7 @@ public final class MutantEndermanVoidEyeLayer extends RenderLayer<MutantEnderman
         poses.pushPose();
         pelvis.translateAndRotate(poses);abdomen.translateAndRotate(poses);abdomen.getChild("chest").translateAndRotate(poses);
         eye.render(poses,buffers.getBuffer(RenderType.entityCutoutNoCull(EYE)),15728640,OverlayTexture.NO_OVERLAY);
+        eye.render(poses,buffers.getBuffer(swirl),light,OverlayTexture.NO_OVERLAY,0.5F,0.5F,0.5F,1.0F);
         poses.popPose();
     }
 }

@@ -35,13 +35,13 @@ public class SoarWingRenderer<T extends SoarWingServant> extends MobRenderer<T, 
     @Override
     protected void setupRotations(T entity, com.mojang.blaze3d.vertex.PoseStack poseStack, float ageInTicks,
             float rotationYaw, float partialTicks) {
-        super.setupRotations(entity, poseStack, ageInTicks, rotationYaw, partialTicks);
+        super.setupRotations(entity, poseStack, ageInTicks, SoarWingFlightView.yaw(entity,partialTicks,rotationYaw), partialTicks);
         poseStack.mulPose(com.mojang.math.Axis.XP.rotationDegrees(pitch(entity, partialTicks)));
     }
 
     /** 插值后的俯仰角（度）：{@code xRotO} → {@code getXRot()}。 */
     private static float pitch(SoarWingServant entity, float partialTicks) {
-        return net.minecraft.util.Mth.lerp(partialTicks, entity.xRotO, entity.getXRot());
+        return SoarWingFlightView.pitch(entity,partialTicks);
     }
 
     @Override
@@ -67,6 +67,10 @@ public class SoarWingRenderer<T extends SoarWingServant> extends MobRenderer<T, 
     public void render(T entity, float entityYaw, float partialTicks,
             com.mojang.blaze3d.vertex.PoseStack poseStack,
             net.minecraft.client.renderer.MultiBufferSource buffer, int packedLight) {
+        var offset=SoarWingFlightView.offset(entity,partialTicks);
+        poseStack.pushPose();
+        try {
+        poseStack.translate(offset.x,offset.y,offset.z);
         super.render(entity, entityYaw, partialTicks, poseStack, buffer, packedLight);
         float auraCenterY = entity.getBbHeight() * 0.35F;
         poseStack.pushPose();
@@ -76,5 +80,6 @@ public class SoarWingRenderer<T extends SoarWingServant> extends MobRenderer<T, 
         SupremeChargeAuraRenderer.render(entity, entity.supremeChargeAura(),
                 partialTicks, poseStack, buffer);
         poseStack.popPose();
+        } finally {poseStack.popPose();}
     }
 }
