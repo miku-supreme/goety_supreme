@@ -71,14 +71,12 @@ public class ReaperSpinRenderer extends EntityRenderer<ReaperSpinEntity> {
         orient(spin,partialTick,poseStack);
         if (spin.level() instanceof net.minecraft.client.multiplayer.ClientLevel level
                 && level==net.minecraft.client.Minecraft.getInstance().level && !spin.isInvisible()) {
-            var camera=new net.minecraft.world.phys.Vec3(new org.joml.Matrix4f(poseStack.last().pose()).invert()
-                .transformPosition(new org.joml.Vector3f()));
             PoseStack local=new PoseStack();
             orient(spin,partialTick,local);
             // 与 LevelRenderer.renderEntity 使用同一对位置，避免网络校正时 xo 与 xOld 不一致。
             Vec3 origin=new Vec3(Mth.lerp(partialTick,spin.xOld,spin.getX()),
                     Mth.lerp(partialTick,spin.yOld,spin.getY()),Mth.lerp(partialTick,spin.zOld,spin.getZ()));
-            AttackTrails.captureSpin(level,spin,this,local.last().pose(),camera,origin);
+            AttackTrails.captureSpin(level,spin,this,local.last().pose(),origin);
         }
         poseStack.mulPose(Axis.ZP.rotationDegrees(FLATTEN_DEGREES));
         poseStack.translate(-ROOT_X-PIVOT_X,-ROOT_Y-PIVOT_Y,-ROOT_Z-PIVOT_Z);
@@ -112,26 +110,41 @@ public class ReaperSpinRenderer extends EntityRenderer<ReaperSpinEntity> {
         return new Vec3(local.transformPosition(point.toVector3f())).add(origin);
     }
 
-    void drawEdges(PoseStack.Pose world,VertexConsumer fx,org.joml.Matrix4f local,Vec3 camera,Vec3 origin) {
-        for(int i=0;i<2;i++) {
-            var last=CombatEdges.Z;
-            net.minecraft.world.phys.Vec3 normal=null;
-            double previous=0;
-            for(int j=0;j<=32;j++) {
-                double t=j/32.0,angle=bladeAngle+i*Math.PI+Math.PI*0.85*(t-1);
-                var radial=new net.minecraft.world.phys.Vec3(Math.sin(angle),0,Math.cos(angle));
-                double width=bladeRadius*0.2*Math.sin(Math.PI*t);
-                var center=radial.scale(bladeRadius);
-                var tangent=new net.minecraft.world.phys.Vec3(radial.z,0,-radial.x);
-                var side=MissilePath.side(tangent,center.subtract(camera),normal);
-                if(j>0){
-                    var left=normal.scale(previous);var right=side.scale(width);
-                    SwingHistory.soulBlade(world,fx,
-                            relative(local,last.subtract(left),origin),relative(local,last.add(left),origin),
-                            relative(local,center.subtract(right),origin),relative(local,center.add(right),origin),1F,1F);
+    private static final ResourceLocation SLASH_TEXTURE = ResourceLocation.fromNamespaceAndPath(
+            GeneratedMod.MOD_ID,"textures/entity/projectiles/slash/1.png");
+    static RenderType slashLayer() {
+        return RenderType.entityTranslucentEmissive(SLASH_TEXTURE,false);
+    }
+
+    void drawEdges(PoseStack.Pose world,VertexConsumer fx,org.joml.Matrix4f local,Vec3 origin,boolean texture) {
+        // 一整圈只采样一次原剑气，保留原双弧的总细分数和最大内外半径。
+        final int segments=2*32, cyan=0x57FFFF;
+        Vec3 inner=null, shoulder=null, edge=null;
+        for(int j=0;j<=segments;j++) {
+            double t=(double)j/segments;
+            double angle=bladeAngle+2*Math.PI*(j==segments ? 0 : t);
+            Vec3 radial=new Vec3(Math.sin(angle),0,Math.cos(angle));
+            // 外锋闭合，内侧随刀尖相位向后拉长。法线仍用世界空间，不跟着镰刀翻转。
+            double width=bladeRadius*0.2;
+            double depth=width*(1+Math.sin(Math.PI*t));
+            Vec3 tip=radial.scale(bladeRadius+width);
+            Vec3 root=relative(local,tip.subtract(radial.scale(depth)),origin);
+            Vec3 outer=relative(local,tip,origin);
+            Vec3 mid=root.lerp(outer,0.8);
+            if(j>0) {
+                if(!texture) {
+                    CombatEdges.band(world,fx,inner,root,shoulder,mid,cyan,cyan,0,1);
+                    CombatEdges.band(world,fx,shoulder,mid,edge,outer,cyan,0xFFFFFF,1,1);
+                } else {
+                    // 贴图第 11～21 行是剑气有效区，原图两侧透明列在刀尖处合缝。
+                    float u=(j-1)/(float)segments,v=(float)t;
+                    ClientMissileEffects.vertex(world,fx,inner,u,22F/32,cyan,0);
+                    ClientMissileEffects.vertex(world,fx,shoulder,u,11F/32,0xFFFFFF,u);
+                    ClientMissileEffects.vertex(world,fx,mid,v,11F/32,0xFFFFFF,v);
+                    ClientMissileEffects.vertex(world,fx,root,v,22F/32,cyan,0);
                 }
-                last=center;normal=side;previous=width;
             }
+            inner=root;shoulder=mid;edge=outer;
         }
     }
 

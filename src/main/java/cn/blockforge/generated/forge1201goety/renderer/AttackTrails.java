@@ -27,12 +27,12 @@ public final class AttackTrails {
     private static final Map<LivingEntity,Dash> running=new IdentityHashMap<>();
     private static final List<Dash> fading=new ArrayList<>();
     private static final List<Edge> blades=new ArrayList<>();
-    private record SpinFrame(ReaperSpinRenderer renderer, org.joml.Matrix4f local, Vec3 camera, Vec3 position) {}
+    private record SpinFrame(ReaperSpinRenderer renderer, org.joml.Matrix4f local, Vec3 position) {}
     private static final Map<ReaperSpinEntity,SpinFrame> spins=new IdentityHashMap<>();
     static void captureSpin(ClientLevel level,ReaperSpinEntity entity,ReaperSpinRenderer renderer,
-                            org.joml.Matrix4f local,Vec3 camera,Vec3 position) {
+                            org.joml.Matrix4f local,Vec3 position) {
         bind(level);
-        spins.put(entity,new SpinFrame(renderer,local,camera,position));
+        spins.put(entity,new SpinFrame(renderer,local,position));
     }
     private record Petals(Vec3 point,float yaw,float pitch,int frame,float radius,float alpha,long born) {}
     private static final List<Petals> petals=new ArrayList<>();
@@ -137,9 +137,8 @@ public final class AttackTrails {
             var entity=entry.getKey();
             if (entity.isRemoved() || entity.isInvisible() || entity.level()!=world) continue;
             var frame=entry.getValue();
-            frame.renderer.drawEdges(ps.last(),out,frame.local,frame.camera,frame.position.subtract(cam));
+            frame.renderer.drawEdges(ps.last(),out,frame.local,frame.position.subtract(cam),false);
         }
-        spins.clear();
         for(var s:sweeps) {
             float weight=1-(clock-s.born+partial)/MissilePath.FADE;
             if(weight<=0 || !event.getFrustum().isVisible(new AABB(s.from,s.end).inflate(0.34)))continue;
@@ -159,6 +158,18 @@ public final class AttackTrails {
         for(var dash:running.values()) drawDash(dash,ps.last(),out,cam,partial);
         for(var dash:fading) drawDash(dash,ps.last(),out,cam,partial);
         buffers.endBatch(ClientMissileEffects.layer());
+        if (!spins.isEmpty()) {
+            var layer=ReaperSpinRenderer.slashLayer();
+            var slash=buffers.getBuffer(layer);
+            for (var entry:spins.entrySet()) {
+                var entity=entry.getKey();
+                if (entity.isRemoved() || entity.isInvisible() || entity.level()!=world) continue;
+                var frame=entry.getValue();
+                frame.renderer.drawEdges(ps.last(),slash,frame.local,frame.position.subtract(cam),true);
+            }
+            buffers.endBatch(layer);
+            spins.clear();
+        }
     }
     private static void drawDash(Dash d,PoseStack.Pose pose,VertexConsumer out,Vec3 cam,float partial){
         float fade=d.track.fade(clock,partial);

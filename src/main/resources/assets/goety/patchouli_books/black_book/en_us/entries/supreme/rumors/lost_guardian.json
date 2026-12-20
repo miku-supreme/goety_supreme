@@ -1,7 +1,7 @@
 {
   "name": "The Lost Guardian",
   "category": "goety:supreme/rumors",
-  "icon": "goety_supreme:sunken_scroll",
+  "icon": "minecraft:prismarine",
   "pages": [
     {
       "type": "patchouli:text",

@@ -45,8 +45,6 @@ public class ReaperSpinEntity extends Projectile {
 
     private static final double RETURN_REACH_SQR = 2.25D;
 
-    private static final double TURN_RATE = 0.28D;
-
     private static final float SPIN_DEGREES_PER_TICK = 72.0F;
 
     private static final int SHOCKWAVE_POTENCY = 1;
@@ -180,7 +178,10 @@ public class ReaperSpinEntity extends Projectile {
     private void tickFlight() {
         if (this.returning) {
             Entity owner = this.getOwner();
-            if (owner != null && this.distanceToSqr(owner) < RETURN_REACH_SQR) {
+            // 返程瞄准躯干，不能只检测脚底，否则高个投掷者的回收点可能永远够不到。
+            Vec3 aim = aimPoint();
+            if (owner != null && (this.distanceToSqr(owner) < RETURN_REACH_SQR
+                    || aim != null && position().distanceToSqr(aim) < RETURN_REACH_SQR)) {
                 this.fadeOut();
                 return;
             }
@@ -193,7 +194,8 @@ public class ReaperSpinEntity extends Projectile {
         if(!next.equals(getDeltaMovement()))hurtMarked=true;
         this.setDeltaMovement(next);
 
-        if (next.lengthSqr() > 1.0E-6D) {
+        // 返程只反转位移，不让速度方向带着刀盘再翻转半圈。
+        if (!returning && next.lengthSqr() > 1.0E-6D) {
             double horiz = Math.sqrt(next.x * next.x + next.z * next.z);
             this.yRotO = this.getYRot();
             this.xRotO = this.getXRot();
@@ -203,12 +205,16 @@ public class ReaperSpinEntity extends Projectile {
 
         Vec3 from = this.position();
         Vec3 to = from.add(next);
-        BlockHitResult hit = this.level().clip(new ClipContext(from, to,
-                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
-        if (hit.getType() == HitResult.Type.BLOCK) {
-            if (!this.returning) {
+        if (!returning) {
+            BlockHitResult hit = this.level().clip(new ClipContext(from, to,
+                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
+            if (hit.getType() == HitResult.Type.BLOCK) {
                 this.returning = true;
-                return;
+                if (aimPoint() == null) return;
+                next = steer(next);
+                setDeltaMovement(next);
+                hurtMarked = true;
+                to = from.add(next);
             }
         }
         this.setPos(to.x, to.y, to.z);
@@ -227,16 +233,8 @@ public class ReaperSpinEntity extends Projectile {
             return current.lengthSqr() > 1.0E-6D ? current.normalize().scale(this.speed)
                     : this.getLookAngle().scale(this.speed);
         }
-        desired = desired.normalize().scale(this.speed);
-        Vec3 blended;
-        if (current.lengthSqr() < 1.0E-6D) {
-            blended = desired;
-        } else {
-            blended = cn.blockforge.generated.goetysupreme.util.HomingTurn.limit(
-                    current, desired, cn.blockforge.generated.goetysupreme.util.HomingTurn.DEGREES_PER_TICK);
-            blended = blended.lengthSqr() < 1.0E-6D ? desired : blended.normalize();
-        }
-        return blended.scale(this.speed);
+        // 高速返程最后一步止于投掷者，避免越过回收点后往复振荡。
+        return desired.lengthSqr() <= speed * speed ? desired : desired.normalize().scale(speed);
     }
 
     @Nullable
