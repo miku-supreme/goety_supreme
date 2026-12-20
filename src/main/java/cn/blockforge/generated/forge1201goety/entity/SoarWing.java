@@ -82,6 +82,10 @@ public class SoarWing extends SoarWingServant implements Enemy {
                 1));
         this.dropStack(new net.minecraft.world.item.ItemStack(
                 cn.blockforge.generated.goetysupreme.GeneratedMod.SOAR_WING_FANG.get(), 2));
+        if (recentlyHit && this.random.nextFloat() < 0.25F) {
+            this.dropStack(new net.minecraft.world.item.ItemStack(
+                    cn.blockforge.generated.goetysupreme.GeneratedMod.MUSIC_DISC_SOAR_WING_THEME.get()));
+        }
     }
 
     private void dropStack(net.minecraft.world.item.ItemStack stack) {

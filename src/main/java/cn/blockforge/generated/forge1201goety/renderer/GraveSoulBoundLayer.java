@@ -61,9 +61,10 @@ public final class GraveSoulBoundLayer extends RenderLayer<GraveGolem, GraveGole
             enchantedModel.setupAnim(entity, swing, swingAmount, age, yaw, pitch);
             ModelPart[] enchantedHead = headChain(enchantedModel);
             enchantedHead[enchantedHead.length - 1].visible = false;
-            enchantedModel.renderToBuffer(pose, buffers.getBuffer(RenderType.energySwirl(
+            var swirl = buffers.getBuffer(DecalSwirl.layer(
                     ENCHANTMENT, net.minecraft.util.Mth.cos(time * 0.02F) * 3.0F % 1.0F,
-                    time * 0.01F % 1.0F)), light, OverlayTexture.NO_OVERLAY,
+                    time * 0.01F % 1.0F));
+            enchantedModel.renderToBuffer(pose, MaskedSwirl.wrap(swirl, getTextureLocation(entity)), light, OverlayTexture.NO_OVERLAY,
                     0.5F, 0.5F, 0.5F, 1.0F);
         }
         pose.pushPose();

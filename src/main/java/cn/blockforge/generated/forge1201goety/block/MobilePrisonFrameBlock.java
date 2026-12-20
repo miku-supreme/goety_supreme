@@ -85,7 +85,8 @@ public final class MobilePrisonFrameBlock extends Block {
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         int part = state.getValue(PART);
         boolean doorOpen = isDoorPart(part) && state.getValue(DOOR) > 0;
-        return doorShape(part, doorOpen, state.getValue(FACING));
+        // 固定框仍由原版拾取；外伸的活动门扇按门轴逆旋转射线单独检测，不能用碰撞近似框挡住缝隙。
+        return MobilePrisonBlock.clippedCollision(part, doorOpen, state.getValue(FACING));
     }
 
     @Override
@@ -93,7 +94,7 @@ public final class MobilePrisonFrameBlock extends Block {
             CollisionContext context) {
         int part = state.getValue(PART);
         boolean doorOpen = isDoorPart(part) && state.getValue(DOOR) > 0;
-        return doorShape(part, doorOpen, state.getValue(FACING));
+        return collisionOnly(part, doorOpen, state.getValue(FACING));
     }
 
     @Override
@@ -119,7 +120,7 @@ public final class MobilePrisonFrameBlock extends Block {
     private static final float[][] DOOR_LEAF_TOP = {
             {1.0F, 0.0F, -8.0F, 4.0F, 16.0F, 3.0F}};
 
-    private static VoxelShape doorShape(int part, boolean doorOpen, Direction facing) {
+    private static VoxelShape collisionOnly(int part, boolean doorOpen, Direction facing) {
         VoxelShape shape = MobilePrisonBlock.clippedCollision(part, doorOpen, facing);
         if (!doorOpen) {
             return shape;

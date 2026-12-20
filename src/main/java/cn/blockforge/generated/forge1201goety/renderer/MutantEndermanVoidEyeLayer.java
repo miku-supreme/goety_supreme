@@ -52,7 +52,8 @@ public final class MutantEndermanVoidEyeLayer extends RenderLayer<MutantEnderman
         poses.pushPose();
         pelvis.translateAndRotate(poses);abdomen.translateAndRotate(poses);abdomen.getChild("chest").translateAndRotate(poses);
         eye.render(poses,buffers.getBuffer(RenderType.entityCutoutNoCull(EYE)),15728640,OverlayTexture.NO_OVERLAY);
-        eye.render(poses,buffers.getBuffer(swirl),light,OverlayTexture.NO_OVERLAY,0.5F,0.5F,0.5F,1.0F);
+        var eyeSwirl = DecalSwirl.layer(GLINT, Mth.cos(time * 0.02F) * 3.0F % 1.0F, time * 0.01F % 1.0F);
+        eye.render(poses,MaskedSwirl.wrap(buffers.getBuffer(eyeSwirl),EYE),light,OverlayTexture.NO_OVERLAY,0.5F,0.5F,0.5F,1.0F);
         poses.popPose();
     }
 }

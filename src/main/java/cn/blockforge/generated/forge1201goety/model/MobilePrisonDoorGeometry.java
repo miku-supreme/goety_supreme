@@ -27,10 +27,20 @@ public final class MobilePrisonDoorGeometry implements IGeometryLoader<ElementsM
         var pivot=json.getAsJsonArray("hinge");
         var origin=new Vector3f(pivot.get(0).getAsFloat(),pivot.get(1).getAsFloat(),pivot.get(2).getAsFloat()).div(16);
         var rotation=new BlockElementRotation(origin,Direction.Axis.Y,json.get("stage").getAsInt()*90F/8,false);
+        var boxes=new ArrayList<net.minecraft.world.phys.AABB>();
         for(var value:json.getAsJsonArray("parts")){
             BlockElement part=context.deserialize(value,BlockElement.class);
-            elements.add(value.getAsJsonObject().has("leaf")
+            boolean leaf=value.getAsJsonObject().has("leaf");
+            if (leaf && json.has("pick_segment")) {
+                boxes.add(new net.minecraft.world.phys.AABB(part.from.x/16,part.from.y/16,part.from.z/16,
+                        part.to.x/16,part.to.y/16,part.to.z/16));
+            }
+            elements.add(leaf
                     ?new BlockElement(part.from,part.to,part.faces,rotation,part.shade):part);
+        }
+        if (json.has("pick_segment")) {
+            PrisonDoorPick.register(json.get("pick_segment").getAsInt(),
+                    new net.minecraft.world.phys.Vec3(origin.x,origin.y,origin.z),boxes);
         }
         return new ElementsModel(elements);
     }

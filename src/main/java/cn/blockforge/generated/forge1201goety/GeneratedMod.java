@@ -760,6 +760,11 @@ public final class GeneratedMod {
             () -> new MusicDiscItem(DISC_COMPARATOR_OUTPUT, GREEN_SMITH_THEME,
                     musicDiscProperties(), 129 * 20));
 
+    public static final RegistryObject<Item> MUSIC_DISC_SOAR_WING_THEME = ITEMS.register(
+            "music_disc_soar_wing_theme",
+            () -> new MusicDiscItem(DISC_COMPARATOR_OUTPUT, SOAR_WING_THEME,
+                    musicDiscProperties(), 2018)); // 原曲 100.872 秒，向上取整到游戏刻
+
     public static final RegistryObject<Item> MUSIC_DISC_WARLORD_THEME = ITEMS.register(
             "music_disc_warlord_theme",
             () -> new MusicDiscItem(DISC_COMPARATOR_OUTPUT, WARLORD_THEME,

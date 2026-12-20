@@ -113,7 +113,7 @@ public final class PrismarineSoldierRenderer extends MobRenderer<PrismarineSoldi
             pose.translate(0.0F, 0.01F, 0.0F);
             // 在本体基础上保留原有3%外扩，避免两层完全共面。
             pose.scale(SHELL_SCALE, SHELL_SCALE, SHELL_SCALE);
-            this.getParentModel().renderToBuffer(pose, consumer, light, OverlayTexture.NO_OVERLAY,
+            this.getParentModel().renderToBuffer(pose, MaskedSwirl.wrap(consumer, TEXTURE), light, OverlayTexture.NO_OVERLAY,
                     pulse, pulse, pulse, 1.0F);
             pose.popPose();
         }
