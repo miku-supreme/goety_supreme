@@ -27,6 +27,13 @@ public final class AttackTrails {
     private static final Map<LivingEntity,Dash> running=new IdentityHashMap<>();
     private static final List<Dash> fading=new ArrayList<>();
     private static final List<Edge> blades=new ArrayList<>();
+    private record SpinFrame(ReaperSpinRenderer renderer, org.joml.Matrix4f local, Vec3 camera, Vec3 position) {}
+    private static final Map<ReaperSpinEntity,SpinFrame> spins=new IdentityHashMap<>();
+    static void captureSpin(ClientLevel level,ReaperSpinEntity entity,ReaperSpinRenderer renderer,
+                            org.joml.Matrix4f local,Vec3 camera,Vec3 position) {
+        bind(level);
+        spins.put(entity,new SpinFrame(renderer,local,camera,position));
+    }
     private record Petals(Vec3 point,float yaw,float pitch,int frame,float radius,float alpha,long born) {}
     private static final List<Petals> petals=new ArrayList<>();
     @SubscribeEvent public static void vanish(net.minecraftforge.event.entity.EntityLeaveLevelEvent event) {
@@ -52,7 +59,7 @@ public final class AttackTrails {
     }
     private static void bind(ClientLevel level) {
         if(world==level) return;
-        SwingHistory.clear();running.clear();fading.clear();blades.clear();petals.clear();sweeps.clear();slashes.clear();world=level;clock=0;
+        SwingHistory.clear();spins.clear();running.clear();fading.clear();blades.clear();petals.clear();sweeps.clear();slashes.clear();world=level;clock=0;
     }
     @SubscribeEvent public static void leave(LevelEvent.Unload event){if(event.getLevel()==world) bind(null);}
     @SubscribeEvent public static void join(EntityJoinLevelEvent event){
@@ -113,8 +120,9 @@ public final class AttackTrails {
         petals.removeIf(e->clock-e.born>=MissilePath.FADE);
     }
     @SubscribeEvent public static void render(RenderLevelStageEvent event){
+        if(event.getStage()==RenderLevelStageEvent.Stage.AFTER_SKY) spins.clear();
         if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES || world==null || world!=Minecraft.getInstance().level
-                || running.isEmpty() && fading.isEmpty() && blades.isEmpty() && sweeps.isEmpty() && petals.isEmpty() && SwingHistory.empty())return;
+                || running.isEmpty() && fading.isEmpty() && blades.isEmpty() && sweeps.isEmpty() && petals.isEmpty() && SwingHistory.empty() && spins.isEmpty())return;
         var ps=event.getPoseStack();var buffers=Minecraft.getInstance().renderBuffers().bufferSource();
         for(var p:petals){
             var at=p.point.subtract(event.getCamera().getPosition());float w=1-(clock-p.born+event.getPartialTick())/MissilePath.FADE;
@@ -125,6 +133,13 @@ public final class AttackTrails {
         }
         var out=ClientMissileEffects.effects(buffers);var cam=event.getCamera().getPosition();float partial=event.getPartialTick();
         SwingHistory.draw(ps.last(),out,cam,partial);
+        for (var entry:spins.entrySet()) {
+            var entity=entry.getKey();
+            if (entity.isRemoved() || entity.isInvisible() || entity.level()!=world) continue;
+            var frame=entry.getValue();
+            frame.renderer.drawEdges(ps.last(),out,frame.local,frame.camera,frame.position.subtract(cam));
+        }
+        spins.clear();
         for(var s:sweeps) {
             float weight=1-(clock-s.born+partial)/MissilePath.FADE;
             if(weight<=0 || !event.getFrustum().isVisible(new AABB(s.from,s.end).inflate(0.34)))continue;

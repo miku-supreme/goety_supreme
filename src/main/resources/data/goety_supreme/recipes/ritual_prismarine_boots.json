@@ -1,6 +1,7 @@
 {
   "type": "goety:ritual",
   "ritual_type": "goety:craft",
+  "research": "sunken",
   "craftType": "deep",
   "activation_item": {
     "item": "minecraft:iron_boots"

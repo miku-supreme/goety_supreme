@@ -11,6 +11,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 import cn.blockforge.generated.goetysupreme.GeneratedMod;
 import cn.blockforge.generated.goetysupreme.renderer.ReaperBladeRenderer;
 import cn.blockforge.generated.goetysupreme.model.ReaperScytheModel;
@@ -67,6 +68,32 @@ public class ReaperSpinRenderer extends EntityRenderer<ReaperSpinEntity> {
     public void render(ReaperSpinEntity spin, float entityYaw, float partialTick, PoseStack poseStack,
             MultiBufferSource bufferSource, int packedLight) {
         poseStack.pushPose();
+        orient(spin,partialTick,poseStack);
+        if (spin.level() instanceof net.minecraft.client.multiplayer.ClientLevel level
+                && level==net.minecraft.client.Minecraft.getInstance().level && !spin.isInvisible()) {
+            var camera=new net.minecraft.world.phys.Vec3(new org.joml.Matrix4f(poseStack.last().pose()).invert()
+                .transformPosition(new org.joml.Vector3f()));
+            PoseStack local=new PoseStack();
+            orient(spin,partialTick,local);
+            // 与 LevelRenderer.renderEntity 使用同一对位置，避免网络校正时 xo 与 xOld 不一致。
+            Vec3 origin=new Vec3(Mth.lerp(partialTick,spin.xOld,spin.getX()),
+                    Mth.lerp(partialTick,spin.yOld,spin.getY()),Mth.lerp(partialTick,spin.zOld,spin.getZ()));
+            AttackTrails.captureSpin(level,spin,this,local.last().pose(),camera,origin);
+        }
+        poseStack.mulPose(Axis.ZP.rotationDegrees(FLATTEN_DEGREES));
+        poseStack.translate(-ROOT_X-PIVOT_X,-ROOT_Y-PIVOT_Y,-ROOT_Z-PIVOT_Z);
+        VertexConsumer consumer = bufferSource.getBuffer(RenderType.entityTranslucentEmissive(TEXTURE,false));
+        this.model.setupAnim(spin, 0.0F, 0.0F, spin.tickCount + partialTick, 0.0F, 0.0F);
+        this.model.renderToBuffer(poseStack, consumer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
+                1.0F, 1.0F, 1.0F, ALPHA);
+        VertexConsumer glow = bufferSource.getBuffer(RenderType.eyes(TEXTURE));
+        this.model.renderToBuffer(poseStack, glow, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
+                GLOW_R, GLOW_G, GLOW_B, 1.0F);
+        poseStack.popPose();
+        super.render(spin, entityYaw, partialTick, poseStack, bufferSource, packedLight);
+    }
+
+    private static void orient(ReaperSpinEntity spin,float partialTick,PoseStack poseStack) {
         float yaw = 180.0F - Mth.lerp(partialTick, spin.yRotO, spin.getYRot());
         float pitch = Mth.lerp(partialTick, spin.xRotO, spin.getXRot());
         poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
@@ -78,10 +105,14 @@ public class ReaperSpinRenderer extends EntityRenderer<ReaperSpinEntity> {
         if (widthScale != 1.0F) {
             poseStack.scale(widthScale, 1.0F, widthScale);
         }
-        // 两道刃光和模型共享翻转、旋转轴及宽度；移回枢轴后再压平模型。
-        var camera=new net.minecraft.world.phys.Vec3(new org.joml.Matrix4f(poseStack.last().pose()).invert()
-                .transformPosition(new org.joml.Vector3f()));
-        var fx=ClientMissileEffects.effects(bufferSource);
+    }
+
+    // 局部变换仅作用于位置；颜色和法线与渡魂之镰共用世界阶段的 Pose。
+    private static Vec3 relative(org.joml.Matrix4f local,Vec3 point,Vec3 origin) {
+        return new Vec3(local.transformPosition(point.toVector3f())).add(origin);
+    }
+
+    void drawEdges(PoseStack.Pose world,VertexConsumer fx,org.joml.Matrix4f local,Vec3 camera,Vec3 origin) {
         for(int i=0;i<2;i++) {
             var last=CombatEdges.Z;
             net.minecraft.world.phys.Vec3 normal=null;
@@ -95,23 +126,13 @@ public class ReaperSpinRenderer extends EntityRenderer<ReaperSpinEntity> {
                 var side=MissilePath.side(tangent,center.subtract(camera),normal);
                 if(j>0){
                     var left=normal.scale(previous);var right=side.scale(width);
-                    SwingHistory.soulBlade(poseStack.last(),fx,last.subtract(left),last.add(left),
-                            center.subtract(right),center.add(right),1F,1F);
+                    SwingHistory.soulBlade(world,fx,
+                            relative(local,last.subtract(left),origin),relative(local,last.add(left),origin),
+                            relative(local,center.subtract(right),origin),relative(local,center.add(right),origin),1F,1F);
                 }
                 last=center;normal=side;previous=width;
             }
         }
-        poseStack.mulPose(Axis.ZP.rotationDegrees(FLATTEN_DEGREES));
-        poseStack.translate(-ROOT_X-PIVOT_X,-ROOT_Y-PIVOT_Y,-ROOT_Z-PIVOT_Z);
-        VertexConsumer consumer = bufferSource.getBuffer(RenderType.entityTranslucentEmissive(TEXTURE,false));
-        this.model.setupAnim(spin, 0.0F, 0.0F, spin.tickCount + partialTick, 0.0F, 0.0F);
-        this.model.renderToBuffer(poseStack, consumer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
-                1.0F, 1.0F, 1.0F, ALPHA);
-        VertexConsumer glow = bufferSource.getBuffer(RenderType.eyes(TEXTURE));
-        this.model.renderToBuffer(poseStack, glow, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
-                GLOW_R, GLOW_G, GLOW_B, 1.0F);
-        poseStack.popPose();
-        super.render(spin, entityYaw, partialTick, poseStack, bufferSource, packedLight);
     }
 
     @Override

@@ -78,8 +78,7 @@ public class SoarWing extends SoarWingServant implements Enemy {
                 2 + this.random.nextInt(5)));
         this.dropStack(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BONE,
                 4 + this.random.nextInt(5)));
-        this.dropStack(new net.minecraft.world.item.ItemStack(com.Polarice3.Goety.common.items.ModItems.TREASURE_POUCH.get(),
-                1));
+        // 宝藏袋由敌对凌翅的战利品表按玩家击杀条件发放。
         this.dropStack(new net.minecraft.world.item.ItemStack(
                 cn.blockforge.generated.goetysupreme.GeneratedMod.SOAR_WING_FANG.get(), 2));
         if (recentlyHit && this.random.nextFloat() < 0.25F) {

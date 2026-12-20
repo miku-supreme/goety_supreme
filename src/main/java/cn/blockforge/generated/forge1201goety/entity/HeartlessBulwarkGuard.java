@@ -44,6 +44,8 @@ public class HeartlessBulwarkGuard extends AbstractBulwarkGuard implements Enemy
         for (int i = 0; i < count; i++) {
             this.spawnAtLocation(new ItemStack(GeneratedMod.HEARTLESS_TOKEN.get()));
         }
+        int scrap = random.nextInt(2) + cn.blockforge.generated.goetysupreme.util.BossLootBonus.roll(random,looting,0);
+        if (scrap>0) spawnAtLocation(new ItemStack(Items.NETHERITE_SCRAP,scrap));
     }
 
     @Override

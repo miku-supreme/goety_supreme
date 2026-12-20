@@ -1227,6 +1227,7 @@ public final class GeneratedMod {
         BLOCKS.register(bus);
         BLOCK_ENTITY_TYPES.register(bus);
         RECIPE_SERIALIZERS.register(bus);
+        cn.blockforge.generated.goetysupreme.util.BossLootBonus.FUNCTIONS.register(bus);
         ModEntityTypes.ENTITY_TYPES.register(bus);
         if (JerotesVillageCompat.isJerotesVillageLoaded()) {
             LOGGER.info("[goety_supreme] 已检测到 jerotesvillage：J 村联动仆从 / 聚晶 / 刷怪蛋正常注册。");

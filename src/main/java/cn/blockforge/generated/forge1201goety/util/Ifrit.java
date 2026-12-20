@@ -616,6 +616,21 @@ public class Ifrit extends net.minecraft.world.entity.monster.Monster {
         }
     }
 
+    @Override
+    protected void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
+        super.dropCustomDeathLoot(source,looting,recentlyHit);
+        if (isClone() || level().isClientSide) return;
+        int rods=4+random.nextInt(5)+BossLootBonus.roll(random,looting,1);
+        int scrap=2+random.nextInt(3)+BossLootBonus.roll(random,looting,0);
+        spawnAtLocation(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BLAZE_ROD,rods));
+        spawnAtLocation(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NETHERITE_SCRAP,scrap));
+    }
+
+    @Override
+    protected void dropFromLootTable(DamageSource source, boolean recentlyHit) {
+        if (!isClone()) super.dropFromLootTable(source,recentlyHit);
+    }
+
     private void dropInfernalMask() {
         if (this.isClone() || this.infernalMaskDropped) {
             return;
