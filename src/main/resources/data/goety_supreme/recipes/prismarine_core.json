@@ -1,22 +1,24 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "pattern": [
-    "SPS",
-    "PHP",
-    "SPS"
+  "type": "goety:ritual",
+  "ritual_type": "goety:craft",
+  "craftType": "deep",
+  "research": "sunken",
+  "activation_item": { "item": "minecraft:heart_of_the_sea" },
+  "soulCost": 1,
+  "duration": 15,
+  "ingredients": [
+    { "item": "minecraft:prismarine_bricks" },
+    { "item": "minecraft:prismarine_bricks" },
+    { "item": "minecraft:prismarine_bricks" },
+    { "item": "minecraft:prismarine_bricks" },
+    { "item": "minecraft:sea_lantern" },
+    { "item": "minecraft:sea_lantern" },
+    { "item": "minecraft:sea_lantern" },
+    { "item": "minecraft:sea_lantern" },
+    { "item": "minecraft:diamond" },
+    { "item": "minecraft:diamond" }
   ],
-  "key": {
-    "S": {
-      "item": "minecraft:sea_lantern"
-    },
-    "P": {
-      "item": "minecraft:prismarine_bricks"
-    },
-    "H": {
-      "item": "minecraft:heart_of_the_sea"
-    }
-  },
   "result": {
-    "item": "goety_supreme:prismarine_core"
+    "item": "goety_supreme:prismarine_core", "count": 1
   }
 }

@@ -1,11 +1,12 @@
 {
+  "advancement": "goety_supreme:read_sunken_scroll",
   "name": "Prismarine Soldier",
   "icon": "minecraft:sea_lantern",
   "category": "goety:supreme/servants",
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "The Drowned Scroll tells of a people made of prismarine who sank beneath the waves with their temple. Its records let you shape golems in their likeness. Their bodies resist magic and are especially resistant to lightning, which can even charge them."
+      "text": "The Sunken Scroll tells of a people made of prismarine who sank beneath the waves with their temple. Its records let you shape golems in their likeness. Their bodies resist magic and are especially resistant to lightning, which can even charge them."
     },
     {
       "type": "patchouli:entity",

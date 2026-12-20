@@ -1,5 +1,7 @@
 package cn.blockforge.generated.goetysupreme.model;
 
+import cn.blockforge.generated.goetysupreme.compat.JvillageGuard;
+
 import net.minecraft.client.model.AnimationUtils;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.PlayerModel;
@@ -14,7 +16,6 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ShieldItem;
 import net.minecraft.world.item.SwordItem;
-import net.minecraft.world.item.UseAnim;
 import cn.blockforge.generated.goetysupreme.entity.AbstractSerpon;
 import cn.blockforge.generated.goetysupreme.GeneratedMod;
 import cn.blockforge.generated.goetysupreme.renderer.JavelinThrowPose;
@@ -63,13 +64,11 @@ public class SerponColonialSoldierModel<T extends AbstractSerpon>
 
         applySerponLegs(limbSwing, limbSwingAmount);
 
-        if (isShieldUp(entity)) {
-            ModelPart offHand = entity.getMainArm() == HumanoidArm.RIGHT ? this.leftArm : this.rightArm;
-            poseBlockingArm(offHand, false);
-        }
-        if (isTwoHandedBlockUp(entity)) {
-            ModelPart mainArm = entity.getMainArm() == HumanoidArm.RIGHT ? this.rightArm : this.leftArm;
-            poseBlockingArm(mainArm, false);
+        if ((entity.isUsingItem() && entity.getUseItem().getItem() instanceof ShieldItem)
+                || (entity.supportsTwoHandedBlock() && JvillageGuard.weaponUp(entity))) {
+            poseBlockingArm(JvillageGuard.poseLeft(entity) ? this.leftArm : this.rightArm, false);
+        } else if (isShieldUp(entity)) {
+            poseBlockingArm(entity.getMainArm() == HumanoidArm.RIGHT ? this.leftArm : this.rightArm, false);
         }
         if (holdsHighGuardSword(entity)) {
             ModelPart mainArm = entity.getMainArm() == HumanoidArm.RIGHT ? this.rightArm : this.leftArm;
@@ -113,15 +112,6 @@ public class SerponColonialSoldierModel<T extends AbstractSerpon>
         return entity.hasSpikedShieldInOffhand()
                 && (entity.getUseItem().getItem() instanceof ShieldItem
                         || entity.getBlockTicks() > 0);
-    }
-
-    private static boolean isTwoHandedBlockUp(AbstractSerpon entity) {
-        return entity.supportsTwoHandedBlock()
-                && entity.isUsingItem()
-                && entity.getTarget() != null
-                && entity.getOffhandItem().isEmpty()
-                && entity.getUseItem().getUseAnimation() == UseAnim.BLOCK
-                && entity.attackAnim <= 0.0F;
     }
 
     private boolean holdsHighGuardSword(AbstractSerpon entity) {

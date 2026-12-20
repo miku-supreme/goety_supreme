@@ -4,6 +4,7 @@
   "activation_item": {
     "item": "jerotesvillage:serpon_credential"
   },
+  "research": "bygone",
   "craftType": "expert_nether",
   "entity_to_summon": "goety_supreme:serpon_combat_executer",
   "soulCost": 500,

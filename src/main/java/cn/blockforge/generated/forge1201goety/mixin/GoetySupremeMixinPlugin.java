@@ -116,6 +116,14 @@ public final class GoetySupremeMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.endsWith(".JvillageStabilizerMixin")) {
+            return classPresent("com.jerotes.jerotes.entity.Interface.WizardEntity")
+                    && classPresent("com.jerotes.jerotesvillage.spell.OtherSpellType");
+        }
+        if (mixinClassName.endsWith(".JvillageShieldMixin") || mixinClassName.endsWith(".JvillageMeleeWearMixin")) {
+            return classPresent("com.jerotes.jerotes.entity.Interface.UseShieldEntity")
+                    && classPresent("com.jerotes.jerotesvillage.entity.Monster.Resurrecter.ResurrecterEntity");
+        }
         if (mixinClassName.endsWith(".MaxJarJeiMixin")) {
             return classPresent("mezz.jei.api.gui.builder.IRecipeSlotBuilder") && classPresent(targetClassName);
         }

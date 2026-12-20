@@ -1,5 +1,7 @@
 package cn.blockforge.generated.goetysupreme.entity;
 
+import cn.blockforge.generated.goetysupreme.compat.JvillageGuard;
+
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -29,7 +31,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.CrossbowItem;
@@ -39,15 +40,11 @@ import net.minecraft.world.item.ShieldItem;
 import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.registries.ForgeRegistries;
 import cn.blockforge.generated.goetysupreme.config.JerotesVillageServantConfig;
 import cn.blockforge.generated.goetysupreme.ai.JerotesAllyHelpGoal;
 import cn.blockforge.generated.goetysupreme.ai.JerotesRangedWeaponGoal;
 import cn.blockforge.generated.goetysupreme.entity.AbstractJerotesServant;
-import cn.blockforge.generated.goetysupreme.entity.AbstractSedimentServant;
-import cn.blockforge.generated.goetysupreme.entity.AbstractSerpon;
-import cn.blockforge.generated.goetysupreme.spell.AnimatedIronSummonSpell;
 import cn.blockforge.generated.goetysupreme.compat.JerotesBreakRules;
 import cn.blockforge.generated.goetysupreme.util.RingServantGear;
 import cn.blockforge.generated.goetysupreme.util.GoetyStaffGuard;
@@ -56,7 +53,7 @@ import cn.blockforge.generated.goetysupreme.entity.SecondRounderAnimatedArmorSer
 import cn.blockforge.generated.goetysupreme.util.ServantArmorTrims;
 import cn.blockforge.generated.goetysupreme.util.ServantFeedHeal;
 
-public class SecondRounderAnimatedArmorServant extends AbstractJerotesServant {
+public class SecondRounderAnimatedArmorServant extends AbstractJerotesServant implements JvillageGuard.Member {
 
     private static final TagKey<DamageType> JEROTES_IS_PSYCHIC = TagKey.create(
             Registries.DAMAGE_TYPE, ResourceLocation.fromNamespaceAndPath("jerotes", "is_psychic"));
@@ -107,14 +104,14 @@ public class SecondRounderAnimatedArmorServant extends AbstractJerotesServant {
     @Override
     public void registerCombatGoals() {
         this.goalSelector.addGoal(1, new JerotesRangedWeaponGoal(this));
-        this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.2D, true) {
+        this.goalSelector.addGoal(2, JvillageGuard.melee(this,1.25D,new MeleeAttackGoal(this, 1.2D, true) {
             @Override
             public double getAttackReachSqr(LivingEntity target) {
                 double reach = (getBbWidth() + target.getBbWidth()) / 2.0D
                         + (Math.sqrt(2.04D) - 0.6D) + 0.5D;
                 return reach * reach;
             }
-        });
+        }));
     }
 
     @Override
@@ -151,7 +148,6 @@ public class SecondRounderAnimatedArmorServant extends AbstractJerotesServant {
             return;
         }
         tickSittingPose();
-        tickShieldUse();
         tickEmptyArmorDestroy();
         if (!isInSittingPose() && getLightLevelDependentMagicValue() > 0.5F) {
             this.noActionTime = (int) ((double) this.noActionTime + 1.1D);
@@ -159,75 +155,43 @@ public class SecondRounderAnimatedArmorServant extends AbstractJerotesServant {
         if (shieldCooldown > 0) {
             --shieldCooldown;
         }
+        JvillageGuard.tick(this);
     }
 
-    @Override
-    public boolean hurt(DamageSource source, float amount) {
-        if (!level().isClientSide() && amount > 0.0F && isAlive() && !isInvulnerableTo(source)
-                && shieldCooldown <= 0 && isUsingItem() && isShield(getUseItem())
-                && canBlockWithShield(source)) {
-            if (source.getDirectEntity() instanceof LivingEntity attacker && attacker != this) {
-                rollShieldBreak(attacker);
-            }
-            hurtCurrentlyUsedShield(amount);
-            playSound(SoundEvents.SHIELD_BLOCK, 1.0F, 0.8F + this.random.nextFloat() * 0.4F);
-            return false;
-        }
-        return super.hurt(source, amount);
+    public boolean isDamageSourceBlocks(DamageSource source) {
+        return JvillageGuard.frontal(this,source,calculateViewVector(0F,getYHeadRot()));
     }
 
-    private boolean canBlockWithShield(DamageSource source) {
-        if (source.is(DamageTypeTags.BYPASSES_SHIELD)) {
-            return false;
-        }
-        if (source.getDirectEntity() instanceof AbstractArrow arrow && arrow.getPierceLevel() > 0) {
-            return false;
-        }
-        Vec3 sourcePos = source.getSourcePosition();
-        if (sourcePos == null) {
-            return false;
-        }
-        Vec3 facing = this.getViewVector(1.0F);
-        Vec3 toSource = sourcePos.vectorTo(this.position());
-        toSource = new Vec3(toSource.x, 0.0D, toSource.z);
-        if (toSource.lengthSqr() < 1.0E-6D) {
-            return false;
-        }
-        Vec3 flatFacing = new Vec3(facing.x, 0.0D, facing.z);
-        return toSource.normalize().dot(flatFacing) < 0.0D;
-    }
-
-    private void rollShieldBreak(LivingEntity attacker) {
-        if (level().isClientSide()) {
-            return;
-        }
-        ItemStack weapon = attacker.getMainHandItem();
-        if (weapon.canDisableShield(getUseItem(), this, attacker) || attacker.canDisableShield()) {
-            if (random.nextFloat() <= 1.0F - (float) (getShieldLevel() - 1) * 0.2F) {
-                shieldCooldown = Math.max(shieldCooldown, 100);
-                stopUsingItem();
-            }
-        }
-        if (random.nextFloat() <= 0.15F - (float) (getShieldLevel() - 1) * 0.05F) {
-            shieldCooldown = Math.max(shieldCooldown, 100);
-            stopUsingItem();
-        }
-    }
-
-    @Override
-    public void blockUsingShield(LivingEntity attacker) {
+    @Override public void blockUsingShield(LivingEntity attacker) {
         super.blockUsingShield(attacker);
-        if (attacker != null) {
-            rollShieldBreak(attacker);
-        }
+        JvillageGuard.blocked(this,attacker);
     }
 
-    @Override
-    public void hurtCurrentlyUsedShield(float amount) {
-        if (!JerotesBreakRules.shieldCanBreak(level())) {
-            return;
-        }
-        super.hurtCurrentlyUsedShield(amount);
+    @Override public void hurtCurrentlyUsedShield(float amount) {
+        JvillageGuard.damageShield(this,amount);
+    }
+
+    public boolean shieldCanUse() { return shieldCooldown<=0; }
+    public void disableShield() {
+        if (random.nextFloat()<=1F-(getShieldLevel()-1)*0.2F) disableShieldBreak(100);
+    }
+    public void disableShieldTry() {
+        if (random.nextFloat()<=0.15D-(getShieldLevel()-1)*0.05F) disableShieldBreak(100);
+    }
+    public void disableShieldBreak(int ticks) {
+        if (ticks<=0) return;
+        shieldCooldown=Math.max(shieldCooldown,ticks);
+        if (getUseItem().getItem() instanceof ShieldItem) stopUsingItem();
+    }
+    @Override public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putInt("ShieldCoolDown",shieldCooldown);
+        tag.putInt("ShieldLevel",getShieldLevel());
+    }
+    @Override public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        shieldCooldown=Math.max(0,tag.getInt("ShieldCoolDown"));
+        if (tag.contains("ShieldLevel")) setShieldLevel(tag.getInt("ShieldLevel"));
     }
 
     @Override
@@ -238,41 +202,8 @@ public class SecondRounderAnimatedArmorServant extends AbstractJerotesServant {
         super.m_6472_(source, damage);
     }
 
-    private void tickShieldUse() {
-        LivingEntity target = getTarget();
-        if (target == null || !target.isAlive() || shieldCooldown > 0 || attackAnim > 0.0F) {
-            stopShieldUse();
-            return;
-        }
-        boolean mainShield = getMainHandItem().getItem() instanceof ShieldItem;
-        boolean offShield = getOffhandItem().getItem() instanceof ShieldItem;
-        boolean holdingRanged = JerotesRangedWeaponGoal.isRangedWeapon(getMainHandItem());
-        boolean canTakeUse = !isUsingItem() || getUseItem().getUseAnimation() == UseAnim.BLOCK;
-        if (offShield && !holdingRanged && canTakeUse) {
-            if (!isUsingItem()) {
-                startUsingItem(InteractionHand.OFF_HAND);
-            }
-            return;
-        }
-        if (mainShield && !holdingRanged && canTakeUse) {
-            if (!isUsingItem()) {
-                startUsingItem(InteractionHand.MAIN_HAND);
-            }
-            return;
-        }
-        if (!holdingRanged && canTakeUse && getOffhandItem().isEmpty()
-                && isBlockingTwoHandedWeapon(getMainHandItem())) {
-            if (!isUsingItem()) {
-                startUsingItem(InteractionHand.MAIN_HAND);
-            }
-            return;
-        }
-        stopShieldUse();
-    }
-
-    private static boolean isBlockingTwoHandedWeapon(ItemStack stack) {
-        return !stack.isEmpty() && !(stack.getItem() instanceof ShieldItem)
-                && stack.getUseAnimation() == UseAnim.BLOCK;
+    @Override public boolean isWithinMeleeAttackRange(LivingEntity target) {
+        return JvillageGuard.attackBox(this).intersects(target.getBoundingBox());
     }
 
     private void stopShieldUse() {

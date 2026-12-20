@@ -67,7 +67,7 @@ public final class GolemConstructionEvents {
         if (state.is(AstralSetDropin.PRISON_STEEL_BLOCK.get()) && GolemMolds.isPrisonMold(level, pos)) {
             event.setCanceled(true);
             if (summon(level, player, stack, pos, ModEntityTypes.PRISON_GOLEM.get(),
-                    ResearchList.WARRED, SoundEvents.ANVIL_LAND, ParticleTypes.CRIT)) {
+                    cn.blockforge.generated.goetysupreme.SupremeResearch.INTERDIMENSIONAL, SoundEvents.ANVIL_LAND, ParticleTypes.CRIT)) {
                 GolemMolds.clearPrisonMold(level, pos);
             }
         }

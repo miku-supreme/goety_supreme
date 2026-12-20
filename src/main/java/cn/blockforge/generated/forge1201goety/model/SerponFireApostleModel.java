@@ -1,5 +1,7 @@
 package cn.blockforge.generated.goetysupreme.model;
 
+import cn.blockforge.generated.goetysupreme.compat.JvillageGuard;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.List;
 import java.util.Map;
@@ -17,12 +19,9 @@ import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.AnimationState;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ShieldItem;
-import net.minecraft.world.item.UseAnim;
 import org.joml.Vector3f;
 import cn.blockforge.generated.goetysupreme.entity.AbstractSerpon;
 import cn.blockforge.generated.goetysupreme.GeneratedMod;
@@ -182,24 +181,10 @@ public class SerponFireApostleModel extends PlayerModel<SerponFireApostle> {
     }
 
     private void applyBlockPose(SerponFireApostle entity) {
-        if (entity.getTarget() == null || !entity.getTarget().isAlive()) {
-            return;
+        if ((entity.isUsingItem() && entity.getUseItem().getItem() instanceof ShieldItem)
+                || JvillageGuard.weaponUp(entity)) {
+            poseBlockingArm(JvillageGuard.poseLeft(entity) ? this.leftArm : this.rightArm);
         }
-        if (entity.isUsingItem() && entity.getUseItem().getItem() instanceof ShieldItem) {
-            boolean leftHand = entity.getUsedItemHand() == InteractionHand.OFF_HAND;
-            poseBlockingArm(leftHand ? this.leftArm : this.rightArm);
-            return;
-        }
-        ItemStack main = entity.getMainHandItem();
-        if (main.isEmpty() || main.getItem() instanceof ShieldItem
-                || main.getUseAnimation() != UseAnim.BLOCK
-                || !entity.getOffhandItem().isEmpty()
-                || !entity.isUsingItem()
-                || entity.getUseItem().getUseAnimation() != UseAnim.BLOCK
-                || entity.attackAnim > 0.0F) {
-            return;
-        }
-        poseBlockingArm(entity.getMainArm() == HumanoidArm.RIGHT ? this.rightArm : this.leftArm);
     }
 
     private void poseBlockingArm(ModelPart arm) {

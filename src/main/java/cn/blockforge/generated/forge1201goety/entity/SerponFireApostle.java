@@ -197,8 +197,7 @@ public class SerponFireApostle extends AbstractSerpon implements EliteServant {
 
     @Override
     public void registerCombatGoals() {
-        this.goalSelector.addGoal(2, new cn.blockforge.generated.goetysupreme.ai.BoundingBoxMeleeAttackGoal(
-                this, 1.2D, true, this::getAttackBoundingBox, this::meleeChaseReachSqr));
+        addSerponMelee(2);
     }
 
     @Override
@@ -427,51 +426,54 @@ public class SerponFireApostle extends AbstractSerpon implements EliteServant {
             damageMulti = 1.25F;
             reach = 1.5F;
         }
-        boolean hitAny = false;
-        AABB area = getAttackBoundingBox().inflate(reach);
-        for (LivingEntity victim : level().getEntitiesOfClass(LivingEntity.class, area)) {
-            if (!canAttack(victim)) {
-                continue;
-            }
-            victim.invulnerableTime = 0;
-            victim.hurt(this.damageSources().mobAttack(this),
-                    (float) getAttributeValue(Attributes.ATTACK_DAMAGE) * damageMulti);
-            victim.setSecondsOnFire(16);
-            victim.knockback(knockbackMulti, getX() - victim.getX(), getZ() - victim.getZ());
-            hitAny = true;
-            if (level() instanceof ServerLevel serverLevel) {
+        if (level().isClientSide) return;
+        for (LivingEntity hurt : level().getEntitiesOfClass(LivingEntity.class,getAttackBoundingBox().inflate(reach))) {
+            if (!cn.blockforge.generated.goetysupreme.compat.JvillageGuard.apostleHit(this,hurt,attackUse,damageMulti,knockbackMulti)) continue;
+            //着火
+            hurt.setSecondsOnFire(16);
+            //火焰粒子
+            double d = -Mth.sin(this.getYRot() * 0.017453292f);
+            double d2 = Mth.cos(this.getYRot() * 0.017453292f);
+            if (this.level() instanceof ServerLevel serverLevel) {
                 for (int i = 0; i < 15; ++i) {
-                    serverLevel.sendParticles(ParticleTypes.FLAME,
-                            victim.getRandomX(1.0D), victim.getRandomY(), victim.getRandomZ(1.0D),
-                            1, 0.0D, 0.0D, 0.0D, 0.0D);
+                    double xs = this.getX() + d + (this.getRandom().nextFloat() - 0.5f) * 2 - (this.getX() - hurt.getX())/2;
+                    double ys = this.getY(0.5) + this.getRandom().nextFloat() - 0.5f - (this.getY() - hurt.getY())/2;
+                    double zs = this.getZ() + d2 + (this.getRandom().nextFloat() - 0.5f) * 2 - (this.getZ() - hurt.getZ())/2;
+                    serverLevel.sendParticles(ParticleTypes.FLAME, xs, ys, zs, 0, d, 0.0, d2, 0.0);
                 }
             }
         }
-        if (hitAny) {
-            swing(net.minecraft.world.InteractionHand.MAIN_HAND);
-            serponSweepParticles();
-        }
-        // 照 J 村 SerponFireApostleEntity#doHurtTarget 的「位移」段：
-        // 攻击 2（突击）命中后额外朝视线方向推一段 0.5 的位移；原来只搬了 aiStep 的
-        // 20..16 刻预加速，漏掉了这段命中后推进，所以仆从版看起来不会位移。
-        if (attackUse == 2) {
-            float yaw = getYRot();
-            float pitch = getXRot();
-            float dirX = -Mth.sin(yaw * 0.017453292F) * Mth.cos(pitch * 0.017453292F);
-            float dirY = -Mth.sin(pitch * 0.017453292F);
-            float dirZ = Mth.cos(yaw * 0.017453292F) * Mth.cos(pitch * 0.017453292F);
-            float length = Mth.sqrt(dirX * dirX + dirY * dirY + dirZ * dirZ);
-            if (length > 1.0E-4F) {
-                float push = 0.5F / length * 2.0F;
-                float dy = onGround() ? dirY * push : 0.0F;
-                setDeltaMovement(getDeltaMovement().add(dirX * push, dy, dirZ * push));
+        //位移
+        {
+            if (attackUse == 2) {
+                float f = this.getYRot();
+                float f2 = this.getXRot();
+                float f3 = -Mth.sin(f * 0.017453292f) * Mth.cos(f2 * 0.017453292f);
+                float f4 = -Mth.sin(f2 * 0.017453292f);
+                float f5 = Mth.cos(f * 0.017453292f) * Mth.cos(f2 * 0.017453292f);
+                float f6 = Mth.sqrt(f3 * f3 + f4 * f4 + f5 * f5);
+                float f7 = 0.5f;
+                float f8 = f4 *= f7 / f6 * 2;
+                if (!this.onGround()) {
+                    f8 = 0;
+                }
+                this.setDeltaMovement(this.getDeltaMovement().add(f3 *= f7 / f6 * 2, f8, f5 *= f7 / f6 * 2));
             }
         }
+        cn.blockforge.generated.goetysupreme.compat.JvillageGuard.sweepEffect(this);
+        if (cn.blockforge.generated.goetysupreme.compat.JerotesBreakRules.meleeCanBreak(level())) {
+            getMainHandItem().hurtAndBreak(1,this,m -> m.broadcastBreakEvent(EquipmentSlot.MAINHAND));
+        }
     }
+
+    @Override public void disableShield() { if (random.nextFloat()<0.66D) disableShieldBreak(100); }
+    @Override public void disableShieldTry() { if (random.nextFloat()<0.05D) disableShieldBreak(100); }
 
     @Override
     public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
         super.addAdditionalSaveData(tag);
+        tag.putInt("ApostleAnimTick",getAnimTick());
+        tag.putInt("ApostleAnimState",getAnimState());
         tag.putInt("ApostleAttackTick", this.attackTick);
         tag.putInt("ApostleAttackUse", this.attackUse);
     }
@@ -481,5 +483,9 @@ public class SerponFireApostle extends AbstractSerpon implements EliteServant {
         super.readAdditionalSaveData(tag);
         this.attackTick = tag.getInt("ApostleAttackTick");
         this.attackUse = tag.getInt("ApostleAttackUse");
+        if (tag.contains("ApostleAnimTick")) {
+            setAnimTick(tag.getInt("ApostleAnimTick"));
+            setAnimState(getAnimTick()>0 ? tag.getInt("ApostleAnimState") : 0);
+        }
     }
 }

@@ -1485,7 +1485,7 @@ public class SedimentLordServant extends AbstractSedimentServant {
         }
     }
 
-    private boolean isDamageSourceBlocks(DamageSource source) {
+    @Override public boolean isDamageSourceBlocks(DamageSource source) {
         if (source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_SHIELD)) {
             return false;
         }

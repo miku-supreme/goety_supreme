@@ -1,11 +1,12 @@
 {
+  "advancement": "goety_supreme:knowledge/prismarine_golem",
   "name": "Prismarine Golem",
   "icon": "goety_supreme:prismarine_core",
   "category": "goety:supreme/servants",
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "The Drowned Scroll tells of towering statues built by the temple folk for their god of seas and storms. All vanished without a trace.$(br)The Terminus Scroll suggests they could walk. You secure a whole Heart of the Sea in a mould with Prismarine Bricks. Your Prismarine Golem stirs."
+      "text": "The Sunken Scroll tells of towering statues built by the temple folk for their god of seas and storms. All vanished without a trace.$(br)The Terminus Scroll suggests they could walk. You secure a whole Heart of the Sea in a mould with Prismarine Bricks. Your Prismarine Golem stirs."
     },
     {
       "type": "patchouli:entity",
@@ -101,7 +102,7 @@
       "text": "Build the five layers as shown, then place the $(l)Prismarine Golem Skull$() at the top centre to revive the golem with its awakening animation. All blocks shown are consumed, including the three Diamond Mold Blocks."
     },
     {
-      "type": "patchouli:crafting",
+      "type": "goety:ritual",
       "recipe": "goety_supreme:prismarine_core"
     }
   ],

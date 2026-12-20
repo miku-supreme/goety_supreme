@@ -6,6 +6,9 @@
   "plugin": "cn.blockforge.generated.goetysupreme.mixin.GoetySupremeMixinPlugin",
   "defaultRequire": 1,
   "mixins": [
+    "JvillageShieldMixin",
+    "JvillageStabilizerMixin",
+    "JvillageMeleeWearMixin",
     "SkullExplosionPacketMixin",
     "SpellTickScopeMixin",
     "ElderFatigueMixin",

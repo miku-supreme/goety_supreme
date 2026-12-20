@@ -22,9 +22,24 @@ public final class IfritArenaCoreBlock extends BaseEntityBlock {
                 .mapColor(MapColor.NONE)
                 .noCollission()
                 .noOcclusion()
-                .instabreak()
+                .strength(-1.0F, 3600000.0F)
+                .pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK)
                 .sound(SoundType.STONE)
                 .noLootTable());
+    }
+
+    @Override
+    public boolean canEntityDestroy(BlockState state, net.minecraft.world.level.BlockGetter level,
+                                    BlockPos pos, net.minecraft.world.entity.Entity entity) {
+        return false;
+    }
+
+    @Override
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState next, boolean moving) {
+        if (!state.is(next.getBlock()) && level.getBlockEntity(pos) instanceof IfritArenaCoreBlockEntity core) {
+            core.cancelEffect();
+        }
+        super.onRemove(state,level,pos,next,moving);
     }
 
     @Nullable

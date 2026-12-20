@@ -1,6 +1,7 @@
 {
   "type": "goety:ritual",
   "ritual_type": "goety:craft",
+  "research": "bygone",
   "craftType": "adept_nether",
   "activation_item": {"item": "jerotesvillage:serpon_crossbow_turret_part"},
   "soulCost": 1,

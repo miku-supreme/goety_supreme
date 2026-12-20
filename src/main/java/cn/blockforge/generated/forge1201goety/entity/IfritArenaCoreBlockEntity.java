@@ -13,7 +13,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 import cn.blockforge.generated.goetysupreme.GeneratedMod;
 import cn.blockforge.generated.goetysupreme.util.Ifrit;
 import cn.blockforge.generated.goetysupreme.block.IfritArenaCoreBlock;
@@ -28,7 +27,33 @@ public final class IfritArenaCoreBlockEntity extends BlockEntity {
 
     private static final int SCAN_INTERVAL = 10;
 
-    private static final double EFFECT_SEARCH_RADIUS = 32.0D;
+    private ArenaEffect effect;
+
+    // 仅复用使徒仪式前段的声画。禁止把临时子类保存成可独立召唤使徒的上游实体。
+    private static final class ArenaEffect extends SummonApostle {
+        private final IfritArenaCoreBlockEntity core;
+        ArenaEffect(ServerLevel level, IfritArenaCoreBlockEntity core) {
+            super(ModEntityType.SUMMON_APOSTLE.get(),level);
+            this.core=core;
+        }
+        @Override public boolean shouldBeSaved() { return false; }
+        @Override public void tick() {
+            if (tickCount >= RITUAL_TICKS || core.effect != this || core.isRemoved()
+                    || core.consumed || core.ritualTicks < 0 || !level().hasChunkAt(core.getBlockPos())
+                    || level().getBlockEntity(core.getBlockPos()) != core) {
+                discard();
+                return;
+            }
+            super.tick();
+        }
+    }
+
+    public void cancelEffect() {
+        if (effect != null) {
+            effect.discard();
+            effect=null;
+        }
+    }
 
     private boolean consumed;
 
@@ -53,7 +78,9 @@ public final class IfritArenaCoreBlockEntity extends BlockEntity {
             if (this.ritualTicks == 0) {
                 this.finish(server, pos);
             } else {
+                if (effect == null) showEffect(server,pos);
                 --this.ritualTicks;
+                setChanged();
             }
             return;
         }
@@ -71,14 +98,19 @@ public final class IfritArenaCoreBlockEntity extends BlockEntity {
     private void start(ServerLevel server, BlockPos pos) {
         this.ritualTicks = RITUAL_TICKS;
         this.setChanged();
+        showEffect(server,pos);
+        server.playSound(null, pos, SoundEvents.RESPAWN_ANCHOR_CHARGE, SoundSource.HOSTILE, 2.0F, 0.6F);
+    }
+
+    private void showEffect(ServerLevel server, BlockPos pos) {
         double cx = pos.getX() + 0.5D;
         double cy = pos.getY() + 0.05D;
         double cz = pos.getZ() + 0.5D;
-        SummonApostle effect = new SummonApostle(ModEntityType.SUMMON_APOSTLE.get(), server);
+        effect = new ArenaEffect(server,this);
+        effect.tickCount = RITUAL_TICKS - ritualTicks;
         effect.moveTo(cx, cy, cz, 0.0F, 0.0F);
         effect.setNoGravity(true);
         server.addFreshEntity(effect);
-        server.playSound(null, pos, SoundEvents.RESPAWN_ANCHOR_CHARGE, SoundSource.HOSTILE, 2.0F, 0.6F);
     }
 
     private void finish(ServerLevel server, BlockPos pos) {
@@ -88,10 +120,7 @@ public final class IfritArenaCoreBlockEntity extends BlockEntity {
         double cx = pos.getX() + 0.5D;
         double cy = pos.getY() + 0.05D;
         double cz = pos.getZ() + 0.5D;
-        AABB area = new AABB(pos).inflate(EFFECT_SEARCH_RADIUS);
-        for (SummonApostle effect : server.getEntitiesOfClass(SummonApostle.class, area)) {
-            effect.discard();
-        }
+        cancelEffect();
         server.sendParticles(ParticleTypes.FLAME, cx, cy + 1.0D, cz, 640, 1.8D, 1.8D, 1.8D, 0.45D);
         server.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, cx, cy + 1.0D, cz, 320, 1.5D, 1.6D, 1.5D, 0.28D);
         server.sendParticles(ParticleTypes.LAVA, cx, cy + 0.6D, cz, 160, 2.0D, 1.1D, 2.0D, 0.0D);

@@ -42,6 +42,10 @@ public final class TemplateTerrainGeometry {
         maxZ[cross] = Math.max(maxZ[cross], z);
     }
 
+    public boolean hasSuperstructure(int x, int z) {
+        return top[z * width + x] > 0;
+    }
+
     public boolean isInteriorAir(int x, int y, int z) {
         int column = z * width + x;
         // 屋顶与地板之间必须清空，包括通向外界的门洞和地下通道。

@@ -76,8 +76,7 @@ public class SerponColonialSoldier extends AbstractSerpon implements RangedAttac
     @Override
     public void registerCombatGoals() {
         this.goalSelector.addGoal(1, new SerponRangedGoal(this));
-        this.goalSelector.addGoal(2, new cn.blockforge.generated.goetysupreme.ai.BoundingBoxMeleeAttackGoal(
-                this, 1.2D, true, this::getAttackBoundingBox, this::meleeChaseReachSqr));
+        addSerponMelee(2);
     }
 
     @Override

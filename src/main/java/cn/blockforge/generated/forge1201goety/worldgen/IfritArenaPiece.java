@@ -26,13 +26,13 @@ public final class IfritArenaPiece extends TemplateStructurePiece {
     public IfritArenaPiece(StructureTemplateManager manager, BlockPos pos, Rotation rotation) {
         super(ModStructures.IFRIT_ARENA_PIECE.get(), 0, manager, TEMPLATE_LOCATION, TEMPLATE_LOCATION.toString(),
                 settings(manager, rotation), pos);
-        this.template = PreparedStructureTemplates.get(manager.getOrCreate(TEMPLATE_LOCATION));
+        this.template = PreparedStructureTemplates.arena(manager.getOrCreate(TEMPLATE_LOCATION));
     }
 
     public IfritArenaPiece(StructureTemplateManager manager, CompoundTag tag) {
         super(ModStructures.IFRIT_ARENA_PIECE.get(), tag, manager,
                 location -> settings(manager, Rotation.valueOf(tag.getString("ArenaRotation"))));
-        this.template = PreparedStructureTemplates.get(manager.getOrCreate(TEMPLATE_LOCATION));
+        this.template = PreparedStructureTemplates.arena(manager.getOrCreate(TEMPLATE_LOCATION));
     }
 
     private static StructurePlaceSettings settings(StructureTemplateManager manager, Rotation rotation) {

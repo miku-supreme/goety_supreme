@@ -1,0 +1,7 @@
+{
+  "criteria": {
+    "known": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

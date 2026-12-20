@@ -79,8 +79,7 @@ public class SerponIntruder extends AbstractSerpon implements EliteServant {
     public void registerCombatGoals() {
         // 原版 SerponEntity/JerotesMeleeAttackGoal 最终用 getAttackBoundingBox 与目标 AABB 相交；
         // spear 只改变戳刺伤害/动作，不把普通近战命中扩到固定3格中心距离。
-        this.goalSelector.addGoal(2, new cn.blockforge.generated.goetysupreme.ai.BoundingBoxMeleeAttackGoal(
-                this, 1.2D, true, this::getAttackBoundingBox, this::meleeChaseReachSqr));
+        addSerponMelee(2);
     }
 
     private boolean holdsSpear() {

@@ -1,6 +1,7 @@
 {
   "type": "goety:ritual",
   "ritual_type": "goety:craft",
+  "research": "bygone",
   "craftType": "expert_nether",
   "activation_item": {"item": "goety:empty_focus"},
   "soulCost": 1,

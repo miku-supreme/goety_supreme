@@ -4,6 +4,7 @@
   "activation_item": {
     "item": "minecraft:beef"
   },
+  "research": "bygone",
   "craftType": "adept_nether",
   "entity_to_summon": "goety_supreme:war_python",
   "soulCost": 1,

@@ -1,6 +1,7 @@
 package cn.blockforge.generated.goetysupreme.entity;
 
-import net.minecraft.core.BlockPos;
+import cn.blockforge.generated.goetysupreme.compat.JvillageGuard;
+
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -21,18 +22,15 @@ import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobType;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.Pose;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RangedBowAttackGoal;
 import net.minecraft.world.entity.ai.control.SmoothSwimmingMoveControl;
 import net.minecraft.world.entity.ai.navigation.AmphibiousPathNavigation;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
-import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BowItem;
@@ -40,7 +38,6 @@ import net.minecraft.world.item.Equipable;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ShieldItem;
-import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.Path;
@@ -57,7 +54,7 @@ import cn.blockforge.generated.goetysupreme.compat.JerotesVillageCompat;
 import cn.blockforge.generated.goetysupreme.compat.JvillageNativeGoals;
 import cn.blockforge.generated.goetysupreme.util.RingServantGear;
 
-public abstract class AbstractSedimentServant extends AbstractJvillageInventoryServant {
+public abstract class AbstractSedimentServant extends AbstractJvillageInventoryServant implements JvillageGuard.Member {
 
     public static final TagKey<Item> GUARD_ARMOR = itemTag("sediment_guard_armor");
 
@@ -148,14 +145,22 @@ public abstract class AbstractSedimentServant extends AbstractJvillageInventoryS
                         3, 0.0D, 0.0D, 0.0D, 0.0D);
             }
         }
-        if (shieldCooldown > 0) {
-            --shieldCooldown;
-            shieldCanUse = false;
-        } else {
-            shieldCanUse = true;
-        }
         tickAmphibious();
-        tickShieldUse();
+    }
+
+    @Override public void aiStep() {
+        super.aiStep();
+        // Monster 与 Owned 均在 AI 前更新挥手，Resurrecter 在 AI 后还会再推进一次。
+        updateSwingTime();
+        if (level().isClientSide()) return;
+        if (shieldCooldown > 0) --shieldCooldown;
+        shieldCanUse = shieldCooldown <= 0;
+        if (!(this instanceof SedimentLordServant)) JvillageGuard.tick(this);
+    }
+
+    @Override public boolean isWithinMeleeAttackRange(LivingEntity target) {
+        if (this instanceof SedimentLordServant) return super.isWithinMeleeAttackRange(target);
+        return JvillageGuard.attackBox(this).intersects(target.getBoundingBox());
     }
 
     private void tickAmphibious() {
@@ -200,39 +205,6 @@ public abstract class AbstractSedimentServant extends AbstractJvillageInventoryS
             }
             setDeltaMovement(getDeltaMovement().add(0.0D, 0.25D, 0.0D));
         }
-    }
-
-    private void tickShieldUse() {
-        if (!canRaiseShield() || getTarget() == null || !getTarget().isAlive() || isCasting()
-                || distanceToSqr(getTarget()) > 25.0D) {
-            stopShieldUse();
-            return;
-        }
-        if (getOffhandItem().getItem() instanceof ShieldItem) {
-            if (!isUsingItem()) {
-                startUsingItem(InteractionHand.OFF_HAND);
-            }
-            return;
-        }
-        if (getOffhandItem().isEmpty() && attackAnim <= 0.0F
-                && isBlockingTwoHandedWeapon(getMainHandItem())) {
-            if (!isUsingItem()) {
-                startUsingItem(InteractionHand.MAIN_HAND);
-            }
-            return;
-        }
-        stopShieldUse();
-    }
-
-    private void stopShieldUse() {
-        if (isUsingItem() && getUseItem().getUseAnimation() == UseAnim.BLOCK) {
-            stopUsingItem();
-        }
-    }
-
-    private static boolean isBlockingTwoHandedWeapon(ItemStack stack) {
-        return !stack.isEmpty() && !(stack.getItem() instanceof ShieldItem)
-                && stack.getUseAnimation() == UseAnim.BLOCK;
     }
 
     public boolean canRaiseShield() {
@@ -347,6 +319,9 @@ public abstract class AbstractSedimentServant extends AbstractJvillageInventoryS
         super.doPush(entity);
     }
 
+    // Forge 先执行盾牌耐久和破盾，再选择受伤音。仅保留本次伤害的成功格挡回调。
+    private boolean shieldBlockedThisHit;
+
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (!level().isClientSide() && !isInvulnerableTo(source) && deathTime == 0) {
@@ -357,7 +332,13 @@ public abstract class AbstractSedimentServant extends AbstractJvillageInventoryS
                 }
             }
         }
-        return super.hurt(source, amount);
+        boolean previous = shieldBlockedThisHit;
+        shieldBlockedThisHit = false;
+        try {
+            return super.hurt(source, amount);
+        } finally {
+            shieldBlockedThisHit = previous;
+        }
     }
 
     private boolean sameMaster(AbstractSedimentServant other) {
@@ -366,37 +347,34 @@ public abstract class AbstractSedimentServant extends AbstractJvillageInventoryS
         return mine == theirs;
     }
 
-    @Override
-    public void blockUsingShield(LivingEntity attacker) {
+    public boolean isDamageSourceBlocks(DamageSource source) {
+        return JvillageGuard.frontal(this,source,calculateViewVector(0F,getYHeadRot()));
+    }
+
+    @Override public void blockUsingShield(LivingEntity attacker) {
+        if (getUseItem().getItem() instanceof ShieldItem) shieldBlockedThisHit = true;
         super.blockUsingShield(attacker);
-        if (!level().isClientSide() && attacker != null) {
-            if (isUsingItem() && getUseItem().getItem() instanceof ShieldItem) {
-                playSound(SoundEvents.SHIELD_BLOCK, 1.0F, 0.8F + random.nextFloat() * 0.4F);
-            } else if (isUsingItem()) {
-                playSound(jerotesCoreSound("twohanded_block", SoundEvents.SHIELD_BLOCK),
-                        1.0F, 0.8F + random.nextFloat() * 0.4F);
-            }
-            ItemStack weapon = attacker.getMainHandItem();
-            if (weapon.canDisableShield(getUseItem(), this, attacker) || attacker.canDisableShield()) {
-                disableShield();
-            }
-            disableShieldTry();
-        }
+        JvillageGuard.blocked(this,attacker);
+    }
+
+    @Override public void hurtCurrentlyUsedShield(float amount) {
+        if (getUseItem().getItem() instanceof ShieldItem) shieldBlockedThisHit = true;
+        JvillageGuard.damageShield(this,amount);
     }
 
     public void disableShield() {
         if (random.nextFloat() <= 1.0F - (float) (getShieldLevel() - 1) * 0.2F) {
             this.shieldCooldown = Math.max(this.shieldCooldown, 100);
             this.shieldCanUse = false;
-            stopUsingItem();
+            if (getUseItem().getItem() instanceof ShieldItem) stopUsingItem();
         }
     }
 
     public void disableShieldTry() {
-        if (random.nextFloat() <= 0.15F - (float) (getShieldLevel() - 1) * 0.05F) {
+        if (random.nextFloat() <= 0.15D - (float) (getShieldLevel() - 1) * 0.05F) {
             this.shieldCooldown = Math.max(this.shieldCooldown, 100);
             this.shieldCanUse = false;
-            stopUsingItem();
+            if (getUseItem().getItem() instanceof ShieldItem) stopUsingItem();
         }
     }
 
@@ -406,27 +384,7 @@ public abstract class AbstractSedimentServant extends AbstractJvillageInventoryS
         }
         this.shieldCooldown = Math.max(this.shieldCooldown, tick);
         this.shieldCanUse = false;
-        stopUsingItem();
-    }
-
-    @Override
-    public void hurtCurrentlyUsedShield(float amount) {
-        if (!JerotesBreakRules.shieldCanBreak(level())) {
-            return;
-        }
-        super.hurtCurrentlyUsedShield(amount);
-    }
-
-    @Override
-    public boolean doHurtTarget(Entity target) {
-        boolean hit = super.doHurtTarget(target);
-        if (hit && !level().isClientSide() && JerotesBreakRules.meleeCanBreak(level())) {
-            ItemStack hand = getMainHandItem();
-            if (!hand.isEmpty() && hand.isDamageableItem()) {
-                hand.hurtAndBreak(1, this, e -> e.broadcastBreakEvent(EquipmentSlot.MAINHAND));
-            }
-        }
-        return hit;
+        if (getUseItem().getItem() instanceof ShieldItem) stopUsingItem();
     }
 
     @Override
@@ -487,6 +445,7 @@ public abstract class AbstractSedimentServant extends AbstractJvillageInventoryS
 
     @Override
     public SoundEvent getHurtSound(DamageSource source) {
+        if (shieldBlockedThisHit || isDamageSourceBlocked(source)) return SoundEvents.SHIELD_BLOCK;
         return jerotesSound("resurrecter_hurt", SoundEvents.PILLAGER_HURT);
     }
 

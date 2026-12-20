@@ -1,5 +1,7 @@
 package cn.blockforge.generated.goetysupreme.entity;
 
+import cn.blockforge.generated.goetysupreme.compat.JvillageGuard;
+
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -71,7 +73,7 @@ public class SedimentGuardServant extends AbstractSedimentServant implements Ran
     @Override
     public void registerCombatGoals() {
         registerSedimentRangedGoals(this);
-        this.goalSelector.addGoal(2, new SedimentMeleeGoal(this, 1.1D, true));
+        this.goalSelector.addGoal(2, JvillageGuard.melee(this, 1.1D, new SedimentMeleeGoal(this, 1.1D, true)));
     }
 
     @Override

@@ -14,6 +14,12 @@ import java.util.WeakHashMap;
 final class PreparedStructureTemplates {
     private static final Map<StructureTemplate, StructureTemplate> CACHE =
             Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<StructureTemplate, StructureTemplate> ARENAS =
+            Collections.synchronizedMap(new WeakHashMap<>());
+
+    static StructureTemplate arena(StructureTemplate original) {
+        return ARENAS.computeIfAbsent(original, key -> prepare(key,true));
+    }
 
     private static final Map<StructureTemplate, java.util.List<net.minecraft.core.BlockPos>> BASE_CACHE =
             Collections.synchronizedMap(new WeakHashMap<>());
@@ -39,11 +45,11 @@ final class PreparedStructureTemplates {
 
     static StructureTemplate get(StructureTemplate original) {
         synchronized (CACHE) {
-            return CACHE.computeIfAbsent(original, PreparedStructureTemplates::prepare);
+            return CACHE.computeIfAbsent(original, key -> prepare(key,false));
         }
     }
 
-    private static StructureTemplate prepare(StructureTemplate original) {
+    private static StructureTemplate prepare(StructureTemplate original, boolean arena) {
         CompoundTag data = original.save(new CompoundTag());
         ListTag palette = data.getList("palette", Tag.TAG_COMPOUND);
         // 两个随包模板都是单调色板；资源包改成多调色板时保持原样，避免错误删块。
@@ -61,12 +67,14 @@ final class PreparedStructureTemplates {
                 shape.include(pos.getInt(0), pos.getInt(1), pos.getInt(2));
             }
         }
+        // 竞技场的最低层是完整方形下界岩；只投影其上的实际建筑，不把四角算作战斗区。
         blocks.removeIf(entry -> {
             CompoundTag block = (CompoundTag) entry;
             if (!isAir(palette.getCompound(block.getInt("state")).getString("Name"))) {
                 return false;
             }
             ListTag pos = block.getList("pos", Tag.TAG_INT);
+            if (arena && shape.hasSuperstructure(pos.getInt(0),pos.getInt(2))) return false;
             return !shape.isInteriorAir(pos.getInt(0), pos.getInt(1), pos.getInt(2));
         });
         // 矿坑模板同一位置同时存了傀儡实体和DATA标记，保留标记生成路径及两个矿车。

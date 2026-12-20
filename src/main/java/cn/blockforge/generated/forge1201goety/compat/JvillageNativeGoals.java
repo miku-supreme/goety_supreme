@@ -39,6 +39,14 @@ public final class JvillageNativeGoals {
     private JvillageNativeGoals() {
     }
 
+    public static boolean attachStabilizer(GoalSelector goals, AbstractSedimentServant caster) {
+        if (!(caster instanceof WizardEntity) || !(caster instanceof com.jerotes.jerotes.entity.Interface.SpellUseEntity spell)) return false;
+        attachSpellAttack(goals,caster,spell.getSpellLevel());
+        goals.addGoal(1,new com.jerotes.jerotes.goal.JerotesCombatIIMagicAttackGoal<>(caster,0.2D,true,meleeOrRangeDistance(caster)));
+        goals.addGoal(2,new com.jerotes.jerotes.goal.JerotesMeleeAttackGoal(caster,1.1D,true));
+        return true;
+    }
+
     public static boolean attachRanged(GoalSelector goalSelector, Mob mob) {
         if (!(mob instanceof RangedAttackMob)) {
             return false;

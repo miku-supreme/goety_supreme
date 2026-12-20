@@ -1,13 +1,12 @@
 package cn.blockforge.generated.goetysupreme.model;
 
+import cn.blockforge.generated.goetysupreme.compat.JvillageGuard;
+
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ShieldItem;
-import net.minecraft.world.item.UseAnim;
 import cn.blockforge.generated.goetysupreme.entity.SecondRounderAnimatedArmorServant;
 import cn.blockforge.generated.goetysupreme.model.SecondRounderAnimatedArmorServantModel;
 import cn.blockforge.generated.goetysupreme.renderer.ServantDeathPose;
@@ -44,21 +43,10 @@ public class SecondRounderAnimatedArmorServantModel<T extends SecondRounderAnima
     }
 
     private void applyBlockPose(T entity) {
-        if (entity.isUsingItem() && entity.getUseItem().getItem() instanceof ShieldItem) {
-            boolean leftHand = entity.getUsedItemHand() == InteractionHand.OFF_HAND;
-            poseBlockingArm(leftHand ? this.leftArm : this.rightArm);
-            return;
+        if ((entity.isUsingItem() && entity.getUseItem().getItem() instanceof ShieldItem)
+                || JvillageGuard.weaponUp(entity)) {
+            poseBlockingArm(JvillageGuard.poseLeft(entity) ? this.leftArm : this.rightArm);
         }
-        ItemStack main = entity.getMainHandItem();
-        if (main.isEmpty() || main.getItem() instanceof ShieldItem
-                || main.getUseAnimation() != UseAnim.BLOCK
-                || !entity.getOffhandItem().isEmpty()
-                || !entity.isUsingItem()
-                || entity.getUseItem().getUseAnimation() != UseAnim.BLOCK
-                || entity.attackAnim > 0.0F) {
-            return;
-        }
-        poseBlockingArm(entity.getMainArm() == HumanoidArm.RIGHT ? this.rightArm : this.leftArm);
     }
 
     private void poseBlockingArm(ModelPart arm) {

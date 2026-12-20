@@ -1,5 +1,7 @@
 package cn.blockforge.generated.goetysupreme.entity;
 
+import cn.blockforge.generated.goetysupreme.compat.JvillageGuard;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
@@ -63,13 +65,10 @@ import com.Polarice3.Goety.utils.CuriosFinder;
 import java.util.UUID;
 import java.util.function.Predicate;
 import cn.blockforge.generated.goetysupreme.config.JerotesVillageServantConfig;
-import cn.blockforge.generated.goetysupreme.ai.FollowOwnerGoal;
-import cn.blockforge.generated.goetysupreme.ai.FollowSerponCombatExecuterGoal;
 import cn.blockforge.generated.goetysupreme.ai.JerotesAllyHelpGoal;
 import cn.blockforge.generated.goetysupreme.ai.JerotesRangedWeaponGoal;
 import cn.blockforge.generated.goetysupreme.ai.SerponFlyingStrollGoal;
 import cn.blockforge.generated.goetysupreme.ai.ServantWanderGoal;
-import cn.blockforge.generated.goetysupreme.entity.AbstractJerotesServant;
 import cn.blockforge.generated.goetysupreme.entity.AbstractJvillageInventoryServant;
 import cn.blockforge.generated.goetysupreme.entity.AbstractSerpon;
 import cn.blockforge.generated.goetysupreme.compat.JerotesBreakRules;
@@ -77,13 +76,11 @@ import cn.blockforge.generated.goetysupreme.compat.JerotesVillageCompat;
 import cn.blockforge.generated.goetysupreme.compat.JvillageNativeGoals;
 import cn.blockforge.generated.goetysupreme.util.RingServantGear;
 import cn.blockforge.generated.goetysupreme.util.GoetyStaffGuard;
-import cn.blockforge.generated.goetysupreme.entity.SerponColonialSoldier;
 import cn.blockforge.generated.goetysupreme.entity.SerponCombatExecuter;
 import cn.blockforge.generated.goetysupreme.util.ServantFeedHeal;
 import cn.blockforge.generated.goetysupreme.util.ServantLimits;
-import cn.blockforge.generated.goetysupreme.entity.WitherServant;
 
-public abstract class AbstractSerpon extends AbstractJvillageInventoryServant implements Merchant,
+public abstract class AbstractSerpon extends AbstractJvillageInventoryServant implements Merchant, JvillageGuard.Member,
         com.jerotes.jerotes.entity.Interface.FactionEntity,
         com.jerotes.jerotes.entity.Interface.WizardEntity {
 
@@ -260,6 +257,16 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
         return box.inflate(horizontal, 0.0D, horizontal).inflate(0.5D, 0.5D, 0.5D);
     }
 
+    @Override public boolean isWithinMeleeAttackRange(LivingEntity target) {
+        return this instanceof SerponCombatExecuter ? super.isWithinMeleeAttackRange(target) : isWithinSerponMeleeRange(target);
+    }
+
+    protected final void addSerponMelee(int priority) {
+        goalSelector.addGoal(priority,JvillageGuard.melee(this,1.2D,
+                new cn.blockforge.generated.goetysupreme.ai.BoundingBoxMeleeAttackGoal(
+                        this,1.2D,true,this::getAttackBoundingBox,this::meleeChaseReachSqr)));
+    }
+
     public boolean isWithinSerponMeleeRange(LivingEntity target) {
         return this.getAttackBoundingBox().intersects(target.getBoundingBox());
     }
@@ -302,36 +309,11 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
         if (hit && !isSilent()) {
             playSound(jerotesSound("serpon_attack", SoundEvents.PLAYER_ATTACK_STRONG), 1.0F, 1.0F);
         }
-        if (hit && !level().isClientSide() && JerotesBreakRules.meleeCanBreak(level())) {
-            ItemStack hand = getMainHandItem();
-            if (!hand.isEmpty() && hand.isDamageableItem()) {
-                hand.hurtAndBreak(1, this, e -> e.broadcastBreakEvent(EquipmentSlot.MAINHAND));
-            }
-        }
         return hit;
     }
 
     public boolean serponSweep(Entity target, double inflateXZ, double inflateY) {
-        if (getMainHandItem().isEmpty()) {
-            return false;
-        }
-        float splash = (float) getAttributeValue(Attributes.ATTACK_DAMAGE) * 0.5F;
-        double knockback = getAttributeValue(Attributes.ATTACK_KNOCKBACK) * 0.5D;
-        double yaw = getYRot() * (Math.PI / 180.0D);
-        AABB area = target.getBoundingBox().inflate(inflateXZ, inflateY, inflateXZ);
-        for (LivingEntity other : level().getEntitiesOfClass(LivingEntity.class, area)) {
-            if (other == this || other == target || !canAttack(other) || isAlliedTo(other)) {
-                continue;
-            }
-            other.invulnerableTime = 0;
-            other.hurt(damageSources().mobAttack(this), splash);
-            if (knockback > 0.0D) {
-                other.knockback(knockback, Math.sin(yaw), -Math.cos(yaw));
-            }
-        }
-        setDeltaMovement(getDeltaMovement().multiply(0.6D, 1.0D, 0.6D));
-        serponSweepParticles();
-        return true;
+        return JvillageGuard.sweep(this,target,inflateXZ,inflateY);
     }
 
     public void serponSweepParticles() {
@@ -452,13 +434,26 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
         entityData.set(DATA_SHIELD_LEVEL, Math.max(1, level));
     }
 
+    public boolean isDamageSourceBlocks(DamageSource source) {
+        return JvillageGuard.frontal(this,source,calculateViewVector(0F,getYHeadRot()));
+    }
+
+    @Override public void blockUsingShield(LivingEntity attacker) {
+        super.blockUsingShield(attacker);
+        JvillageGuard.blocked(this,attacker);
+    }
+
+    @Override public void hurtCurrentlyUsedShield(float amount) {
+        JvillageGuard.damageShield(this,amount);
+    }
+
     public void disableShield() {
         if (random.nextFloat() <= 1.0F - (float) (getShieldLevel() - 1) * 0.2F) {
             if (shieldCooldown < 100) {
                 shieldCooldown = 100;
             }
             shieldCanUse = 0;
-            if (isJerotesItem(getItemInHand(InteractionHand.MAIN_HAND), "serpon_spiked_shield")) {
+            if (getUseItem().getItem() instanceof ShieldItem) {
                 stopUsingItem();
             }
         }
@@ -470,7 +465,7 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
                 shieldCooldown = 100;
             }
             shieldCanUse = 0;
-            if (isJerotesItem(getItemInHand(InteractionHand.MAIN_HAND), "serpon_spiked_shield")) {
+            if (getUseItem().getItem() instanceof ShieldItem) {
                 stopUsingItem();
             }
         }
@@ -484,7 +479,7 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
             shieldCooldown = tick;
         }
         shieldCanUse = 0;
-        if (isJerotesItem(getItemInHand(InteractionHand.MAIN_HAND), "serpon_spiked_shield")) {
+        if (getUseItem().getItem() instanceof ShieldItem) {
             stopUsingItem();
         }
     }
@@ -534,28 +529,10 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
         boolean shieldUp = !level().isClientSide() && isUsingItem()
                 && isJerotesItem(getUseItem(), "serpon_spiked_shield");
         boolean blocking = amount > 0.0F && shieldUp && shieldCanUse() && canBlockWithShield(source);
-        if (!level().isClientSide() && amount > 0.0F && !blocking && isUsingItem()
-                && getOffhandItem().isEmpty()
-                && getUseItem().getItem() == getMainHandItem().getItem()
-                && JerotesVillageCompat.isBlockableTwoHandedWeapon(getMainHandItem())
-                && canBlockWithShield(source) && !isSilent()) {
-            // 双手武器格挡：J 村核心的 TwoHandedUse 负责减伤；这里补上本地可用的格挡音，
-            // 避免只看到举刀姿势却听不到“当”的一声（例如火焰使徒拿使徒剑格挡）。
-            playSound(jerotesCoreSound("twohanded_block", SoundEvents.SHIELD_BLOCK), 1.0F, 1.0F);
-        }
-        if (!blocking) {
-            if (!level().isClientSide() && amount > 0.0F
-                    && source.getDirectEntity() instanceof LivingEntity attacker) {
-                ItemStack weapon = attacker.getMainHandItem();
-                if (weapon.canDisableShield(getUseItem(), this, attacker)) {
-                    disableShield();
-                }
-                disableShieldTry();
-            }
-            return super.hurt(source, amount);
-        }
+        if (!blocking) return super.hurt(source,amount);
         setBlockTicks(BLOCK_TICKS);
-        shieldCooldown = SHIELD_PARRY_COOLDOWN;
+        if (source.getDirectEntity() instanceof LivingEntity direct) JvillageGuard.blocked(this,direct);
+        shieldCooldown = Math.max(shieldCooldown, SHIELD_PARRY_COOLDOWN);
         shieldCanUse = 0;
         stopUsingItem();
         hurtUsedShield(amount);
@@ -690,48 +667,19 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
     }
 
     private void tickShieldUse() {
-        LivingEntity shieldTarget = getTarget();
-        if (shieldTarget == null || !shieldTarget.isAlive()) {
-            stopBlockingUse();
-            return;
-        }
-        if (canRaiseShield()) {
-            if (!isUsingItem()) {
+        boolean using = isUsingItem();
+        if (!supportsTwoHandedBlock()) {
+            // 保留执刑官专有盾反，不把双手武器的自动防御套到特殊动作上。
+            if (getTarget() == null || !getTarget().isAlive() || !canRaiseShield()) {
+                if (using && getUseItem().getUseAnimation() == UseAnim.BLOCK) stopUsingItem();
+            } else if (!using) {
                 startUsingItem(InteractionHand.OFF_HAND);
-                setBlockTicks(Math.max(getBlockTicks(), SHIELD_PARRY_WINDOW));
             }
-            return;
+        } else {
+            JvillageGuard.tick(this);
         }
-        if (canRaiseTwoHandedBlock()) {
-            if (!isUsingItem()) {
-                startUsingItem(InteractionHand.MAIN_HAND);
-            }
-            return;
-        }
-        stopBlockingUse();
-    }
-
-    private boolean canRaiseTwoHandedBlock() {
-        if (!supportsTwoHandedBlock() || !isAlive() || !shieldCanUse()) {
-            return false;
-        }
-        if (!getOffhandItem().isEmpty() || attackAnim > 0.0F) {
-            return false;
-        }
-        if (!isBlockingTwoHandedWeapon(getMainHandItem())) {
-            return false;
-        }
-        return !isUsingItem() || getUseItem().getUseAnimation() == UseAnim.BLOCK;
-    }
-
-    private static boolean isBlockingTwoHandedWeapon(ItemStack stack) {
-        return !stack.isEmpty() && !(stack.getItem() instanceof ShieldItem)
-                && stack.getUseAnimation() == UseAnim.BLOCK;
-    }
-
-    private void stopBlockingUse() {
-        if (isUsingItem() && getUseItem().getUseAnimation() == UseAnim.BLOCK) {
-            stopUsingItem();
+        if (!using && isUsingItem() && getUseItem().getItem() instanceof ShieldItem && hasSpikedShieldInOffhand()) {
+            setBlockTicks(Math.max(getBlockTicks(), SHIELD_PARRY_WINDOW));
         }
     }
 

@@ -1,11 +1,12 @@
 {
+  "advancement": "goety_supreme:knowledge/prismarine_golem",
   "name": "海晶石巨像",
   "icon": "goety_supreme:prismarine_core",
   "category": "goety:supreme/servants",
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "你曾在沉溺卷轴中读到过，那些海洋神殿的居住者们信奉着一位掌管着海洋与风暴的神，并为他堆砌过一座又一座高大宏伟的神像。但现在，那些巨大的石像却消失得无影无踪，仿佛他们从未来过。$(br)但当你阅读了终结卷轴后，你意识到它们或许并不仅仅是一座巨大的雕像。你将整颗海洋之心用海晶石砖固定在模具中心，海晶石巨像就此诞生。"
+      "text": "你曾在沉沦卷轴中读到过，那些海洋神殿的居住者们信奉着一位掌管着海洋与风暴的神，并为他堆砌过一座又一座高大宏伟的神像。但现在，那些巨大的石像却消失得无影无踪，仿佛他们从未来过。$(br)但当你阅读了终结卷轴后，你意识到它们或许并不仅仅是一座巨大的雕像。你将整颗海洋之心用海晶石砖固定在模具中心，海晶石巨像就此诞生。"
     },
     {
       "type": "patchouli:entity",
@@ -101,7 +102,7 @@
       "text": "按图搭建五层结构，最后把$(l)海晶石巨像头骨$()放在顶部正中即可复活，并播放苏醒动作。复活会消耗图中的全部方块，包括三块钻石模具块。"
     },
     {
-      "type": "patchouli:crafting",
+      "type": "goety:ritual",
       "recipe": "goety_supreme:prismarine_core"
     }
   ],

@@ -4,6 +4,7 @@
   "activation_item": {
     "item": "jerotesvillage:serpon_axe"
   },
+  "research": "bygone",
   "craftType": "expert_nether",
   "entity_to_summon": "goety_supreme:serpon_rioter",
   "soulCost": 1,

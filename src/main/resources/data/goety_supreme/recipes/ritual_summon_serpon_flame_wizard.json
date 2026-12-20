@@ -4,6 +4,7 @@
   "activation_item": {
     "item": "jerotesvillage:serpon_signal_bullet"
   },
+  "research": "bygone",
   "craftType": "expert_nether",
   "entity_to_summon": "goety_supreme:serpon_flame_wizard",
   "soulCost": 3,

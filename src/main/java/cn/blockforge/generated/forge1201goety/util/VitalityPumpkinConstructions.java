@@ -153,6 +153,11 @@ public final class VitalityPumpkinConstructions {
         if (match == null) {
             return false;
         }
+        if (!(placer instanceof net.minecraft.world.entity.player.Player player)) return false;
+        if (!SEHelper.hasResearch(player, cn.blockforge.generated.goetysupreme.SupremeResearch.SUNKEN)) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("info.goety.research.fail"),true);
+            return false;
+        }
         summonPrismarineSoldierServant(serverLevel, match, placer);
         return true;
     }

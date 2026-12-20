@@ -4,6 +4,7 @@
   "activation_item": {
     "item": "jerotesvillage:serpon_powerhouse_upgrade_smithing_template"
   },
+  "research": "bygone",
   "craftType": "expert_nether",
   "entity_to_summon": "goety_supreme:serpon_intruder",
   "soulCost": 1,

@@ -1,10 +1,8 @@
 package cn.blockforge.generated.goetysupreme.entity;
 
-import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
+import cn.blockforge.generated.goetysupreme.compat.JvillageGuard;
+
 import net.minecraft.util.RandomSource;
-import com.Polarice3.Goety.utils.ModDamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -26,7 +24,6 @@ public class HeavyArmoredSedimentGuardServant extends AbstractSedimentServant im
     private static final double SWEEP_INFLATE_XZ = 1.0D;
     private static final double SWEEP_INFLATE_Y = 0.25D;
 
-    private static final float SWEEP_DAMAGE_FACTOR = 0.5F;
 
     public HeavyArmoredSedimentGuardServant(
             EntityType<? extends HeavyArmoredSedimentGuardServant> entityType, Level level) {
@@ -74,7 +71,7 @@ public class HeavyArmoredSedimentGuardServant extends AbstractSedimentServant im
     @Override
     public void registerCombatGoals() {
         registerSedimentRangedGoals(this);
-        this.goalSelector.addGoal(2, new SedimentMeleeGoal(this, 1.2D, true));
+        this.goalSelector.addGoal(2, JvillageGuard.melee(this, 1.1D, new SedimentMeleeGoal(this, 1.1D, true)));
     }
 
     @Override
@@ -106,6 +103,7 @@ public class HeavyArmoredSedimentGuardServant extends AbstractSedimentServant im
         } else if (roll > 0.25F) {
             equipJerotes(EquipmentSlot.MAINHAND, "ancient_second_rounder_pike");
         } else {
+            // 仆从出生池刻意不出古二轮钳；不影响玩家手动给予和祭坛材料。
             equipJerotes(EquipmentSlot.MAINHAND, "ancient_second_rounder_warhammer");
         }
         if (RingServantGear.ringScopeApplies(this)) {
@@ -116,23 +114,9 @@ public class HeavyArmoredSedimentGuardServant extends AbstractSedimentServant im
 
     @Override
     public boolean doHurtTarget(Entity target) {
+        level().broadcastEntityEvent(this,(byte)4);
         boolean hit = super.doHurtTarget(target);
-        if (hit && !level().isClientSide && target != null && !getMainHandItem().isEmpty()) {
-            float sweepDamage = (float) getAttributeValue(Attributes.ATTACK_DAMAGE) * SWEEP_DAMAGE_FACTOR;
-            for (LivingEntity nearby : level().getEntitiesOfClass(LivingEntity.class,
-                    target.getBoundingBox().inflate(SWEEP_INFLATE_XZ, SWEEP_INFLATE_Y, SWEEP_INFLATE_XZ))) {
-                if (nearby == target || nearby == this || isAlliedTo(nearby) || !canAttack(nearby)) {
-                    continue;
-                }
-                nearby.hurt(ModDamageSource.summonAttack(this, getTrueOwner()), sweepDamage);
-            }
-            playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 1.0F, 1.0F);
-            if (level() instanceof ServerLevel serverLevel) {
-                serverLevel.sendParticles(ParticleTypes.SWEEP_ATTACK,
-                        target.getX(), target.getY(0.5D), target.getZ(),
-                        1, 0.0D, 0.0D, 0.0D, 0.0D);
-            }
-        }
+        if (hit) JvillageGuard.sweep(this,target,SWEEP_INFLATE_XZ,SWEEP_INFLATE_Y);
         return hit;
     }
 }

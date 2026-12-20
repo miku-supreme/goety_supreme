@@ -22,11 +22,13 @@
     },
     {
       "type": "patchouli:crafting",
+      "advancement": "goety_supreme:read_interdimensional_scroll",
       "recipe": "goety_supreme:prison_steel_block",
       "text": "监狱钢块：会发出微光的钢块，监狱傀儡模具的材料；手持它右击监狱傀儡可回复 100 点血量。"
     },
     {
       "type": "patchouli:crafting",
+      "advancement": "goety_supreme:read_interdimensional_scroll",
       "recipe": "goety_supreme:mobile_prison",
       "text": "机动监狱：放下后自动展开成 3×3×3 的牢笼（门朝北）。用指路石右键笼子任意一格记录坐标，再右键你的监狱傀儡，就能把这座监狱绑给它——被监狱傀儡击败的敌人会被传送到机动监狱。"
     },

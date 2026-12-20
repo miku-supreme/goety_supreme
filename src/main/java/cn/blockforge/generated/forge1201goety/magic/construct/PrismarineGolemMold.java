@@ -5,7 +5,6 @@ import cn.blockforge.generated.goetysupreme.entity.PrismarineGolem;
 import cn.blockforge.generated.goetysupreme.util.ModEntityTypes;
 import cn.blockforge.generated.goetysupreme.util.ServantLimits;
 import com.Polarice3.Goety.api.magic.IMold;
-import com.Polarice3.Goety.common.research.ResearchList;
 import com.Polarice3.Goety.utils.SEHelper;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -37,7 +36,7 @@ import net.minecraftforge.registries.ForgeRegistries;
  *   <li>下层底座另有 24 个钻石模具块、40 个暗海晶石、32 个海晶石砖、1 个海晶灯（保留）。</li>
  * </ul>
  *
- * <p>前置是终结卷轴（{@code ResearchList.TERMINUS}），触发是右键海晶核心 + 活力核心。
+ * <p>建造只需沉沦卷轴，巨像黑书额外要求终结卷轴。触发是右键海晶核心 + 活力核心。
  */
 public class PrismarineGolemMold implements IMold {
 
@@ -273,7 +272,7 @@ public class PrismarineGolemMold implements IMold {
         if (!checkBlocks(level, base)) {
             return false;
         }
-        if (!SEHelper.hasResearch(player, ResearchList.TERMINUS)) {
+        if (!SEHelper.hasResearch(player, cn.blockforge.generated.goetysupreme.SupremeResearch.SUNKEN)) {
             player.displayClientMessage(Component.translatable("info.goety.research.fail"), true);
             return false;
         }

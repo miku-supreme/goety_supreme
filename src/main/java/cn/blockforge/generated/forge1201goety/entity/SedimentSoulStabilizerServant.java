@@ -79,6 +79,8 @@ public class SedimentSoulStabilizerServant extends AbstractSedimentServant imple
 
     @Override
     public void registerCombatGoals() {
+        if (cn.blockforge.generated.goetysupreme.compat.JerotesVillageCompat.isJerotesSpellGoalLoadable()
+                && cn.blockforge.generated.goetysupreme.compat.JvillageNativeGoals.attachStabilizer(goalSelector,this)) return;
         this.goalSelector.addGoal(1, new MissileCastGoal(this));
         this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.1D, true));
     }

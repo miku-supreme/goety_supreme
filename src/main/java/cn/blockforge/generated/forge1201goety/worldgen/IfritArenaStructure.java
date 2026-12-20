@@ -42,10 +42,32 @@ public final class IfritArenaStructure extends Structure {
                 || y + size.getY() > context.heightAccessor().getMaxBuildHeight()) {
             return Optional.empty();
         }
-        BlockPos center = new BlockPos(context.chunkPos().getMiddleBlockX(), y, context.chunkPos().getMiddleBlockZ());
+        BlockPos center = openCenter(context, y, size);
         BlockPos origin = center.offset(-size.getX() / 2, 0, -size.getZ() / 2);
         Rotation rotation = Rotation.getRandom(context.random());
         return Optional.of(new GenerationStub(center, builder -> builder.addPiece(
                 new IfritArenaPiece(context.structureTemplateManager(), origin, rotation))));
+    }
+
+    // 在结构起始区块内优先选头顶开阔的位置。高度和随机旋转仍由原配置决定。
+    private static BlockPos openCenter(GenerationContext context, int y, Vec3i size) {
+        var chunk = context.chunkPos();
+        BlockPos best = new BlockPos(chunk.getMiddleBlockX(), y, chunk.getMiddleBlockZ());
+        int bestScore = -1;
+        for (int x : new int[]{chunk.getMiddleBlockX(),chunk.getMinBlockX(),chunk.getMaxBlockX()}) {
+            for (int z : new int[]{chunk.getMiddleBlockZ(),chunk.getMinBlockZ(),chunk.getMaxBlockZ()}) {
+                var column = context.chunkGenerator().getBaseColumn(x,z,context.heightAccessor(),context.randomState());
+                int score = 0;
+                for (int h=y;h<y+size.getY();h++) {
+                    if (column.getBlock(h).isAir()) score++;
+                }
+                if (score>bestScore) {
+                    bestScore=score;
+                    best=new BlockPos(x,y,z);
+                    if (score==size.getY()) return best;
+                }
+            }
+        }
+        return best;
     }
 }

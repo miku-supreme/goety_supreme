@@ -1,4 +1,5 @@
 {
+  "advancement": "goety_supreme:knowledge/serpon",
   "name": "Serpon Pioneer",
   "icon": "minecraft:white_banner{BlockEntityTag:{Patterns:[{Pattern:'curly_border',Color:14},{Pattern:'small_stripes',Color:1},{Pattern:'triangles_bottom',Color:0},{Pattern:'triangles_top',Color:0},{Pattern:'stripe_center',Color:4},{Pattern:'flower',Color:14},{Pattern:'straight_cross',Color:4}]}}",
   "category": "goety:supreme/servants",

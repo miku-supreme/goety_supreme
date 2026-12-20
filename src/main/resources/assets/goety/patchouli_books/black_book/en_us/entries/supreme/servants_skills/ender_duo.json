@@ -5,7 +5,13 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(l)Enderman Servant$(): No different from a vanilla Enderman.$(br)$(l)Ender Stowaway$(): health 45, attack 7, movement speed 0.32. When named Elite it takes half damage and attacks and blinks more often."
+      "text": "$(l)Enderman Servant$(): No different from a vanilla Enderman."
+    },
+    {
+      "type": "patchouli:text",
+      "flag": "mod:jerotesvillage",
+      "advancement": "goety_supreme:knowledge/stowaway",
+      "text": "$(l)Ender Stowaway$(): health 45, attack 7, movement speed 0.32. When named Elite it takes half damage and attacks and blinks more often."
     }
   ],
   "sortnum": 182

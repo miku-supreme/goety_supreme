@@ -1,0 +1,12 @@
+{
+  "name": "海晶核心",
+  "icon": "goety_supreme:prismarine_core",
+  "category": "goety:supreme/items",
+  "advancement": "goety_supreme:read_sunken_scroll",
+  "pages": [
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:prismarine_core"
+    }
+  ]
+}

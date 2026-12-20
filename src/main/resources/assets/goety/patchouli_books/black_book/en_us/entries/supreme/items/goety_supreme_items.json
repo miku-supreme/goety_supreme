@@ -22,11 +22,13 @@
     },
     {
       "type": "patchouli:crafting",
+      "advancement": "goety_supreme:read_interdimensional_scroll",
       "recipe": "goety_supreme:prison_steel_block",
       "text": "Prison Steel Block: faintly glowing steel and the heart of a Prison Golem's mold; right-click a Prison Golem with it to restore 100 health."
     },
     {
       "type": "patchouli:crafting",
+      "advancement": "goety_supreme:read_interdimensional_scroll",
       "recipe": "goety_supreme:mobile_prison",
       "text": "Mobile Prison: unfolds into a 3x3x3 cage (door facing north) when placed. Record it by right-clicking any cell with Goety's Waystone, then right-click your Prison Golem to bind the cage to it - captives are sent into its cell first."
     },

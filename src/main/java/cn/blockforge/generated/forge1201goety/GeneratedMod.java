@@ -237,6 +237,10 @@ public final class GeneratedMod {
     public static final String MOD_ID = "goety_supreme";
     public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, MOD_ID);
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, MOD_ID);
+    public static final RegistryObject<Item> SUNKEN_SCROLL = ITEMS.register("sunken_scroll",
+            () -> new com.Polarice3.Goety.common.items.research.Scroll(SupremeResearch.SUNKEN));
+    public static final RegistryObject<Item> INTERDIMENSIONAL_SCROLL = ITEMS.register("interdimensional_scroll",
+            () -> new com.Polarice3.Goety.common.items.research.Scroll(SupremeResearch.INTERDIMENSIONAL));
 
     /** 自定义配方序列化器（凌翅尖牙的「催化剂不消耗」合成）。 */
     public static final DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECIPE_SERIALIZERS =
@@ -1201,6 +1205,7 @@ public final class GeneratedMod {
             "heartless_token", () -> new Item(new Item.Properties()));
 
     public GeneratedMod() {
+        SupremeResearch.register();
         consolidateConfigs();
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, SupremeServantConfigs.SPEC,
                 "goety_supreme/servants.toml");

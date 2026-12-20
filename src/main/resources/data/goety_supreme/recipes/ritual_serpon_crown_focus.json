@@ -1,6 +1,7 @@
 {
   "type": "goety:ritual",
   "ritual_type": "goety:craft",
+  "research": "bygone",
   "craftType": "adept_nether",
   "activation_item": {
     "item": "goety_supreme:serpon_head_focus"

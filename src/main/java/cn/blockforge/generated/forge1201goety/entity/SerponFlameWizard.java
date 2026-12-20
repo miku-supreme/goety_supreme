@@ -142,8 +142,7 @@ public class SerponFlameWizard extends AbstractSerpon {
     public void registerCombatGoals() {
         this.goalSelector.addGoal(1, new FlameWizardComboGoal(this));
         this.goalSelector.addGoal(2, new FlameWizardSpellGoal(this));
-        this.goalSelector.addGoal(3, new cn.blockforge.generated.goetysupreme.ai.BoundingBoxMeleeAttackGoal(
-                this, 1.2D, true, this::getAttackBoundingBox, this::meleeChaseReachSqr));
+        addSerponMelee(3);
     }
 
     public boolean holdsPolearm() {

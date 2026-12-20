@@ -99,7 +99,7 @@ final class SwingHistory {
         return root.lerp(tip,a/(a-b));
     }
 
-    private static void drawScythe(Track track,PoseStack.Pose pose,VertexConsumer out,Vec3 camera,double now,int body,int rim){
+    private static void drawScythe(Track track,PoseStack.Pose pose,VertexConsumer out,Vec3 camera,double now){
         if(track.points.size()<2)return;
         Sample[] s=track.points.toArray(Sample[]::new);
         for(int i=1;i<s.length;i++){
@@ -122,13 +122,19 @@ final class SwingHistory {
                 r=j==steps?endRoot:r.add(startOffset.lerp(endRoot.subtract(b.root),t));
                 float f=(float)Math.min(1,1-(now-(a.time+(b.time-a.time)*t))/LIFE);
                 Vec3 h=root.subtract(camera),k=r.subtract(camera),l=edge.subtract(camera),m=e.subtract(camera);
-                Vec3 p=h.lerp(l,0.8),q=k.lerp(m,0.8);
-                quad(pose,out,h,p,k,q,body,body,alpha*0.65F,alpha,f*0.65F,f);
-                quad(pose,out,p,l,q,m,body,rim,alpha,alpha,f,f);
+                soulBlade(pose,out,h,l,k,m,alpha,f);
                 root=r;edge=e;alpha=f;
             }
         }
     }
+    // 渡魂之镰与旋转飞镰共用同一材质、内缘透明度和最后 20% 的青白过渡。
+    static void soulBlade(PoseStack.Pose pose,VertexConsumer out,Vec3 h,Vec3 l,Vec3 k,Vec3 m,float alpha,float f) {
+        int body=0x57FFFF, rim=0xFFFFFF;
+        Vec3 p=h.lerp(l,0.8),q=k.lerp(m,0.8);
+        quad(pose,out,h,p,k,q,body,body,alpha*0.65F,alpha,f*0.65F,f);
+        quad(pose,out,p,l,q,m,body,rim,alpha,alpha,f,f);
+    }
+
     private static void record(Track path,Vec3 root,Vec3 tip,Vec3 relative,double now){
         double dt=(now-path.time)/20;
         if(dt==0)return;
@@ -150,13 +156,13 @@ final class SwingHistory {
         for(var entry:frames.entrySet()){
             LivingEntity e=entry.getKey();if(e==null || e.isRemoved() || e.isInvisible() || e.level()!=Minecraft.getInstance().level)continue;
             boolean soldier=e instanceof PrismarineSoldier;
-            int body=soldier?0x6AB9AE:e instanceof AbstractSoulReaper?0x57FFFF:0x106E83;
-            int rim=soldier?0xB7FFF6:e instanceof AbstractSoulReaper?0xFFFFFF:0xBBFFFF;
+            int body=soldier?0x6AB9AE:0x106E83;
+            int rim=soldier?0xB7FFF6:0xBBFFFF;
             double now=e.tickCount+(double)partial;
             for(Track track:entry.getValue().tracks){
                 while(!track.points.isEmpty() && now-track.points.getFirst().time>LIFE)track.points.removeFirst();
                 if(e instanceof AbstractSoulReaper){
-                    drawScythe(track,pose,out,camera,now,body,rim);
+                    drawScythe(track,pose,out,camera,now);
                     continue;
                 }
                 Sample prev=null;
