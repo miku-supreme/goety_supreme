@@ -1,0 +1,4 @@
+{
+  "structures": [{"structure":"goety_supreme:heartless_watchtower","weight":1}],
+  "placement": {"type":"minecraft:random_spread","spacing":27,"separation":4,"salt":1191640068}
+}

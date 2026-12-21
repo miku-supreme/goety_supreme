@@ -607,7 +607,26 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
         (this.hasShield() ? this.attackAnimation : this.attackBrokenAnimation).start(this.tickCount);
     }
 
+    private int neutralTicks, flourishTicks;
+    private boolean neutralShield;
+
     public void tickClientAnimations() {
+        boolean neutral = isAlive() && getAction()==ACTION_NONE && !isCharging() && !isMoving()
+                && !isStaying() && !isPassenger() && !entityData.get(DATA_COMBAT);
+        if (!neutral || neutralShield!=hasShield()) {
+            neutralTicks=flourishTicks=0;
+        } else if (flourishTicks>0) {
+            --flourishTicks;
+        } else if (++neutralTicks >= (hasShield()?45:50)) {
+            neutralTicks=0;
+            if (getRandom().nextInt(10)==0) flourishTicks=90;
+        }
+        neutralShield=hasShield();
+        syncAnimationPose();
+    }
+
+    // 渲染前允许重新选择同步到客户端的持盾状态，不在渲染帧内重复掷概率。
+    public void syncAnimationPose() {
         AnimationState target = this.isAlive() ? this.currentAnimState() : null;
         if (target != this.lastAnim) {
             for (AnimationState state : new AnimationState[]{this.walkAnimation, this.walkBrokenAnimation,
@@ -643,7 +662,7 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
         if (this.isStaying() && !this.isPassenger()) {
             return this.hasShield() ? this.stayAnimation : this.stayBrokenAnimation;
         }
-        if (this.entityData.get(DATA_COMBAT)) {
+        if (this.entityData.get(DATA_COMBAT) || flourishTicks==0 || neutralShield!=hasShield()) {
             return this.hasShield() ? this.idleCombatAnimation : this.idleCombatBrokenAnimation;
         }
         return this.hasShield() ? this.idleAnimation : this.idleBrokenAnimation;

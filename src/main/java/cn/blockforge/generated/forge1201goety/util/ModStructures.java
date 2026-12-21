@@ -3,6 +3,8 @@ package cn.blockforge.generated.goetysupreme.util;
 import cn.blockforge.generated.goetysupreme.GeneratedMod;
 import cn.blockforge.generated.goetysupreme.worldgen.RuinedMinePiece;
 import cn.blockforge.generated.goetysupreme.worldgen.RuinedMineStructure;
+import cn.blockforge.generated.goetysupreme.worldgen.WatchtowerStructure;
+import cn.blockforge.generated.goetysupreme.worldgen.WatchtowerPiece;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.levelgen.structure.StructureType;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
@@ -26,6 +28,12 @@ public final class ModStructures {
 
     public static final DeferredRegister<StructurePieceType> STRUCTURE_PIECES =
             DeferredRegister.create(Registries.STRUCTURE_PIECE, GeneratedMod.MOD_ID);
+
+    public static final RegistryObject<StructureType<WatchtowerStructure>> WATCHTOWER =
+            STRUCTURE_TYPES.register("heartless_watchtower", () -> () -> WatchtowerStructure.CODEC);
+    public static final RegistryObject<StructurePieceType> WATCHTOWER_PIECE =
+            STRUCTURE_PIECES.register("heartless_watchtower", () -> (StructurePieceType) (context,tag) ->
+                    new WatchtowerPiece(context.structureTemplateManager(),tag));
 
     public static final RegistryObject<StructureType<cn.blockforge.generated.goetysupreme.worldgen.IfritArenaStructure>> IFRIT_ARENA =
             STRUCTURE_TYPES.register("ifrit_arena", () -> () -> cn.blockforge.generated.goetysupreme.worldgen.IfritArenaStructure.CODEC);

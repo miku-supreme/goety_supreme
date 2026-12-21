@@ -127,13 +127,19 @@ public class HeartlessBulwarkGuardModel<T extends Entity> extends HierarchicalMo
 	public void setupAnim(Entity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
 		this.root().getAllParts().forEach(ModelPart::resetPose);
 		if (entity instanceof cn.blockforge.generated.goetysupreme.entity.AbstractBulwarkGuard guard) {
-            shield.visible=guard.hasShield() || guard.getAction()==cn.blockforge.generated.goetysupreme.entity.AbstractBulwarkGuard.ACTION_BREAK;
+            guard.syncAnimationPose();
+            shield.visible=guard.hasShield();
             if (guard.getAction() == cn.blockforge.generated.goetysupreme.entity.AbstractBulwarkGuard.ACTION_NONE
                     && guard.isMoving()) {
 				if (guard.hasShield()) {
 					this.animateWalk(cn.blockforge.generated.goetysupreme.animation.HeartlessBulwarkGuardAnimations.WALK,
 							limbSwing, limbSwingAmount, 2.0F, 2.5F);
 				} else {
+                    // 原版步行权重趋零时回到持盾绑定姿势，用无盾待机补足余量。
+                    float rest=1F-net.minecraft.util.Mth.clamp(limbSwingAmount*2.5F,0F,1F);
+                    if(rest>0F) net.minecraft.client.animation.KeyframeAnimations.animate(this,
+                            cn.blockforge.generated.goetysupreme.animation.HeartlessBulwarkGuardAnimations.IDLE_COMBAT_BROKEN,
+                            0L,rest,new org.joml.Vector3f());
 					this.animateWalk(cn.blockforge.generated.goetysupreme.animation.HeartlessBulwarkGuardAnimations.WALK_BROKEN,
 							limbSwing, limbSwingAmount, 2.0F, 2.5F);
 				}

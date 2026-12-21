@@ -38,6 +38,7 @@ public final class PlinthReturnCompat {
         if(event.getLevel().isClientSide() || !(event.getEntity() instanceof Mob mob))return;
         var id=ForgeRegistries.ENTITY_TYPES.getKey(mob.getType());
         if(id==null || !GeneratedMod.MOD_ID.equals(id.getNamespace()) || !eligible(id.getPath()) || Api.constructor==null)return;
+        if(mob.getPersistentData().contains("Plinth"))guards.add(mob);
         if(mob.getPersistentData().getCompound("Plinth").getBoolean("Resting"))pending.add(mob);
         var selector=mob.goalSelector;
         var existing=selector.getAvailableGoals().stream().filter(g->GOAL.equals(g.getGoal().getClass().getName())).toList();
@@ -53,9 +54,11 @@ public final class PlinthReturnCompat {
     // 只在主人主动绑定时启动一次。上游对底座过小也返回 SUCCESS，必须再验中心与完整性。
     public static void onBound(Mob mob, net.minecraft.world.entity.player.Player player) {
         if (!(mob.level() instanceof ServerLevel level) || !(mob instanceof IServant servant)
-                || servant.getTrueOwner()!=player || !mob.isAlive() || mob.getTarget()!=null || mob.isNoAi()) return;
+                || servant.getTrueOwner()!=player || !mob.isAlive()) return;
         var id=ForgeRegistries.ENTITY_TYPES.getKey(mob.getType());
         if (id==null || !GeneratedMod.MOD_ID.equals(id.getNamespace()) || !eligible(id.getPath())) return;
+        if(mob.getPersistentData().contains("Plinth"))guards.add(mob);
+        if(mob.getTarget()!=null || mob.isNoAi())return;
         try {
             Class<?> hooks=Class.forName("com.Polarice3.Goety.common.blocks.entities.PlinthHooks");
             var assigned=(net.minecraft.core.GlobalPos)hooks.getMethod("getPlinth",Mob.class).invoke(null,mob);
@@ -83,6 +86,63 @@ public final class PlinthReturnCompat {
             }
         } catch (ReflectiveOperationException | LinkageError error) {
             com.mojang.logging.LogUtils.getLogger().warn("底座即时返座接口不可用，保留原生延迟",error);
+        }
+    }
+
+    // 底座本身只在休眠时选敌。唤醒后若自定义目标选择器清掉目标，仍在警戒区内的敌人需要再次交给原生 wake。
+    private static final Set<Mob> guards=Collections.newSetFromMap(new WeakHashMap<>());
+    public static void onRest(Mob mob){
+        if(mob.level().isClientSide)return;
+        var id=ForgeRegistries.ENTITY_TYPES.getKey(mob.getType());
+        if(id!=null && GeneratedMod.MOD_ID.equals(id.getNamespace()) && eligible(id.getPath()))guards.add(mob);
+    }
+    private static final class Watch {
+        final Class<?> plate=Class.forName("com.Polarice3.Goety.common.blocks.entities.PlinthBlockEntity");
+        final Class<?> hooks=Class.forName("com.Polarice3.Goety.common.blocks.entities.PlinthHooks");
+        final java.lang.reflect.Method enemy=hooks.getDeclaredMethod("findEnemy",ServerLevel.class,plate,Mob.class);
+        final java.lang.reflect.Method wake=hooks.getMethod("wake",Mob.class,net.minecraft.world.entity.LivingEntity.class);
+        final java.lang.reflect.Method stop=hooks.getMethod("stopResting",Mob.class);
+        final java.lang.reflect.Method occupant=plate.getMethod("getOccupant");
+        final java.lang.reflect.Method center=hooks.getMethod("isOverCenter",Mob.class,plate);
+        final java.lang.reflect.Method bind=plate.getMethod("setOccupant",UUID.class);
+        Watch() throws ReflectiveOperationException {enemy.setAccessible(true);}
+    }
+    private static Watch watcher;
+    private static boolean unsupported;
+    @SubscribeEvent public static void guard(TickEvent.LevelTickEvent event){
+        if(event.phase!=TickEvent.Phase.END || !(event.level instanceof ServerLevel level) || guards.isEmpty()
+                || unsupported || level.getGameTime()%10!=0)return; // PlinthBlockEntity.tick
+        try {
+            if(watcher==null)watcher=new Watch();
+            var api=watcher;
+            for(Mob mob:java.util.List.copyOf(guards)){
+                var data=mob.getPersistentData().getCompound("Plinth");
+                if(!mob.isAlive() || mob.isRemoved() || !data.contains("PlinthPos")){guards.remove(mob);continue;}
+                if(mob.level()!=level || !(mob instanceof IServant servant) || servant.getTrueOwner()==null
+                        || !level.dimension().location().toString().equals(data.getString("PlinthDim")))continue;
+                BlockPos pos=BlockPos.of(data.getLong("PlinthPos"));
+                if(!pos.equals(servant.getBoundPos()) || !level.isLoaded(pos) || (boolean)api.stop.invoke(null,mob))continue;
+                var block=level.getBlockEntity(pos);if(!api.plate.isInstance(block))continue;
+                UUID uuid=(UUID)api.occupant.invoke(block);
+                if(uuid!=null && !uuid.equals(mob.getUUID()))continue;
+                boolean resting=data.getBoolean("Resting");
+                if(resting && uuid==null && (boolean)api.center.invoke(null,mob,block))api.bind.invoke(block,mob.getUUID());
+                if(!resting && mob.isNoAi())continue;
+                var target=mob.getTarget();
+                if(target!=null && (!target.isAlive() || target.isRemoved() || target.level()!=level)){
+                    mob.setTarget(null);target=null;
+                }
+                if(target!=null && !resting)continue;
+                var enemy=(net.minecraft.world.entity.LivingEntity)api.enemy.invoke(null,level,block,mob);
+                if(enemy!=null){
+                    for(var wrapped:mob.goalSelector.getAvailableGoals())
+                        if(wrapped.isRunning() && GOAL.equals(wrapped.getGoal().getClass().getName()))wrapped.stop();
+                    api.wake.invoke(null,mob,enemy);
+                }
+            }
+        } catch(ReflectiveOperationException | LinkageError error){
+            unsupported=true;
+            com.mojang.logging.LogUtils.getLogger().warn("底座警戒接口不可用，保留上游原生唤醒",error);
         }
     }
 
