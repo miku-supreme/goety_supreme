@@ -1138,7 +1138,7 @@ public class CoalGolem extends RaiderGolemServant {
      */
     private void fireHandCannon() {
         CoalCannonShell bomb = new CoalCannonShell(this, this.level());
-        Vec3 eye = this.position().add(0.0D, this.getBbHeight() * 0.8D, 0.0D);
+        Vec3 eye = cn.blockforge.generated.goetysupreme.util.CannonPalm.coal(this);
         bomb.setPos(eye.x, eye.y, eye.z);
         // 照 Goety 的 GraveGolem.shootProjectile（:696-720）：有目标就瞄目标，
         // 没目标就朝自己的视线方向射 —— 绝不会因为「发射那一刹那目标刚好丢了」而射不出来。

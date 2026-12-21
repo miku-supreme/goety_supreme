@@ -73,6 +73,10 @@ public class NightHowlFluteItem extends Item {
         if (!(level instanceof ServerLevel server) || !(entity instanceof Player player)) {
             return stack;
         }
+        if(server.dimension()!=Level.OVERWORLD){
+            player.displayClientMessage(Component.translatable("item.goety_supreme.summon.overworld_only"),true);
+            return stack;
+        }
         int rest = sinceRest(player);
         String failure = failure(server.dimensionType().hasSkyLight(), server.getSkyDarken(), rest);
         Vec3 spawn = player.position().add(0.0D, SPAWN_HEIGHT, 0.0D);
@@ -96,14 +100,41 @@ public class NightHowlFluteItem extends Item {
         return stack;
     }
 
-    /** 沿用幻翼的天光检查和个人统计，不对主动吹笛额外抽签。 */
+    /** 普通玩家使用原版统计；巫妖沿用转化前记录，避免 Goety 每刻清空未眠进度。 */
     public static boolean canSummonHere(ServerLevel level, Player player) {
-        return failure(level.dimensionType().hasSkyLight(), level.getSkyDarken(), sinceRest(player)) == null;
+        return level.dimension()==Level.OVERWORLD && failure(level.dimensionType().hasSkyLight(), level.getSkyDarken(), sinceRest(player)) == null;
     }
 
     private static int sinceRest(Player player) {
-        return player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
-                ? serverPlayer.getStats().getValue(Stats.CUSTOM.get(Stats.TIME_SINCE_REST)) : -1;
+        if(!(player instanceof net.minecraft.server.level.ServerPlayer serverPlayer))return -1;
+        return com.Polarice3.Goety.utils.LichdomHelper.isLich(serverPlayer)
+                ? serverPlayer.getPersistentData().getInt(RestClock.KEY)
+                : serverPlayer.getStats().getValue(Stats.CUSTOM.get(Stats.TIME_SINCE_REST));
+    }
+
+    @net.minecraftforge.fml.common.Mod.EventBusSubscriber(modid=GeneratedMod.MOD_ID)
+    public static final class RestClock {
+        private static final String KEY="goety_supreme:soar_wing_awake";
+        @net.minecraftforge.eventbus.api.SubscribeEvent
+        public static void tick(net.minecraftforge.event.TickEvent.PlayerTickEvent event){
+            if(event.phase!=net.minecraftforge.event.TickEvent.Phase.END
+                    || !(event.player instanceof net.minecraft.server.level.ServerPlayer player) || !player.isAlive())return;
+            var data=player.getPersistentData();
+            if(!com.Polarice3.Goety.utils.LichdomHelper.isLich(player)){
+                data.putInt(KEY,player.getStats().getValue(Stats.CUSTOM.get(Stats.TIME_SINCE_REST)));
+            }else if(!player.isSleeping() && data.getInt(KEY)<NO_SLEEP_TICKS){
+                data.putInt(KEY,data.getInt(KEY)+1);
+            }
+        }
+        @net.minecraftforge.eventbus.api.SubscribeEvent
+        public static void wake(net.minecraftforge.event.entity.player.PlayerWakeUpEvent event){
+            if(event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player && player.isSleepingLongEnough())
+                player.getPersistentData().putInt(KEY,0);
+        }
+        @net.minecraftforge.eventbus.api.SubscribeEvent
+        public static void clone(net.minecraftforge.event.entity.player.PlayerEvent.Clone event){
+            if(!event.isWasDeath())event.getEntity().getPersistentData().putInt(KEY,event.getOriginal().getPersistentData().getInt(KEY));
+        }
     }
 
     static String failure(boolean skylight, int darkness, int rest) {

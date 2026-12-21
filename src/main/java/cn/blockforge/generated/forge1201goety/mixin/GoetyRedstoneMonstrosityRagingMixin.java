@@ -1140,7 +1140,7 @@ public abstract class GoetyRedstoneMonstrosityRagingMixin
             boolean homing, double yawOffset) {
         Level level = self.level();
         ScatterBomb bomb = new ScatterBomb(self, level);
-        Vec3 eye = self.position().add(0.0D, self.getBbHeight() * 0.8D, 0.0D);
+        Vec3 eye = cn.blockforge.generated.goetysupreme.util.CannonPalm.redstone(self,target);
         bomb.setPos(eye.x, eye.y, eye.z);
         bomb.setNoGravity(homing);
 

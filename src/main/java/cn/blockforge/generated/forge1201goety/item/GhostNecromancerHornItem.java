@@ -77,7 +77,7 @@ public class GhostNecromancerHornItem extends Item {
             }
         } else {
             player.displayClientMessage(
-                    Component.translatable("item.goety_supreme.ghost_necromancer_horn.failure"), true);
+                    Component.translatable(server.dimension()==Level.OVERWORLD ? "item.goety_supreme.ghost_necromancer_horn.failure" : "item.goety_supreme.summon.overworld_only"), true);
             server.playSound(null, player.blockPosition(), SoundEvents.FIRE_EXTINGUISH,
                     SoundSource.NEUTRAL, 1.0F, 1.0F);
         }

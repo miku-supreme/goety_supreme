@@ -271,6 +271,15 @@ public final class ModEntityTypes {
                     .updateInterval(10)
                     .build("magma_fireball"));
 
+    public static final RegistryObject<EntityType<cn.blockforge.generated.goetysupreme.entity.PrisonZombie>> PRISON_ZOMBIE =
+            ENTITY_TYPES.register("prison_zombie", () -> EntityType.Builder
+                    .<cn.blockforge.generated.goetysupreme.entity.PrisonZombie>of(cn.blockforge.generated.goetysupreme.entity.PrisonZombie::new,MobCategory.MONSTER)
+                    .sized(.6F,1.95F).clientTrackingRange(8).build("prison_zombie"));
+    public static final RegistryObject<EntityType<cn.blockforge.generated.goetysupreme.entity.PrisonZombieServant>> PRISON_ZOMBIE_SERVANT =
+            ENTITY_TYPES.register("prison_zombie_servant", () -> EntityType.Builder
+                    .<cn.blockforge.generated.goetysupreme.entity.PrisonZombieServant>of(cn.blockforge.generated.goetysupreme.entity.PrisonZombieServant::new,MobCategory.MONSTER)
+                    .sized(.6F,1.95F).clientTrackingRange(8).build("prison_zombie_servant"));
+
     public static final RegistryObject<EntityType<PrisonGolem>> PRISON_GOLEM =
             ENTITY_TYPES.register("prison_golem", () -> EntityType.Builder
                     .<PrisonGolem>of(PrisonGolem::new, MobCategory.CREATURE)

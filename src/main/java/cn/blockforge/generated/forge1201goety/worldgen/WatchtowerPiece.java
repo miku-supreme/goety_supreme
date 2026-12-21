@@ -31,10 +31,12 @@ public final class WatchtowerPiece extends TemplateStructurePiece {
     }
     WatchtowerPiece(StructureTemplateManager manager,BlockPos pos,Rotation rotation,RandomSource random){
         super(ModStructures.WATCHTOWER_PIECE.get(),0,manager,ID,ID.toString(),settings(manager,rotation),pos);
+        this.template=PreparedStructureTemplates.get(template);
         patrol=choose(random);
     }
     public WatchtowerPiece(StructureTemplateManager manager,CompoundTag tag){
         super(ModStructures.WATCHTOWER_PIECE.get(),tag,manager,loc->settings(manager,Rotation.valueOf(tag.getString("TowerRotation"))));
+        this.template=PreparedStructureTemplates.get(template);
         patrol=tag.getIntArray("Patrol");
     }
     private static StructurePlaceSettings settings(StructureTemplateManager manager,Rotation rotation){
@@ -57,11 +59,6 @@ public final class WatchtowerPiece extends TemplateStructurePiece {
                 chest.setLootTable(ResourceLocation.fromNamespaceAndPath("goety_supreme","chests/heartless_watchtower"),random.nextLong());
                 chest.setChanged();
             }
-        }
-        for(var base:PreparedStructureTemplates.basePositions(template)){
-            var p=at(base);
-            if(box.isInside(p) && level.getBlockState(p).isSolidRender(level,p))
-                fillColumnDown(level,level.getBlockState(p),p.getX(),p.getY()-1,p.getZ(),box);
         }
         // 按实际区块裁剪，模板的转向和守卫落点始终一致。没有区块加载时补刷逻辑。
         spawn(level,box,new BlockPos(8,18,16),false,Items.NETHERITE_SWORD);

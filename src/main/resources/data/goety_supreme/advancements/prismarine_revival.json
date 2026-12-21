@@ -1,5 +1,5 @@
 {
-  "parent": "goety_supreme:vitality_pumpkin",
+  "parent": "goety_supreme:read_sunken_scroll",
   "criteria": {
     "prismarine_soldier": {
       "conditions": {
@@ -18,7 +18,7 @@
   },
   "display": {
     "icon": {
-      "item": "goety_supreme:prismarine_core"
+      "item": "minecraft:sea_lantern"
     },
     "title": {
       "translate": "advancements.goety_supreme.prismarine_revival.title"

@@ -253,6 +253,8 @@ public final class ClientRenderers {
         event.registerEntityRenderer(ModEntityTypes.MAGMA_FIREBALL.get(),
                 context -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(context, 1.5F, true));
         event.registerEntityRenderer(ModEntityTypes.PRISON_GOLEM.get(), PrisonGolemRenderer::new);
+        event.registerEntityRenderer(ModEntityTypes.PRISON_ZOMBIE.get(),cn.blockforge.generated.goetysupreme.renderer.PrisonZombieRenderer::new);
+        event.registerEntityRenderer(ModEntityTypes.PRISON_ZOMBIE_SERVANT.get(),cn.blockforge.generated.goetysupreme.renderer.PrisonZombieRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.PRISMARINE_GOLEM.get(),
                 cn.blockforge.generated.goetysupreme.renderer.PrismarineGolemRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.WITHER_WARLORD.get(), WitherWarlordRenderer::new);

@@ -15,6 +15,11 @@ import net.minecraft.world.level.ServerLevelAccessor;
 import cn.blockforge.generated.goetysupreme.GeneratedMod;
 
 public class HeartlessBulwarkGuard extends AbstractBulwarkGuard implements Enemy {
+    @Override protected void registerGoals(){
+        super.registerGoals();
+        targetSelector.addGoal(3,new net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal<>(
+                this,net.minecraft.world.entity.monster.piglin.AbstractPiglin.class,true));
+    }
 
     /** 无心盾卫的盾牌血量比普通盾卫多 2 点（用户 2026-12-08）。 */
     @Override
