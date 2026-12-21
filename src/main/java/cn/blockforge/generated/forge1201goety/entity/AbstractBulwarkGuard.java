@@ -609,6 +609,8 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
 
     private int neutralTicks, flourishTicks;
     private boolean neutralShield;
+    private boolean specialLeftArm;
+    public boolean specialLeftArm() { return specialLeftArm; }
 
     public void tickClientAnimations() {
         boolean neutral = isAlive() && getAction()==ACTION_NONE && !isCharging() && !isMoving()
@@ -619,7 +621,11 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
             --flourishTicks;
         } else if (++neutralTicks >= (hasShield()?45:50)) {
             neutralTicks=0;
-            if (getRandom().nextInt(10)==0) flourishTicks=90;
+            if (getRandom().nextInt(10)==0) {
+                flourishTicks=90;
+                specialLeftArm=!hasShield() && getType().builtInRegistryHolder().key().location().getNamespace().equals("goety_supreme")
+                        && getRandom().nextInt(10)==0;
+            }
         }
         neutralShield=hasShield();
         syncAnimationPose();

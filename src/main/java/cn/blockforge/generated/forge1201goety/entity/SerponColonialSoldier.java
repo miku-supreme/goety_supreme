@@ -129,6 +129,7 @@ public class SerponColonialSoldier extends AbstractSerpon implements RangedAttac
 
     public void equipGuaranteedShield() {
         equipJerotes(EquipmentSlot.OFFHAND, "serpon_spiked_shield");
+        markIssued(getOffhandItem());
         setDropChance(EquipmentSlot.OFFHAND, 0.0F);
     }
 

@@ -13,9 +13,20 @@ import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.client.animation.AnimationDefinition;
+import cn.blockforge.generated.goetysupreme.animation.HeartlessBulwarkGuardAnimations;
 
 /** 无心盾卫（heartless bulwark guard）模型，由用户提供的 Blockbench 导出转写。 */
 public class HeartlessBulwarkGuardModel<T extends Entity> extends HierarchicalModel<T> {
+    // 张望时只替换左臂链，原始导出动作和风暴先锋均不修改。
+    private static final AnimationDefinition LOOK_AROUND=ordinaryLook();
+    private static AnimationDefinition ordinaryLook(){
+        var original=HeartlessBulwarkGuardAnimations.IDLE_BROKEN;
+        var neutral=HeartlessBulwarkGuardAnimations.IDLE_COMBAT_BROKEN;
+        var channels=new java.util.HashMap<>(original.boneAnimations());
+        for(String bone:java.util.List.of("left arm","手部2","肩甲"))channels.put(bone,neutral.boneAnimations().get(bone));
+        return new AnimationDefinition(original.lengthInSeconds(),original.looping(),channels);
+    }
 	// This layer location should be baked with EntityRendererProvider.Context in the entity renderer and passed into this model's constructor
 	public static final ModelLayerLocation LAYER_LOCATION = new ModelLayerLocation(ResourceLocation.fromNamespaceAndPath("goety_supreme", "heartless_bulwark_guard"), "main");
     private final ModelPart root,body,head,shield;
@@ -147,7 +158,7 @@ public class HeartlessBulwarkGuardModel<T extends Entity> extends HierarchicalMo
 			this.animate(guard.idleAnimation,
 					cn.blockforge.generated.goetysupreme.animation.HeartlessBulwarkGuardAnimations.IDLE, ageInTicks);
 			this.animate(guard.idleBrokenAnimation,
-					cn.blockforge.generated.goetysupreme.animation.HeartlessBulwarkGuardAnimations.IDLE_BROKEN, ageInTicks);
+					guard.specialLeftArm()?HeartlessBulwarkGuardAnimations.IDLE_BROKEN:LOOK_AROUND, ageInTicks);
 			this.animate(guard.idleCombatAnimation,
 					cn.blockforge.generated.goetysupreme.animation.HeartlessBulwarkGuardAnimations.IDLE_COMBAT, ageInTicks);
 			this.animate(guard.idleCombatBrokenAnimation,

@@ -179,6 +179,7 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
     public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty,
             MobSpawnType spawnType, SpawnGroupData spawnData, CompoundTag tag) {
         SpawnGroupData result = super.finalizeSpawn(level, difficulty, spawnType, spawnData, tag);
+        if(!level.isClientSide()) markIssuedGear();
         if (spawnType == MobSpawnType.MOB_SUMMONED && !level().isClientSide()) {
             spawnPortalBurst();
         }
@@ -873,7 +874,35 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
         return false;
     }
 
+    private static final String ISSUED="SerponIssued";
+    protected void markIssuedGear(){
+        getPersistentData().putBoolean(ISSUED,true);
+        for(EquipmentSlot slot:EquipmentSlot.values())markIssued(getItemBySlot(slot));
+        for(int i=0;i<inventoryCount();i++)markIssued(mobInventory().getItem(i));
+    }
+    protected void markIssued(ItemStack stack){
+        if(!stack.isEmpty())stack.getOrCreateTag().putUUID(ISSUED,getUUID());
+    }
+    @Override public void convertNewEquipment(Entity original){
+        super.convertNewEquipment(original);
+        if(!level().isClientSide)for(EquipmentSlot slot:EquipmentSlot.values())markIssued(getItemBySlot(slot));
+    }
+    private boolean returnable(ItemStack stack){
+        return !stack.isEmpty() && !RingServantGear.isRingGear(stack)
+                && !(stack.hasTag() && stack.getTag().hasUUID(ISSUED) && getUUID().equals(stack.getTag().getUUID(ISSUED)));
+    }
     public void onExecuted(Player player) {
+        if(level().isClientSide || isRemoved() || !isAlive())return;
+        java.util.Set<ItemStack> items=java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for(EquipmentSlot slot:EquipmentSlot.values()){
+            var stack=getItemBySlot(slot);
+            if(returnable(stack) && (getPersistentData().getBoolean(ISSUED) || getEquipmentDropChance(slot)>1F
+                    || stack.hasTag() && stack.getTag().getBoolean("SerponGiven"))){
+                setItemSlot(slot,ItemStack.EMPTY);items.add(stack);
+            }
+        }
+        for(var stack:mobInventory().removeAllItems())if(returnable(stack))items.add(stack);
+        for(var stack:items){stack.removeTagKey("SerponGiven");spawnAtLocation(stack);}
         spawnPortalBurst();
         discard();
     }
@@ -1027,7 +1056,10 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
         }
         if (!level().isClientSide()) {
             ItemStack old = getItemBySlot(slot).copy();
-            setItemSlot(slot, held.copyWithCount(1));
+            ItemStack gift=held.copyWithCount(1);
+            gift.removeTagKey(ISSUED);
+            if(!getPersistentData().getBoolean(ISSUED))gift.getOrCreateTag().putBoolean("SerponGiven",true);
+            setItemSlot(slot,gift);
             setDropChance(slot, 0.0F);
             if (!player.getAbilities().instabuild) {
                 held.shrink(1);

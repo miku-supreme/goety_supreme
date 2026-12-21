@@ -1,0 +1,9 @@
+{
+  "name": "Dimensional Fissure",
+  "category": "goety:supreme/rumors",
+  "icon": "minecraft:wither_skeleton_skull",
+  "pages": [
+    {"type": "patchouli:text", "text": "Legend tells of a calamity that never ends in a place beyond this world. Some of the arts practiced there have found their way here..."},
+    {"type": "patchouli:text", "text": "It is said that the watchtowers of the Withered Heartless hold records of how to practice these arts."}
+  ]
+}

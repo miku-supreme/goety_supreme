@@ -594,8 +594,7 @@ public class SerponCombatExecuter extends AbstractSerpon {
             return;
         }
         if (jvillageCounterpart(getType()) == null) {
-            spawnPortalBurst();
-            discard();
+            super.onExecuted(player);
             return;
         }
         summonReinforcementWave(serverLevel, 0);
@@ -609,8 +608,7 @@ public class SerponCombatExecuter extends AbstractSerpon {
         }
         Entity hostile = spawnJvillageCounterpart(serverLevel, player, true);
         if (hostile == null) {
-            spawnPortalBurst();
-            discard();
+            super.onExecuted(player);
             return;
         }
         if (player != null) {
