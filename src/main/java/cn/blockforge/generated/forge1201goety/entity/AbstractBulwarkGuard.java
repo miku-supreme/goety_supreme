@@ -527,6 +527,7 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
                         (float) (this.getAttributeValue(Attributes.ATTACK_DAMAGE)
                                 * cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.CHARGE_DAMAGE_MULTIPLIER.get()))) {
                     hit = true;
+                    onBulwarkHit(living);
                     MobUtil.forcefulKnockBack(living,
                             this.getAttributeValue(Attributes.ATTACK_KNOCKBACK) * 0.5D,
                             Mth.sin(this.getYRot() * Mth.DEG_TO_RAD),
@@ -581,10 +582,19 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
                 living -> this.canHarm(living) && this.hasLineOfSight(living));
     }
 
+    /** 原版凋灵骷髅近战命中效果。刺击和冲锋逐目标共用，不能在挥空时触发。 */
+    protected void onBulwarkHit(LivingEntity target) {
+        target.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                net.minecraft.world.effect.MobEffects.WITHER,200),this);
+    }
+
     private void performStab() {
         boolean hit = false;
         for (LivingEntity living : this.attackTargets(cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.ATTACK_RANGE.get())) {
-            hit |= living.hurt(this.getServantAttack(), this.scaledDamage(12.0F));
+            if (living.hurt(this.getServantAttack(), this.scaledDamage(12.0F))) {
+                hit=true;
+                onBulwarkHit(living);
+            }
         }
         if (hit) {
             this.playSound(ModSounds.PIKER_PIKE.get(), 1.0F, 0.9F);
