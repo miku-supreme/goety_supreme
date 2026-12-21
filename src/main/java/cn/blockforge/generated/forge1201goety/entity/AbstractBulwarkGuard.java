@@ -56,9 +56,9 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
     // charge_damage_multiplier / scaling_base_attack_damage
     private static final int ATTACK_HIT_TICK = 7;
     private static final int ATTACK_ANIMATION_TICKS = 18;
-    private static final int ATTACK_BROKEN_ANIMATION_TICKS = 16;
+    private static final int ATTACK_BROKEN_ANIMATION_TICKS = 18;
     private static final int CHARGE_END_ANIMATION_TICKS = 18;
-    private static final int SHIELD_BREAK_TICKS = 29;
+    private static final int SHIELD_BREAK_TICKS = 30;
     private static final int CHARGE_PURSUIT_TICKS = 200;
     private static final double CHARGE_MIN_DISTANCE = 10.0D;
     private static final UUID OLD_TARGET_SPEED_UUID =

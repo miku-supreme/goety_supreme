@@ -385,6 +385,9 @@ public class SoarWingServant extends SoarWingBase
 
     @Override
     public void aiStep() {
+        // 待命切换必须早于本刻的导航和 travel，否则仍会沿上一刻的俯冲速度穿过地面。
+        if (!level().isClientSide) this.setBannerMode(this.isStaying() && this.supportsBannerMode());
+        else this.bannerMode=this.isBannerActive();
         if (!this.level().isClientSide) {
             // 阶段机与航向必须在本 tick 移动之前推进：super.aiStep() 内部会跑
             // goalSelector + MoveControl + travel，速度写在它之后的话本 tick 用不上
@@ -402,9 +405,6 @@ public class SoarWingServant extends SoarWingBase
         if (this.wailCooldown > 0) {
             --this.wailCooldown;
         }
-        // 魔杖左键切到「待命」→ 自动进入旗帜模式（横挂成旗、回血、庇护友军）；切回跟随就起飞
-        if (!level().isClientSide) this.setBannerMode(this.isStaying() && this.supportsBannerMode());
-        else this.bannerMode=this.isBannerActive();
         this.tickTargetMemory();
         // 旗帜状态翻转检测：客户端要靠它播 BANNER_COS（进入）/ BANNER_RELEASE（退出）过渡
         boolean bannerNow = this.isBannerActive();
@@ -1454,27 +1454,35 @@ public class SoarWingServant extends SoarWingBase
         }
     }
 
+    @Override public void travel(Vec3 input) {
+        if (isBannerActive()) {
+            noPhysics=false;
+            if (!level().isClientSide) {
+                // 使用实际碰撞箱下方的方块形状，包含下半砖；纯虚空没有支撑时原地驻守。
+                var box=getBoundingBox();
+                double bottom=level().getMinBuildHeight();
+                boolean support=box.minY>bottom && (level().getBlockCollisions(this,box.move(0,-0.35D,0)).iterator().hasNext()
+                        || level().getBlockCollisions(this,new net.minecraft.world.phys.AABB(
+                                box.minX,bottom,box.minZ,box.maxX,box.minY,box.maxZ)).iterator().hasNext());
+                setDeltaMovement(support ? new Vec3(0,-0.35D,0) : Vec3.ZERO);
+            }
+        }
+        super.travel(input);
+        if (isBannerActive() && verticalCollision) setDeltaMovement(Vec3.ZERO);
+    }
+
+    @Override public void tick() {
+        if (supportsBannerMode() && (isBannerActive() || isStaying())) noPhysics=false;
+        super.tick();
+        // Goety 幻翼及凌翅基类都会在 super.tick() 后重新开启穿墙。
+        if (supportsBannerMode()) noPhysics=!isBannerActive() && isUpgraded();
+    }
+
     private void tickBanner() {
         if (!this.bannerMode) {
             return;
         }
-        // 缓缓落地：实体降到地面，BANNER_REST 动画把模型抬高 5.5 格、-90° 横躺，
-        // 合起来就是「旗帜挂在落地后的凌翅上方」。
-        //
-        // 注意这里不能用 multiply(0.8, -0.35, 0.8)：下落速度的 y 本身是负的，
-        // 再乘 -0.35 会翻成正的，实体反而往上飘（之前「插着旗还在飞」就是这个）。
-        // 直接写死一个向下的目标速度，落地后清零。
-        // `getY() > getMinBuildHeight()` 是保底：升级过的凌翅在 SoarWingBase.tick()
-        // 里会被设 noPhysics，可能穿过地面，不能让旗帜一路掉进虚空。
-        if (!this.onGround() && !this.verticalCollision
-                && this.getY() > this.level().getMinBuildHeight()) {
-            Vec3 v = this.getDeltaMovement();
-            this.setDeltaMovement(v.x * 0.8D, -0.35D, v.z * 0.8D);
-            this.hurtMarked = true;
-        } else if (this.getDeltaMovement().lengthSqr() > 1.0E-6D) {
-            this.setDeltaMovement(Vec3.ZERO);
-            this.hurtMarked = true;
-        }
+        // 下落和碰撞已在 travel 中结算。
         if (++this.bannerHealTimer >= 20) {
             this.bannerHealTimer = 0;
             this.heal(BANNER_HEAL_PER_SECOND);

@@ -32,6 +32,7 @@ public final class HeartlessBulwarkGuardRenderer<T extends AbstractBulwarkGuard>
 
     @Override
     public ResourceLocation getTextureLocation(T entity) {
-        return entity.hasShield() ? TEXTURE_SHIELD : TEXTURE_BROKEN;
+        // 破盾立刻失去防御，视觉上保留盾到破损动画收尾。
+        return entity.hasShield() || entity.getAction()==AbstractBulwarkGuard.ACTION_BREAK ? TEXTURE_SHIELD : TEXTURE_BROKEN;
     }
 }
