@@ -924,6 +924,13 @@ public final class GeneratedMod {
             "wither_warlord_servant_spawn_egg", WitherWarlordServantSpawnEgg::new);
     public static final RegistryObject<Item> WITHER_WARLORD_HELMET = ITEMS.register(
             "wither_warlord_helmet", WitherWarlordHelmetItem::new);
+    public static final RegistryObject<Item> WITHER_HELMET = witherArmor("wither_helmet",net.minecraft.world.item.ArmorItem.Type.HELMET);
+    public static final RegistryObject<Item> WITHER_CHESTPLATE = witherArmor("wither_chestplate",net.minecraft.world.item.ArmorItem.Type.CHESTPLATE);
+    public static final RegistryObject<Item> WITHER_LEGGINGS = witherArmor("wither_leggings",net.minecraft.world.item.ArmorItem.Type.LEGGINGS);
+    public static final RegistryObject<Item> WITHER_BOOTS = witherArmor("wither_boots",net.minecraft.world.item.ArmorItem.Type.BOOTS);
+    private static RegistryObject<Item> witherArmor(String name,net.minecraft.world.item.ArmorItem.Type type){
+        return ITEMS.register(name,()->new cn.blockforge.generated.goetysupreme.item.WitherArmorItem(type));
+    }
     public static final RegistryObject<Item> WITHERING_SABER = ITEMS.register(
             "withering_saber", WitheringSaberItem::new);
     public static final RegistryObject<Item> HELLFIRE_SABER = ITEMS.register(

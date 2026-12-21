@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {"rolls":1,"entries":[{"type":"minecraft:loot_table","name":"minecraft:chests/nether_bridge"}]},
+    {"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:netherite_scrap","functions":[
+      {"function":"minecraft:set_count","count":{"type":"minecraft:uniform","min":1,"max":2}}
+    ]}]},
+    {"rolls":1,"conditions":[{"condition":"minecraft:random_chance","chance":0.5}],"entries":[{"type":"minecraft:item","name":"goety:blazing_horn"}]},
+    {"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:coal","functions":[
+      {"function":"minecraft:set_count","count":{"type":"minecraft:uniform","min":4,"max":8}},
+      {"function":"goety_supreme:watchtower_luck"}
+    ]}]},
+    {"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:gold_ingot","functions":[
+      {"function":"minecraft:set_count","count":{"type":"minecraft:uniform","min":3,"max":6}},
+      {"function":"goety_supreme:watchtower_luck"}
+    ]}]},
+    {"rolls":1,"conditions":[{"condition":"minecraft:random_chance","chance":0.25}],"entries":[{"type":"minecraft:item","name":"minecraft:netherite_upgrade_smithing_template"}]}
+  ]
+}

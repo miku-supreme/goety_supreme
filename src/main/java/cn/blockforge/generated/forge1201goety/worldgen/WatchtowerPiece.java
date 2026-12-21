@@ -51,6 +51,13 @@ public final class WatchtowerPiece extends TemplateStructurePiece {
     @Override public void postProcess(WorldGenLevel level,StructureManager structures,ChunkGenerator gen,RandomSource random,
                                       BoundingBox box,ChunkPos chunk,BlockPos origin){
         super.postProcess(level,structures,gen,random,box,chunk,origin);
+        for(int x:new int[]{7,13}){
+            var chestPos=at(new BlockPos(x,4,17));
+            if(box.isInside(chestPos) && level.getBlockEntity(chestPos) instanceof com.Polarice3.Goety.common.blocks.entities.LoftyChestBlockEntity chest){
+                chest.setLootTable(ResourceLocation.fromNamespaceAndPath("goety_supreme","chests/heartless_watchtower"),random.nextLong());
+                chest.setChanged();
+            }
+        }
         for(var base:PreparedStructureTemplates.basePositions(template)){
             var p=at(base);
             if(box.isInside(p) && level.getBlockState(p).isSolidRender(level,p))

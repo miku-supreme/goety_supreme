@@ -26,6 +26,19 @@ public final class BossLootBonus implements LootItemFunction {
                 }
             }));
 
+    private static final RegistryObject<LootItemFunctionType> LUCK = FUNCTIONS.register("watchtower_luck",
+            () -> new LootItemFunctionType(new Serializer<ChestLuck>() {
+                @Override public void serialize(JsonObject json,ChestLuck value,JsonSerializationContext ctx) {}
+                @Override public ChestLuck deserialize(JsonObject json,JsonDeserializationContext ctx){return new ChestLuck();}
+            }));
+    private static final class ChestLuck implements LootItemFunction {
+        @Override public LootItemFunctionType getType(){return LUCK.get();}
+        @Override public ItemStack apply(ItemStack stack,LootContext context){
+            stack.grow(roll(context.getRandom(),(int)context.getLuck(),0));
+            return stack;
+        }
+    }
+
     public static int roll(RandomSource random, int levels, int minimum) {
         int total=0;
         for (int i=0; i<levels; ++i) total+=minimum+random.nextInt(2);
