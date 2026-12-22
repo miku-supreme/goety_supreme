@@ -463,6 +463,8 @@ public final class ClientRenderers {
                 cn.blockforge.generated.goetysupreme.renderer.SoarWingRenderer::new);
         event.registerEntityRenderer(ModEntityTypes.SOAR_WING_SERVANT.get(),
                 cn.blockforge.generated.goetysupreme.renderer.SoarWingRenderer::new);
+        event.registerEntityRenderer(ModEntityTypes.SOAR_SOUL_FLIGHT.get(),
+                context -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(context,1.0F,true));
         event.registerEntityRenderer(ModEntityTypes.SOAR_WING_WIND_BLADE.get(),
                 com.Polarice3.Goety.client.render.RazorWindRenderer::new);
 

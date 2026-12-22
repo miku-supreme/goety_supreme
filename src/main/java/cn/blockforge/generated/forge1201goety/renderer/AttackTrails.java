@@ -74,7 +74,7 @@ public final class AttackTrails {
         if(e instanceof AbstractWitherServantBase w && w.isCharging())return w instanceof NamelessWither?0x65FF43:0x9B4DFF;
         if(e instanceof AbstractBulwarkGuard g && g.isCharging()){
             var id=net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(e.getType());
-            return id!=null && id.getNamespace().equals("goety_storm") && id.getPath().equals("storm_vanguard")?0x8043AE:0xC14238;
+            return id!=null && id.getNamespace().equals("goety_storm") && id.getPath().equals("storm_vanguard")?0xCC30FF:0xC14238;
         }
         if(e instanceof Scorchback s && s.isChargeDashing())return 0xFF8A00;
         if(e instanceof AbstractSoulReaper s && s.isDashVisible())return 0x57FFFF;

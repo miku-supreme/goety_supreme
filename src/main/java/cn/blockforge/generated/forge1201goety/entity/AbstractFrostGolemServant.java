@@ -337,6 +337,10 @@ public abstract class AbstractFrostGolemServant extends AbstractGolemServant
     }
 
     private void updateWindmillState() {
+        // 连射按时间自然结束，即使目标消失、AI让出控制权也只结算一次冷却。
+        if (volleyEndTick != Integer.MIN_VALUE && !isSnowballVolleyActive()) {
+            startSnowballVolleyCooldown(snowballVolleyCooldownTicks());
+        }
         boolean spinning = isSnowballVolleyActive();
         this.entityData.set(DATA_WINDMILL, spinning);
         this.entityData.set(DATA_WINDMILL_SPIN, spinning);
@@ -500,13 +504,13 @@ public abstract class AbstractFrostGolemServant extends AbstractGolemServant
         @Override
         public boolean canUse() {
             LivingEntity target = golem.getTarget();
-            return target != null && !golem.prefersRanged(target) && super.canUse();
+            return target != null && !golem.isSnowballVolleyActive() && !golem.prefersRanged(target) && super.canUse();
         }
 
         @Override
         public boolean canContinueToUse() {
             LivingEntity target = golem.getTarget();
-            return target != null && !golem.prefersRanged(target) && super.canContinueToUse();
+            return target != null && !golem.isSnowballVolleyActive() && !golem.prefersRanged(target) && super.canContinueToUse();
         }
 
         @Override
@@ -524,16 +528,9 @@ public abstract class AbstractFrostGolemServant extends AbstractGolemServant
 
         private int readyAtTick = Integer.MIN_VALUE;
 
-        private boolean volleyStarted;
-
         SnowballAttackGoal(AbstractFrostGolemServant golem) {
             this.golem = golem;
             this.setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
-        }
-
-        @Override
-        public void start() {
-            this.volleyStarted = false;
         }
 
         @Override
@@ -547,18 +544,20 @@ public abstract class AbstractFrostGolemServant extends AbstractGolemServant
         }
 
         private boolean inRangedPosition() {
+            if (golem.isSnowballVolleyActive()) return true;
+            if (golem.volleyEndTick != Integer.MIN_VALUE || golem.isAttackAnimating()) return false;
             LivingEntity target = golem.getTarget();
             if (target == null || !target.isAlive() || !golem.prefersRanged(target)) {
                 return false;
             }
             double range = golem.rangedRange();
-            return golem.distanceToSqr(target) <= range * range;
+            return golem.distanceToSqr(target) <= range * range && golem.getSensing().hasLineOfSight(target);
         }
 
         @Override
         public void tick() {
             LivingEntity target = golem.getTarget();
-            if (target == null) {
+            if (target == null || !target.isAlive() || !inRangedPosition()) {
                 return;
             }
             golem.getLookControl().setLookAt(target, 30.0F, 30.0F);
@@ -566,14 +565,9 @@ public abstract class AbstractFrostGolemServant extends AbstractGolemServant
 
             int volleyTicks = golem.snowballVolleyTicks();
             if (volleyTicks > 0) {
-                if (!this.volleyStarted) {
+                if (!golem.isSnowballVolleyActive()) {
                     golem.startSnowballVolley(volleyTicks);
-                    this.volleyStarted = true;
                     this.readyAtTick = golem.tickCount;
-                } else if (!golem.isSnowballVolleyActive()) {
-                    golem.startSnowballVolleyCooldown(golem.snowballVolleyCooldownTicks());
-                    this.volleyStarted = false;
-                    return;
                 }
                 if (golem.tickCount < this.readyAtTick) {
                     return;
@@ -613,7 +607,8 @@ public abstract class AbstractFrostGolemServant extends AbstractGolemServant
                 return false;
             }
             double range = golem.rangedRange();
-            return golem.distanceToSqr(target) > range * range;
+            return !golem.isAttackAnimating() && !golem.isSnowballVolleyActive()
+                    && (golem.distanceToSqr(target) > range * range || !golem.getSensing().hasLineOfSight(target));
         }
 
         @Override

@@ -12,9 +12,9 @@
     "frame": "task",
     "show_toast": true,
     "announce_to_chat": true,
-    "hidden": true
+    "hidden": false
   },
-  "parent": "goety:goety/root",
+  "parent": "goety_supreme:root",
   "criteria": {
     "sunken_scroll": {
       "conditions": {

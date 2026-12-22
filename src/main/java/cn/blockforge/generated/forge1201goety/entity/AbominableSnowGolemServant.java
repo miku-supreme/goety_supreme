@@ -265,7 +265,7 @@ public class AbominableSnowGolemServant extends AbstractFrostGolemServant {
 
     @Override
     public boolean throwRangedProjectile(LivingEntity target, float damage) {
-        if (level().isClientSide || target == null || !target.isAlive() || !canAttack(target)) {
+        if (level().isClientSide || target == null || !target.isAlive() || !canAttack(target) || !hasLineOfSight(target)) {
             return false;
         }
         if (isSkillLocked()) {

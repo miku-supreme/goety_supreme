@@ -160,6 +160,13 @@ public class SoarWingServant extends SoarWingBase
     /** 死亡动画：CRASH_DEATH（1 秒，正好和基类 deathTime 20 刻对上）。 */
     @Override
     public void tickDeath() {
+        if (deathTime==0 && !level().isClientSide && getOwnerId()!=null
+                && getType()==cn.blockforge.generated.goetysupreme.util.ModEntityTypes.SOAR_WING_SERVANT.get()) {
+            var soul=new net.minecraft.world.item.ItemStack(cn.blockforge.generated.goetysupreme.GeneratedMod.SOAR_WING_SOUL.get());
+            com.Polarice3.Goety.common.items.revive.ReviveServantItem.setSummon(this,soul);
+            com.Polarice3.Goety.common.items.revive.ReviveServantItem.setOwnerName(getTrueOwner(),soul);
+            cn.blockforge.generated.goetysupreme.util.OwnerBoundLoot.deliver(this,soul);
+        }
         super.tickDeath();
         if(level().isClientSide && lastAnimState!=deathAnimationState) {
             startOnlyAnimation(deathAnimationState);

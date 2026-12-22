@@ -1,0 +1,9 @@
+{
+  "name": "无心哨塔",
+  "icon": "goety_supreme:heartless_token",
+  "category": "goety:exploration",
+  "pages": [
+    {"type":"patchouli:text","text":"无心督军的小部分部队驻扎在此，守护着某样。。。不为人知的秘密？"},
+    {"type":"patchouli:image","images":["goety_supreme:textures/gui/book/heartless_watchtower.png"],"border":true}
+  ]
+}

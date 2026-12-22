@@ -500,7 +500,7 @@ public abstract class GoetyRedstoneMonstrosityRagingMixin
                 || self.getBoundingBox().inflate(2.0D).intersects(target.getBoundingBox());
         boolean slamReach = close || distance <= 6.0D;
 
-        if (airborne && (distance > 8.0D || height > 6.0D) && this.goetySupreme$skillCd[RAGING_SKILL_ANTIAIR] == 0) {
+        if (airborne && (distance > 8.0D || height > 6.0D) && this.goetySupreme$skillCd[RAGING_SKILL_ANTIAIR] == 0 && self.hasLineOfSight(target)) {
             return RAGING_SKILL_ANTIAIR;
         }
         boolean canSmash = this.goetySupreme$skillCd[RAGING_SKILL_SMASH] == 0;
@@ -545,7 +545,7 @@ public abstract class GoetyRedstoneMonstrosityRagingMixin
             return 0;
         }
         if (distance <= 13.0D) {
-            if (this.goetySupreme$skillCd[RAGING_SKILL_SPRAY] == 0 && !self.targetClose(target)) {
+            if (this.goetySupreme$skillCd[RAGING_SKILL_SPRAY] == 0 && !self.targetClose(target) && self.hasLineOfSight(target)) {
                 return RAGING_SKILL_SPRAY;
             }
             if (this.goetySupreme$skillCd[RAGING_SKILL_SUMMON] == 0 && goetySupreme$cubeCount(self) < 3) {

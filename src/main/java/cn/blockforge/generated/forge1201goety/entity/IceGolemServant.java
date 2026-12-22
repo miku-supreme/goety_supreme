@@ -164,7 +164,7 @@ public class IceGolemServant extends AbstractFrostGolemServant {
         if (level().isClientSide) {
             return false;
         }
-        if (isMeleeAnimating()) {
+        if (isMeleeAnimating() || isSnowballVolleyActive()) {
             return false;
         }
         if (target instanceof LivingEntity living) {

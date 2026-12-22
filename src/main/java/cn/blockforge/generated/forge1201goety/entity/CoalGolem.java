@@ -1127,7 +1127,7 @@ public class CoalGolem extends RaiderGolemServant {
         if (target == null || !target.isAlive()) {
             return false;
         }
-        return this.distanceToSqr(target) > HAND_CANNON_MIN_DISTANCE * HAND_CANNON_MIN_DISTANCE;
+        return this.distanceToSqr(target) > HAND_CANNON_MIN_DISTANCE * HAND_CANNON_MIN_DISTANCE && hasLineOfSight(target);
     }
 
     /**

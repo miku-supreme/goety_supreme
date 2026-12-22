@@ -1183,6 +1183,11 @@ public final class ModEntityTypes {
                     .clientTrackingRange(10)
                     .build("soar_wing_servant"));
 
+    public static final RegistryObject<EntityType<cn.blockforge.generated.goetysupreme.entity.SoarSoulFlight>> SOAR_SOUL_FLIGHT =
+            ENTITY_TYPES.register("soar_soul_flight",()->EntityType.Builder
+                    .<cn.blockforge.generated.goetysupreme.entity.SoarSoulFlight>of(cn.blockforge.generated.goetysupreme.entity.SoarSoulFlight::new,MobCategory.MISC)
+                    .sized(.25F,.25F).clientTrackingRange(4).updateInterval(4).noSave().noSummon().build("soar_soul_flight"));
+
     /** 凌翅的风刃。 */
     public static final RegistryObject<EntityType<cn.blockforge.generated.goetysupreme.entity.SoarWingWindBlade>>
             SOAR_WING_WIND_BLADE =

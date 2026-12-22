@@ -491,6 +491,7 @@ public class FurnaceGolem extends AbstractGolemServant {
     }
 
     private void fireFireBreath(LivingEntity target) {
+        if (!hasLineOfSight(target)) return;
         Vec3 aim = pickClusterAim(nearbyEnemies(FIRE_BREATH_CLUSTER_RADIUS), target);
         if (aim == null) {
             aim = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
@@ -544,7 +545,7 @@ public class FurnaceGolem extends AbstractGolemServant {
             clearQueuedFireBreath();
             return;
         }
-        if (this.fireBreathCooldown > 0 || isFireBreathing() || isAttackAnimating()) {
+        if (this.fireBreathCooldown > 0 || isFireBreathing() || isAttackAnimating() || !hasLineOfSight(target)) {
             return;
         }
         clearQueuedFireBreath();

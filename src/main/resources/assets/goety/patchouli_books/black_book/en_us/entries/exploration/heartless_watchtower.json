@@ -1,0 +1,9 @@
+{
+  "name": "Heartless Watchtower",
+  "icon": "goety_supreme:heartless_token",
+  "category": "goety:exploration",
+  "pages": [
+    {"type":"patchouli:text","text":"A small detachment of the Heartless Warlord's troops is stationed here, guarding some... closely kept secret?"},
+    {"type":"patchouli:image","images":["goety_supreme:textures/gui/book/heartless_watchtower.png"],"border":true}
+  ]
+}

@@ -103,7 +103,7 @@ public final class ImmutableRingEvents {
             return LEVEL_I;
         }
         if (RingServantGear.isNecromancerServant(entity)) {
-            return UniversalSoulJarItem.isAllowedNecromancer(entity) ? LEVEL_II : LEVEL_I;
+            return UniversalSoulJarItem.usesLegacyRingTier(entity) ? LEVEL_II : LEVEL_I;
         }
         if (!RingServantGear.isArmorIncapable(entity)) {
             return NO_SUPPLEMENT;

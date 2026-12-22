@@ -57,7 +57,9 @@ public class UniversalSoulJarItem extends Item {
             return false;
         }
         if (!necromancer.level().isClientSide) {
-            if (necromancer.getNecroLevel() < AbstractNecromancer.MAX_LEVEL) {
+            int cap=necromancer instanceof cn.blockforge.generated.goetysupreme.entity.GraveSoulNecromancerServant
+                    ? cn.blockforge.generated.goetysupreme.entity.GraveSoulNecromancerServant.maxGraveLevel() : AbstractNecromancer.MAX_LEVEL;
+            if (necromancer.getNecroLevel() < cap) {
                 necromancer.setNecroLevel(necromancer.getNecroLevel() + 1);
             }
             necromancer.setHealth(necromancer.getMaxHealth());
@@ -76,6 +78,20 @@ public class UniversalSoulJarItem extends Item {
     }
 
     public static boolean isAllowedNecromancer(LivingEntity entity) {
+        if (!(entity instanceof AbstractNecromancer)) return false;
+        if (entity instanceof cn.blockforge.generated.goetysupreme.entity.GraveSoulNecromancerServant) return true;
+        if (entity instanceof com.Polarice3.Goety.common.entities.neutral.AbstractWitherNecromancer
+                || entity instanceof com.Polarice3.Goety.common.entities.neutral.DrownedNecromancer
+                || entity instanceof cn.blockforge.generated.goetysupreme.entity.CryptNecromancerServant) return false;
+        // 凶兆的雷暴分支用专属罐，按父类全名识别，不加载可选模组。
+        for(Class<?> type=entity.getClass();type!=AbstractNecromancer.class;type=type.getSuperclass()){
+            if(type.getName().equals("com.qiuyue.goetyominous.common.entities.ally.neutral.AbstractStormNecromancer"))return false;
+        }
+        return true;
+    }
+
+    /** 熔铸不渝之戒沿用原有分档，不随喂食兼容范围扩大。 */
+    public static boolean usesLegacyRingTier(LivingEntity entity) {
         ResourceLocation key = ForgeRegistries.ENTITY_TYPES.getKey(entity.getType());
         if (key != null && ALLOWED_NECROMANCERS.contains(key)) {
             return true;

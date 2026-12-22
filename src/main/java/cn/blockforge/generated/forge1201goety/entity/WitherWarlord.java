@@ -88,8 +88,7 @@ public class WitherWarlord extends AbstractWitherWarlord implements Enemy {
         this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
         this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, AbstractPiglin.class, true));
         this.targetSelector.addGoal(4, new NearestAttackableTargetGoal<>(this, LivingEntity.class,
-                10, true, false, victim -> victim instanceof com.Polarice3.Goety.common.entities.neutral.AbstractWitherNecromancer
-                        || WarlordNecromancerHate.isNecromancerKind(victim)));
+                10, true, false, WarlordNecromancerHate::isNecromancerKind));
     }
 
     @Override

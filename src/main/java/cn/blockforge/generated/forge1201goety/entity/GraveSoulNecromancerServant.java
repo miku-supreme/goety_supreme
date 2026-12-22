@@ -420,7 +420,8 @@ public class GraveSoulNecromancerServant extends AbstractCairnNecromancer {
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (GraveSoulNecromancerSoulJarItem.tryFeed(this, player, stack, hand)) {
+        if (cn.blockforge.generated.goetysupreme.item.UniversalSoulJarItem.tryFeed(this, player, stack, hand)
+                || GraveSoulNecromancerSoulJarItem.tryFeed(this, player, stack, hand)) {
             return InteractionResult.sidedSuccess(this.level().isClientSide);
         }
         // 与其他死灵法师一致（照 AbstractReaperNecromancer.healFromSoulJar：
