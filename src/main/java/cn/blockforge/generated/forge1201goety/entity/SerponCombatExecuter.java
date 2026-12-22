@@ -115,12 +115,12 @@ public class SerponCombatExecuter extends AbstractSerpon {
             return;
         }
         addTrade(offers, new net.minecraft.world.item.trading.MerchantOffer(
-                price.copy(), jerotesStack("serpon_credential", 1), 1, 30, 0.0F), 12000, false);
+                price.copy(), jerotesStack("serpon_credential", 1), 1, 30, 0.0F), 36000, false);
         addTrade(offers, new net.minecraft.world.item.trading.MerchantOffer(
                 price.copy(), jerotesStack("serpent_dominater_armor_trim_smithing_template", 1),
-                1, 30, 0.0F), 12000, false);
+                1, 30, 0.0F), 36000, false);
         addTrade(offers, new net.minecraft.world.item.trading.MerchantOffer(
-                price.copy(), jerotesStack("serpon_combat_executer_medal", 1), 1, 50, 0.0F), 0, true);
+                price.copy(), jerotesStack("serpon_combat_executer_medal", 1), 1, 50, 0.0F), 36000, false);
     }
 
     private boolean hasFireSecretorSerpentTrim(ItemStack stack) {

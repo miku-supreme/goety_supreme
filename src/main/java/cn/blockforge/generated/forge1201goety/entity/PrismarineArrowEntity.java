@@ -65,6 +65,7 @@ public class PrismarineArrowEntity extends Arrow {
 
     public PrismarineArrowEntity(EntityType<? extends PrismarineArrowEntity> entityType, Level level) {
         super(entityType, level);
+        setBaseDamage(getBaseDamage()*1.5D);
     }
 
     public PrismarineArrowEntity(Level level, @Nullable LivingEntity shooter) {
@@ -72,7 +73,7 @@ public class PrismarineArrowEntity extends Arrow {
     }
 
     public PrismarineArrowEntity(Level level, @Nullable LivingEntity shooter, boolean thunder) {
-        super(ModEntityTypes.PRISMARINE_ARROW.get(), level);
+        this(ModEntityTypes.PRISMARINE_ARROW.get(), level);
         this.thunder = thunder;
         if (shooter != null) {
             this.setOwner(shooter);

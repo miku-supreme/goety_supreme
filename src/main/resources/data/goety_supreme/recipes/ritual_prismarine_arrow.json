@@ -1,0 +1,9 @@
+{
+  "type":"goety:ritual", "ritual_type":"goety:craft", "research":"sunken", "craftType":"deep",
+  "activation_item":{"item":"minecraft:prismarine_shard"}, "soulCost":1, "duration":10,
+  "ingredients":[
+    {"item":"minecraft:prismarine_crystals"},{"item":"minecraft:prismarine_crystals"},
+    {"item":"minecraft:arrow"},{"item":"minecraft:arrow"},{"item":"minecraft:arrow"},{"item":"minecraft:arrow"}
+  ],
+  "result":{"item":"goety_supreme:prismarine_arrow","count":8}
+}

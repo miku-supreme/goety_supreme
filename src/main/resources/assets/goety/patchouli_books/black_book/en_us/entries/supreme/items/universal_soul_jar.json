@@ -1,0 +1,18 @@
+{
+  "name": "Universal Soul Jar",
+  "icon": "goety_supreme:universal_soul_jar",
+  "category": "goety:supreme/items",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Making soul jars is a tedious, nauseating business. After some research, you found a way to make a portable jar that can take the place of a regular soul jar when used on lesser necromancer servants."
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_universal_soul_jar"
+    }
+  ],
+  "extra_recipe_mappings": {
+    "goety_supreme:universal_soul_jar": 1
+  }
+}

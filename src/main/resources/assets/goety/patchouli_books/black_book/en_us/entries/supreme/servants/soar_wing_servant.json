@@ -23,7 +23,7 @@
     {
       "type": "patchouli:spotlight",
       "item": "goety_supreme:soar_wing_soul",
-      "text": "When your servant falls, its soul rises and flies back to you. $(br2)Use the soul on a Phantom Servant, or hold use to send it to the nearest one within 32 blocks. The soul takes its host's place. Phantoms summoned by your servants also count."
+      "text": "The soul of a Soar Wing. Hold right-click to send it to the nearest allied Phantom Servant and revive your Soar Wing Servant."
     }
   ],
   "sortnum": 150

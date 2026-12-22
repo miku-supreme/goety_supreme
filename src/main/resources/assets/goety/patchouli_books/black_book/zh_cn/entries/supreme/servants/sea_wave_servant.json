@@ -20,6 +20,11 @@
     {
       "type": "patchouli:text",
       "text": "与旱火野火极其相似的战斗技巧，不一样的是这次是水元素。$(br)你也可以对你的骇浪仆从右键给予$(item)波涛棒$()或者$(item)波涛粉$()来为其回血。"
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "goety_supreme:sea_wave_helm",
+      "text": "将该蕴含汹涌的深渊能量的头盔对属于你的波涛人使用可复活属于你的骇浪仆从。"
     }
   ],
   "flag": "mod:jerotesvillage",

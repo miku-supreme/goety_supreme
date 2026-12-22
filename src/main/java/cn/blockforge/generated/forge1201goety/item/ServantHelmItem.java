@@ -7,7 +7,6 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -20,7 +19,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
-import net.minecraftforge.registries.ForgeRegistries;
 import cn.blockforge.generated.goetysupreme.entity.BulgeServant;
 import cn.blockforge.generated.goetysupreme.entity.DroughtWildfireServant;
 import cn.blockforge.generated.goetysupreme.util.ModEntityTypes;
@@ -32,9 +30,6 @@ import cn.blockforge.generated.goetysupreme.util.ServantLimits;
 import cn.blockforge.generated.goetysupreme.renderer.SoulJarReviveFx;
 
 public class ServantHelmItem extends ReviveServantItem {
-
-    private static final ResourceLocation GOETY_WILDFIRE_ID =
-            ResourceLocation.fromNamespaceAndPath("goety", "wildfire");
 
     private final Predicate<LivingEntity> targetFilter;
 
@@ -55,7 +50,7 @@ public class ServantHelmItem extends ReviveServantItem {
 
     public static ServantHelmItem droughtWildfire() {
         return new ServantHelmItem(
-                ServantHelmItem::isGoetyWildfire,
+                entity -> entity.getType() == ModEntityTypes.DROUGHT_BLAZE_SERVANT.get(),
                 level -> new DroughtWildfireServant(ModEntityTypes.DROUGHT_WILDFIRE_SERVANT.get(), level),
                 ParticleTypes.FLAME,
                 SoundEvents.FIRECHARGE_USE);
@@ -69,22 +64,22 @@ public class ServantHelmItem extends ReviveServantItem {
                 SoundEvents.GENERIC_SPLASH);
     }
 
-    public static boolean isGoetyWildfire(Entity entity) {
-        return entity != null && GOETY_WILDFIRE_ID.equals(
-                ForgeRegistries.ENTITY_TYPES.getKey(entity.getType()));
-    }
-
     @Override
     public InteractionResult interactLivingEntity(ItemStack stack, Player player,
             LivingEntity target, InteractionHand hand) {
-        if (!targetFilter.test(target)) {
+        if (player.isSpectator() || !target.isAlive() || !targetFilter.test(target)) {
             return InteractionResult.PASS;
         }
         if (player.level().isClientSide) {
             return InteractionResult.SUCCESS;
         }
         ServerLevel server = (ServerLevel) player.level();
+        if (!(target instanceof IOwned owned) || owned.getTrueOwner() != player) {
+            return InteractionResult.FAIL;
+        }
         Entity stored = ReviveServantItem.getSummon(stack, server);
+        if (stored instanceof IOwned sealed && sealed.getOwnerId() != null
+                && !player.getUUID().equals(sealed.getOwnerId())) return InteractionResult.FAIL;
         Summoned servant = stored instanceof Summoned s ? s : factory.apply(server);
         if (servant == null) {
             return InteractionResult.PASS;

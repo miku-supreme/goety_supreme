@@ -23,6 +23,11 @@
     {
       "type": "patchouli:text",
       "text": "You can ride this overlord of the frozen lands; the bitter wind that swirls around it will not harm you - it keeps you safe instead.$(br)You can right-click your own Corrosiver with any raw meat (the meat tag) to heal it; the healing follows the food's hunger value (one point of hunger restores one point of health)."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "goety_supreme:dracognathus_revival_horn",
+      "text": "Right-click your own Dracognathus to revive it as a Corrosiver Servant."
     }
   ],
   "flag": "mod:jerotesvillage",

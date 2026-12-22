@@ -1238,9 +1238,13 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
         if (index < 0) {
             return;
         }
+        if (!(level() instanceof net.minecraft.server.level.ServerLevel server)) return;
+        playSound(getNotifyTradeSound(),1F,1F);
+        if (offer.shouldRewardExp()) net.minecraft.world.entity.ExperienceOrb.award(server,position(),3+random.nextInt(4));
         int cooldown = tradeCooldownTicks.get(index);
         boolean oneTime = index < tradeOneTime.size() && tradeOneTime.get(index);
         if (cooldown >= 0 || oneTime) {
+            offer.increaseUses();
             tradeDone.set(index, true);
         }
         if (cooldown > 0) {
@@ -1250,7 +1254,7 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
 
     @Override
     public SoundEvent getNotifyTradeSound() {
-        return jerotesSound("serpon_ambient", SoundEvents.VILLAGER_AMBIENT);
+        return jerotesSound(this instanceof SerponCombatExecuter ? "serpon_combat_executer_ambient" : "serpon_ambient", SoundEvents.PIGLIN_CELEBRATE);
     }
 
     @Override
@@ -1322,6 +1326,9 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
         for (int i = 0; i < serponOffers.size(); ++i) {
             tradeCooldownEnds.set(i, i < ends.length ? ends[i] : 0L);
             boolean used = i < done.length && done[i] != 0;
+            // 旧版执战者勋章售罄后没有截止刻，首次加载才开始一次补货计时。
+            if (this instanceof SerponCombatExecuter && used && tradeCooldownEnds.get(i)==0L)
+                tradeCooldownEnds.set(i,level().getGameTime()+tradeCooldownTicks.get(i));
             tradeDone.set(i, used);
             boolean tracked = tradeCooldownTicks.get(i) >= 0
                     || (i < tradeOneTime.size() && tradeOneTime.get(i));

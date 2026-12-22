@@ -23,6 +23,11 @@
     {
       "type": "patchouli:text",
       "text": "it slams the water and throws anything of middling size into the air, smashing nearby boats as it goes. At range it spits gemmed wave bolts, and up close with line of sight it charges in place and drops an entire fan of waves on what stands before it. Given time it calls the tide, raising a few short-lived Bulges to fight for it."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "goety_supreme:sea_wave_helm",
+      "text": "Use this helm, surging with the power of the abyss, on your own Bulge Servant to revive your Seawave Servant."
     }
   ],
   "flag": "mod:jerotesvillage",

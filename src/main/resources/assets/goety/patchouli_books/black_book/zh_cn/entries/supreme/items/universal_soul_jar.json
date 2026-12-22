@@ -1,0 +1,18 @@
+{
+  "name": "通用灵魂罐",
+  "icon": "goety_supreme:universal_soul_jar",
+  "category": "goety:supreme/items",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "灵魂罐的制作繁琐又令人作呕，这令你很是烦躁。经过一段时间的研究后，你找出了这种便携式灵魂罐的方法，可以对那些较为低级的死灵法师仆从使用来顶替灵魂罐的作用。"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_universal_soul_jar"
+    }
+  ],
+  "extra_recipe_mappings": {
+    "goety_supreme:universal_soul_jar": 1
+  }
+}

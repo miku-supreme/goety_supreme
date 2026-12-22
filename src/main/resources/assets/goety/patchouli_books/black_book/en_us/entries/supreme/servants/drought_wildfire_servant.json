@@ -19,6 +19,11 @@
     {
       "type": "patchouli:text",
       "text": "It drinks fire damage and turns it into health, its floating shields soak blows for it, and you can heal it with $(item)Blaze Powder$() or $(item)Blaze Rods$()."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "goety_supreme:drought_wildfire_helm",
+      "text": "A Drought Wildfire leaves its helm behind when it dies. Use this fiery helm on your own Drought Blaze Servant to revive your Drought Wildfire Servant."
     }
   ],
   "flag": "mod:jerotesvillage",
