@@ -6,6 +6,13 @@
   "plugin": "cn.blockforge.generated.goetysupreme.mixin.GoetySupremeMixinPlugin",
   "defaultRequire": 1,
   "mixins": [
+    "PlayerMobTotemMixin",
+    "ExperienceOrbCountAccessor",
+    "ExperienceOrbMendingMixin",
+    "PlayerRageTickMixin",
+    "PlayerRageOwnerMixin",
+    "PlayerRageTargetMixin",
+    "PlayerRageRemovalMixin",
     "PickupTargetAccessor",
     "SquadWandMixin",
     "SquadFollowMixin",

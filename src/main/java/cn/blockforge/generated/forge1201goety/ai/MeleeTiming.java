@@ -29,6 +29,7 @@ public final class MeleeTiming {
         return -1;
     }
     public boolean launch(int wait,int lead){
+        if(waitForDescent)return false;
         // 慢武器可以连续跳劈。上次跳劈落地后若已错过起跳点，这一轮先平打。
         return lead>0 && wait<=lead && (wait==lead || !landedStrike);
     }

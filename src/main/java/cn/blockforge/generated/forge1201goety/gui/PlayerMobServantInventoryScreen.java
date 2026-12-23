@@ -89,13 +89,31 @@ public final class PlayerMobServantInventoryScreen extends AbstractContainerScre
                 hit(x,y,16,16,-1,i!=6?HINT[i]:menu.panel.contains("members")?"指挥已暂停\n重新放入任意旗帜以恢复指挥":"队长旗帜\n放入任意旗帜以任命队长");
             }else if(i==6 && mx>=x && mx<x+16 && my>=y && my<y+16)tip=slot.getItem().getHoverName().getString()+"\n取下只暂停指挥，解散请到小队页";
         }
-        g.blit(ICONS,10,125,52,0,9,9);text(g,fmt(mob.getHealth())+" / "+fmt(mob.getMaxHealth()),23,125,62,INK);
-        g.blit(ICONS,87,125,34,9,9,9);text(g,""+mob.getArmorValue(),99,125,33,INK);
-        for(int i=0;i<10;i++){
-            int x=141+i*8;g.blit(ICONS,x,125,16,27,9,9);
-            if(mob.getGuiFoodLevel()>i*2)g.blit(ICONS,x,125,mob.getGuiFoodLevel()==i*2+1?61:52,27,9,9);
+        float max=mob.getMaxHealth(),hp=mob.getHealth();int armor=mob.getArmorValue();
+        String health=fmt(hp)+" / "+fmt(max);
+        if(max<=40){
+            int points=(int)Math.ceil(hp);
+            for(int i=0;i<Math.ceil(max/2.0);i++){
+                int x=8+i%10*8,y=127-i/10*10;
+                g.blit(ICONS,x,y,16,0,9,9);
+                if(points>2*i)g.blit(ICONS,x,y,points==2*i+1?61:52,0,9,9);
+            }
+        }else{
+            g.blit(ICONS,8,127,52,0,9,9);text(g,health,19,127,70,INK);
         }
-        hit(140,123,83,12,-1,"饥饿值："+mob.getGuiFoodLevel()+" / 20\n饱和度："+fmt(mob.getGuiSaturation()));
+        hit(8,max>20 && max<=40?117:127,81,max>20 && max<=40?19:9,-1,"生命值："+health);
+        if(armor<=20){
+            for(int i=0;i<10;i++)g.blit(ICONS,92+i*7,127,armor<=2*i?16:armor==2*i+1?25:34,9,9,9);
+        }else{
+            g.blit(ICONS,92,127,34,9,9,9);text(g,""+armor,104,127,60,INK);
+        }
+        hit(92,127,72,9,-1,"护甲值："+armor);
+        for(int i=0;i<10;i++){
+            int x=169+i*7;g.blit(ICONS,x,127,16,27,9,9);
+            if(mob.getGuiFoodLevel()>i*2)g.blit(ICONS,x,127,mob.getGuiFoodLevel()==i*2+1?61:52,27,9,9);
+        }
+        hit(169,127,72,9,-1,"饥饿值："+mob.getGuiFoodLevel()+" / 20");
+        text(g,String.format(Locale.ROOT,"饱和度 %.1f",mob.getGuiSaturation()),182,31,64,INK);
     }
     private static String fmt(double v){return java.math.BigDecimal.valueOf(v).setScale(2,java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();}
     private void squad(GuiGraphics g){

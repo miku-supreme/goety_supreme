@@ -177,23 +177,19 @@ final class PlayerMobServantStorage {
                 continue;
             }
             int best = -1;
-            double bestScore = 0.0D;
-            for (int i = 0; i < mob.servantStorage.getContainerSize(); i++) {
+            ItemStack worn = mob.getItemBySlot(slot);
+            ItemStack preferred = worn;
+            for (int i = 0; i < mob.getActiveStorageSize(); i++) {
                 ItemStack candidate = mob.servantStorage.getItem(i);
                 if (PlayerMobServantGoals.PlayerMobPickupGoal.armorSlotFor(candidate) != slot) {
                     continue;
                 }
-                double score = PlayerMobServantGoals.PlayerMobPickupGoal.armorScore(candidate, slot);
-                if (score > bestScore) {
-                    bestScore = score;
+                if (PlayerMobArmor.better(mob, slot, candidate, preferred)) {
+                    preferred = candidate;
                     best = i;
                 }
             }
             if (best < 0) {
-                continue;
-            }
-            ItemStack worn = mob.getItemBySlot(slot);
-            if (!worn.isEmpty() && bestScore <= PlayerMobServantGoals.PlayerMobPickupGoal.armorScore(worn, slot) + 0.01D) {
                 continue;
             }
             swapStorageWithEquipment(best, slot);
@@ -233,35 +229,11 @@ final class PlayerMobServantStorage {
             return;
         }
 
-        LivingEntity target = mob.getTarget();
-        if (PlayerMobServant.isMeleeWeapon(held)
-                && target != null && target.isAlive()
-                && mob.isValidCombatTargetForGoal(target)
-                && mob.distanceToSqr(target) > 8.0D * 8.0D) {
-            int bestRanged = -1;
-            double bestRangedScore = Double.NEGATIVE_INFINITY;
-            for (int i = 0; i < mob.servantStorage.getContainerSize(); i++) {
-                ItemStack candidate = mob.servantStorage.getItem(i);
-                int candidateClass = PlayerMobServantGoals.PlayerMobPickupGoal.weaponClassOf(candidate);
-                if (candidateClass != 1 && candidateClass != 2 && candidateClass != 3) {
-                    continue;
-                }
-                double score = PlayerMobServantGoals.PlayerMobPickupGoal.weaponScore(candidate);
-                if (score > bestRangedScore) {
-                    bestRangedScore = score;
-                    bestRanged = i;
-                }
-            }
-            if (bestRanged >= 0) {
-                swapStorageWithEquipment(bestRanged, EquipmentSlot.MAINHAND);
-                return;
-            }
-        }
-
+        // 战斗中的跨类型切换由 PlayerMobWeaponSwitch 统一处理。
         int heldClass = PlayerMobServantGoals.PlayerMobPickupGoal.weaponClassOf(held);
         int best = -1;
         double bestScore = 0.0D;
-        for (int i = 0; i < mob.servantStorage.getContainerSize(); i++) {
+        for (int i = 0; i < mob.getActiveStorageSize(); i++) {
             ItemStack candidate = mob.servantStorage.getItem(i);
             int candidateClass = PlayerMobServantGoals.PlayerMobPickupGoal.weaponClassOf(candidate);
             if (candidateClass < 0) {

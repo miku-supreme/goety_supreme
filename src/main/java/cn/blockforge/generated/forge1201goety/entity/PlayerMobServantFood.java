@@ -413,8 +413,10 @@ final class PlayerMobServantFood {
         if (owner == null) {
             owner = mob.getMasterOwner();
         }
+        if (mob.isStaying() || mob.isPassenger()) return null;
         if (owner == null || !owner.isAlive() || mob.distanceToSqr(owner) <= EAT_WALK_FOLLOW_STOP_SQR) {
-            return null;
+            Vec3 nearby = net.minecraft.world.entity.ai.util.LandRandomPos.getPos(mob, 4, 2);
+            return ServantMineAvoidance.safeDestination(mob, nearby, 4.0D);
         }
         return ServantMineAvoidance.safeDestination(mob, owner.position(), 4.0D);
     }
@@ -490,7 +492,7 @@ final class PlayerMobServantFood {
             if(!mob.addStackToStorage(mob.eatWeaponStash))mob.spawnAtLocation(mob.eatWeaponStash);
         } else {
             mob.setItemSlot(EquipmentSlot.MAINHAND, mob.eatWeaponStash);
-            if(mob.eatWeaponExternal)mob.markExternalEquipment(EquipmentSlot.MAINHAND);
+            if(mob.eatWeaponExternal)mob.markEquipDropOnDeath(EquipmentSlot.MAINHAND);
         }
         mob.eatWeaponExternal=false;
         mob.eatWeaponStash = ItemStack.EMPTY;

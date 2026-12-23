@@ -113,6 +113,7 @@ import net.minecraft.world.entity.projectile.Snowball;
 import net.minecraft.world.entity.projectile.ThrownEgg;
 import net.minecraft.world.entity.projectile.ThrownPotion;
 import net.minecraft.world.entity.projectile.ThrownTrident;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.item.EggItem;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.BowItem;
@@ -125,6 +126,7 @@ import net.minecraft.world.item.TieredItem;
 import net.minecraft.world.item.ThrowablePotionItem;
 import net.minecraft.world.item.TridentItem;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -136,6 +138,7 @@ import cn.blockforge.generated.goetysupreme.config.PlayerMobServantConfig;
 import cn.blockforge.generated.goetysupreme.ai.CommandPositionGoal;
 import cn.blockforge.generated.goetysupreme.ai.FellSpearAttackGoal;
 import cn.blockforge.generated.goetysupreme.ai.PlayerMobBowAttackGoal;
+import cn.blockforge.generated.goetysupreme.ai.PlayerMobHazards;
 import cn.blockforge.generated.goetysupreme.ai.PlayerMobCrossbowAttackGoal;
 import cn.blockforge.generated.goetysupreme.ai.PlayerMobEnderPearlGoal;
 import cn.blockforge.generated.goetysupreme.ai.PlayerMobFocusFireEscapeGoal;
@@ -244,6 +247,11 @@ public class PlayerMobServant extends Summoned
     private static final String PLAYER_EXTERNAL_EQUIPMENT_MASK_TAG = "PlayerMobExternalEquipmentMask";
     private static final int EXTERNAL_SLOTS = (1 << 6)-1;
     private int playerExternalEquipmentMask;
+    private int servantXpPickupDelay;
+    private int emergencyTotemSlot = -1;
+    private ItemStack emergencyTotem = ItemStack.EMPTY;
+    private ItemStack emergencyOffhand = ItemStack.EMPTY;
+    private boolean emergencyOffhandExternal;
     private int borrowedSlot=-1;
     private ItemStack borrowedWand=ItemStack.EMPTY, parkedHand=ItemStack.EMPTY;
     private boolean parkedExternal;
@@ -305,6 +313,10 @@ public class PlayerMobServant extends Summoned
     public void setItemSlot(EquipmentSlot slot, ItemStack stack) {
         super.setItemSlot(slot, stack);
         clearExternalEquipment(slot);
+    }
+
+    @Override protected net.minecraft.world.entity.ai.navigation.PathNavigation createNavigation(Level level) {
+        return new PlayerMobHazards(this, level);
     }
 
     public PlayerMobServant(EntityType<? extends PlayerMobServant> entityType, Level level) {
@@ -689,7 +701,6 @@ public class PlayerMobServant extends Summoned
         goalSelector.addGoal(2, new PlayerMobWandSpellGoal(this));
         goalSelector.addGoal(2, new PlayerMobThrowAttackGoal(this));
         goalSelector.addGoal(2, new PlayerMobSakuraQiGoal(this));
-        goalSelector.addGoal(3, new PlayerMobCloseQuartersGoal(this, 1.0D));
         goalSelector.addGoal(3, new PlayerMobServantGoals.AdaptiveWeaponGoal(this, 1.0D));
         goalSelector.addGoal(3, new PlayerMobServantGoals.PlayerMobTridentAttackGoal(this));
         goalSelector.addGoal(4, new PlayerMobBowAttackGoal(this, 1.0D, 20, 20.0F));
@@ -708,10 +719,14 @@ public class PlayerMobServant extends Summoned
                 && !isPassenger() && !isLeashed() && !eatingBite && !potions.busy() && !isCastingWand() && !isUsingItem();
     }
 
+    private final PlayerMobWeaponSwitch weaponSwitch = new PlayerMobWeaponSwitch(this);
+
     @Override
     public void aiStep() {
         if (!level().isClientSide) {
+            if (servantXpPickupDelay > 0) servantXpPickupDelay--;
             if(onGround())meleeTiming.landed();
+            weaponSwitch.tick();
             PlayerMobServantGoals.PlayerMobPickupGoal.passive(this);
             if(isAlive() && level() instanceof ServerLevel server) tickHealingCharm(server);
             ensureMobName();
@@ -784,6 +799,58 @@ public class PlayerMobServant extends Summoned
             }
         }
         ServantTeleportHelper.tick(this);
+    }
+
+    public void tryPickupMendingOrb(ExperienceOrb orb) {
+        if (level().isClientSide || orb == null || orb.isRemoved() || servantXpPickupDelay > 0
+                || !orb.getBoundingBox().intersects(getPickupBounds())) {
+            return;
+        }
+        Player owner = getTrueOwner() instanceof Player player ? player
+                : getMasterOwner() instanceof Player player ? player : null;
+        if (owner == null || owner.level() != level() || owner.isSpectator() || owner.isRemoved()
+                || !owner.isAlive()) {
+            return;
+        }
+        java.util.Map.Entry<EquipmentSlot, ItemStack> chosen = EnchantmentHelper.getRandomItemWith(
+                Enchantments.MENDING, this, stack -> stack.isDamaged());
+        if (net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
+                new net.minecraftforge.event.entity.player.PlayerXpEvent.PickupXp(owner, orb))) {
+            return;
+        }
+        this.servantXpPickupDelay = 2;
+        owner.takeXpDelay = 2;
+        owner.take(orb, 1);
+        if (chosen == null) {
+            owner.giveExperiencePoints(orb.value);
+            consumePickedExperienceOrb(orb);
+            return;
+        }
+        int remaining = orb.value;
+        while (remaining > 0) {
+            chosen = EnchantmentHelper.getRandomItemWith(
+                    Enchantments.MENDING, this, stack -> stack.isDamaged());
+            if (chosen == null) break;
+            ItemStack stack = chosen.getValue();
+            int repaired = Math.min((int) (orb.value * stack.getXpRepairRatio()), stack.getDamageValue());
+            if (repaired <= 0) break;
+            stack.setDamageValue(stack.getDamageValue() - repaired);
+            remaining -= repaired / 2;
+        }
+        if (remaining > 0) owner.giveExperiencePoints(remaining);
+        consumePickedExperienceOrb(orb);
+    }
+
+    private AABB getPickupBounds() {
+        return getBoundingBox().inflate(1.0D, 0.5D, 1.0D);
+    }
+
+    private static void consumePickedExperienceOrb(ExperienceOrb orb) {
+        cn.blockforge.generated.goetysupreme.mixin.ExperienceOrbCountAccessor access =
+                (cn.blockforge.generated.goetysupreme.mixin.ExperienceOrbCountAccessor) (Object) orb;
+        int count = access.goetySupreme$getCount() - 1;
+        access.goetySupreme$setCount(count);
+        if (count <= 0) orb.discard();
     }
 
     private void tickHealingCharm(ServerLevel server) {
@@ -1226,10 +1293,6 @@ public class PlayerMobServant extends Summoned
 
     public final cn.blockforge.generated.goetysupreme.ai.MeleeTiming meleeTiming=new cn.blockforge.generated.goetysupreme.ai.MeleeTiming();
 
-    @Override public boolean canBeAffected(MobEffectInstance effect){
-        return effect.getEffect()!=com.Polarice3.Goety.common.effects.GoetyEffects.WILD_RAGE.get() && super.canBeAffected(effect);
-    }
-
     public boolean shouldAttemptJumpAttack(LivingEntity target) {
         if (level().isClientSide || target == null || !target.isAlive()) {
             return false;
@@ -1477,6 +1540,7 @@ public class PlayerMobServant extends Summoned
             disableShieldFor(PlayerMobServantConfig.SHIELD_BREAK_DISABLE_TICKS.get());
             float before = getHealth();
             boolean broke = super.hurt(source, amount);
+            if (broke && before > getHealth()) PlayerMobHazards.remember(this, source, HAZARD_ESCAPE_COOLDOWN_TICKS);
             if (broke && source.getEntity() != null) {
                 recordHurt(before - getHealth());
             }
@@ -1488,6 +1552,7 @@ public class PlayerMobServant extends Summoned
 
         float before = getHealth();
         boolean hurt = super.hurt(source, amount);
+        if (hurt && before > getHealth()) PlayerMobHazards.remember(this, source, HAZARD_ESCAPE_COOLDOWN_TICKS);
         // 只记「有实体来源」的伤害：debuff（毒/凋零/着火）与环境掉血无来源，不触发逃跑判定
         if (hurt && source.getEntity() != null) {
             recordHurt(before - getHealth());
@@ -1502,6 +1567,44 @@ public class PlayerMobServant extends Summoned
             }
         }
         return hurt;
+    }
+
+    public boolean tryEquipEmergencyTotem(DamageSource source) {
+        if (level().isClientSide || emergencyTotemSlot >= 0
+                || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+                || getOffhandItem().is(Items.TOTEM_OF_UNDYING)
+                || getMainHandItem().is(Items.TOTEM_OF_UNDYING)) {
+            return false;
+        }
+        int size = Math.min(getActiveStorageSize(), servantStorage.getContainerSize());
+        for (int slot = 0; slot < size; slot++) {
+            ItemStack stack = servantStorage.getItem(slot);
+            if (!stack.is(Items.TOTEM_OF_UNDYING)) continue;
+            emergencyTotemSlot = slot;
+            emergencyTotem = stack;
+            emergencyOffhand = getOffhandItem();
+            emergencyOffhandExternal = wasExternalEquipment(EquipmentSlot.OFFHAND);
+            servantStorage.setItem(slot, emergencyOffhand);
+            setItemSlot(EquipmentSlot.OFFHAND, stack);
+            return true;
+        }
+        return false;
+    }
+
+    public void restoreEmergencyTotem() {
+        if (emergencyTotemSlot < 0) return;
+        ItemStack held = getOffhandItem();
+        ItemStack stored = servantStorage.getItem(emergencyTotemSlot);
+        // 原版直接 shrink 临时图腾；只在两个槽位仍属于本次交换时归还，避免覆盖外部编辑。
+        if (stored == emergencyOffhand && (held == emergencyTotem || held.isEmpty())) {
+            setItemSlot(EquipmentSlot.OFFHAND, emergencyOffhand);
+            if (emergencyOffhandExternal) markExternalEquipment(EquipmentSlot.OFFHAND);
+            servantStorage.setItem(emergencyTotemSlot, held.isEmpty() ? ItemStack.EMPTY : held);
+        }
+        emergencyTotemSlot = -1;
+        emergencyTotem = ItemStack.EMPTY;
+        emergencyOffhand = ItemStack.EMPTY;
+        emergencyOffhandExternal = false;
     }
 
     @Override
@@ -2051,6 +2154,7 @@ public class PlayerMobServant extends Summoned
         if (level().isClientSide || isPassenger() || getVehicle() != null) {
             return false;
         }
+        if (getNavigation() instanceof PlayerMobHazards hazards && hazards.trapped()) return true;
         if (isInLava()) {
             return true;
         }
@@ -2189,6 +2293,7 @@ public class PlayerMobServant extends Summoned
         setCombatChaseSprint(false);
         Vec3 spot = this.enderPearl.findStandableSpot(landing.x, landing.z, landing.y);
         if (spot == null) {
+            if (ServantTeleportHelper.isDangerousLanding(level(), this, landing.x, landing.y, landing.z)) return;
             if (!randomTeleport(landing.x, landing.y, landing.z, true)) {
                 return;
             }
@@ -2536,6 +2641,7 @@ public class PlayerMobServant extends Summoned
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putInt(PLAYER_EXTERNAL_EQUIPMENT_MASK_TAG, playerExternalEquipmentMask & EXTERNAL_SLOTS);
+        weaponSwitch.save(tag);
         tag.putBoolean("PlayerMobHandSources",true);
         if(borrowedSlot>=0 && getMainHandItem()==borrowedWand && servantStorage.getItem(borrowedSlot)==parkedHand){
             tag.putInt("BorrowedWandSlot",borrowedSlot);
@@ -2574,13 +2680,7 @@ public class PlayerMobServant extends Summoned
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-        if(!level().isClientSide)removeEffect(com.Polarice3.Goety.common.effects.GoetyEffects.WILD_RAGE.get());
         playerExternalEquipmentMask = tag.getInt(PLAYER_EXTERNAL_EQUIPMENT_MASK_TAG) & EXTERNAL_SLOTS;
-        for(EquipmentSlot hand:new EquipmentSlot[]{EquipmentSlot.MAINHAND,EquipmentSlot.OFFHAND}) {
-            ItemStack old=getItemBySlot(hand);
-            if(!old.isEmpty() && !RingServantGear.isRingGear(old) && !isNoDrop(old)
-                    && (getEquipmentDropChance(hand)>1 || (!tag.getBoolean("PlayerMobHandSources") && GoetyStaffGuard.isGoetyStaff(old))))markExternalEquipment(hand);
-        }
         survivalInitialized = tag.getBoolean("PlayerMobSurvivalInit");
         starterFoodGiven = tag.getBoolean("PlayerMobStarterFoodGiven");
         eatRestartCooldown = Math.max(0, tag.getInt("PlayerMobEatCooldown"));
@@ -2600,6 +2700,7 @@ public class PlayerMobServant extends Summoned
                 }
             }
         }
+        weaponSwitch.load(tag);
         borrowedSlot=-1;
         if(tag.contains("BorrowedWandSlot") && GoetyStaffGuard.isGoetyStaff(getMainHandItem())) {
             int slot=tag.getInt("BorrowedWandSlot");
@@ -2621,6 +2722,26 @@ public class PlayerMobServant extends Summoned
             }
         } else {
             eatWeaponStash = ItemStack.EMPTY;
+        }
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            ItemStack equipped = getItemBySlot(slot);
+            if (equipped.isEmpty() || RingServantGear.isRingGear(equipped) || isNoDrop(equipped)) {
+                continue;
+            }
+            boolean legacyGuaranteedHand = slot.getType() == EquipmentSlot.Type.HAND
+                    && getEquipmentDropChance(slot) > 1.0F;
+            boolean external = wasExternalEquipment(slot) || legacyGuaranteedHand;
+            boolean legacyExternalWand = slot.getType() == EquipmentSlot.Type.HAND
+                    && !tag.getBoolean("PlayerMobHandSources") && GoetyStaffGuard.isGoetyStaff(equipped);
+            if (external || legacyExternalWand) {
+                markExternalEquipment(slot);
+                if (!hasArcaneScroll()) {
+                    setGuaranteedDrop(slot);
+                }
+            }
+        }
+        if (hasArcaneScroll()) {
+            lockArcaneEquipmentDrops();
         }
         lastExhaustX = getX();
         lastExhaustZ = getZ();

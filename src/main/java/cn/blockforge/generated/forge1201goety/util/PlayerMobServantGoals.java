@@ -774,6 +774,7 @@ public final class PlayerMobServantGoals {
 
         public PlayerMobEatGoal(PlayerMobServant servant) {
             this.servant = servant;
+            // 缓步寻路由进食目标自己控制，防止其他目标覆盖路线。
             setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
         }
 
@@ -811,7 +812,7 @@ public final class PlayerMobServantGoals {
                 servant.startEatBite();
                 return;
             }
-            servant.tickEatWalk(null);
+            servant.tickEatWalk(servant.getTarget());
             if (servant.isUsingItem()) {
                 if (!servant.isUsingFood()) {
                     servant.resumeEatBite();
@@ -912,6 +913,8 @@ public final class PlayerMobServantGoals {
             if (PlayerMobServant.isTridentLike(stack)) {
                 return 3;
             }
+            if (stack.is(net.minecraft.tags.ItemTags.SWORDS)) return 4;
+            if (stack.is(net.minecraft.tags.ItemTags.AXES)) return 5;
             return PlayerMobServant.isMeleeWeapon(stack) ? 0 : -1;
         }
 
@@ -924,12 +927,6 @@ public final class PlayerMobServantGoals {
                 }
             }
             return damage + enchantTotal(stack);
-        }
-
-        public static double armorScore(ItemStack stack, EquipmentSlot slot) {
-            double defense = stack.getItem() instanceof ArmorItem armor
-                    ? armor.getDefense() : 0.0D;
-            return defense + enchantTotal(stack) * 0.5D;
         }
 
         public static double enchantTotal(ItemStack stack) {

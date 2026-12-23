@@ -28,22 +28,22 @@ public final class PlayerMobCommand {
 
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
-        if (!Boolean.getBoolean("goety_supreme.debugCommands")) {
-            return;
-        }
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
-        dispatcher.register(Commands.literal("goety_supreme")
+        var root = Commands.literal("goety_supreme")
                 .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("playermobs")
                         .then(Commands.literal("spawn")
                                 .then(Commands.argument("name", StringArgumentType.word())
                                         .suggests((context, builder) -> SharedSuggestionProvider.suggest(
                                                 PlayerMobServantConfig.mobNames(), builder))
-                                        .executes(PlayerMobCommand::spawn))))
-                .then(Commands.literal("serponaway")
+                                        .executes(PlayerMobCommand::spawn))));
+        if (Boolean.getBoolean("goety_supreme.debugCommands")) {
+            root.then(Commands.literal("serponaway")
                         .executes(PlayerMobCommand::serponAwayQuery)
                         .then(Commands.argument("value", BoolArgumentType.bool())
-                                .executes(PlayerMobCommand::serponAwaySet))));
+                                .executes(PlayerMobCommand::serponAwaySet)));
+        }
+        dispatcher.register(root);
     }
 
     private static int serponAwayQuery(CommandContext<CommandSourceStack> context) {

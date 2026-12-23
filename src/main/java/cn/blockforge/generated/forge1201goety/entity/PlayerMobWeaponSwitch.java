@@ -1,0 +1,209 @@
+package cn.blockforge.generated.goetysupreme.entity;
+
+import java.util.Objects;
+import cn.blockforge.generated.goetysupreme.util.PlayerMobServantGoals;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.entity.monster.Enemy;
+
+/** 只管理远近武器的实物交换；寻路、蓄力、攻击仍由各自的常规目标负责。 */
+final class PlayerMobWeaponSwitch {
+    private static final double ENGAGE_RANGE = 6.0D;
+    private static final double LEASH_RANGE = 8.0D;
+
+    private final PlayerMobServant mob;
+    private ItemStack stowed = ItemStack.EMPTY;
+    private ItemStack borrowed = ItemStack.EMPTY;
+    private boolean wasExternal;
+    private int stowedSlot = -1;
+
+    PlayerMobWeaponSwitch(PlayerMobServant mob) {
+        this.mob = mob;
+    }
+
+    void tick() {
+        if (mob.eatingBite || mob.potions.busy() || mob.isCastingWand() || mob.isWandInMainHand()) return;
+        LivingEntity target = mob.getTarget();
+        boolean valid = target != null && target.isAlive() && mob.isValidCombatTargetForGoal(target);
+        ItemStack held = mob.getMainHandItem();
+        boolean close = valid && mob.distanceToSqr(target) <= ENGAGE_RANGE * ENGAGE_RANGE
+                && mob.getSensing().hasLineOfSight(target);
+        boolean crowd = close && !held.is(ItemTags.SWORDS) && (held.is(ItemTags.AXES) || ranged(held))
+                && bestSword() >= 0 && surrounded(target);
+        if (stowedSlot >= 0) {
+            boolean crowdSword = borrowed.is(ItemTags.SWORDS) && (stowed.is(ItemTags.AXES) || PlayerMobServant.isTridentLike(stowed));
+            boolean change = !valid || (crowdSword ? !close || !surrounded(target)
+                    : PlayerMobServant.isMeleeWeapon(stowed) ? close : mob.distanceToSqr(target) > LEASH_RANGE * LEASH_RANGE);
+            if (!mob.isAlive() || mob.isNoAi() || change || held != borrowed || held.isEmpty()) {
+                restore();
+            } else if (crowd && held.is(ItemTags.AXES)) {
+                restore();
+            }
+            return;
+        }
+        if (!mob.isAlive() || mob.isNoAi() || !valid
+                || (mob.isUsingItem() && !mob.isUsingShield() && !ranged(held))
+                || mob.isPureWandCasterSetup()) {
+            return;
+        }
+        SimpleContainer storage = mob.getServantStorage();
+        int size = Math.min(mob.getActiveStorageSize(), storage.getContainerSize());
+
+        if (crowd) {
+            int sword = bestSword();
+            if (sword >= 0) {
+                borrow(storage, sword, held);
+                return;
+            }
+        }
+
+        // 不依赖仅在脱战时运行的装备升级扫描。
+        if (PlayerMobServant.isMeleeWeapon(held)
+                && mob.distanceToSqr(target) > LEASH_RANGE * LEASH_RANGE
+                && mob.getSensing().hasLineOfSight(target)) {
+            int slot = findBestRangedSlot(storage, size);
+            if (slot >= 0) borrow(storage, slot, held);
+            return;
+        }
+
+        if (!(held.getItem() instanceof BowItem || held.getItem() instanceof CrossbowItem) || !close) {
+            return;
+        }
+        for (int i = 0; i < size; i++) {
+            ItemStack melee = storage.getItem(i);
+            if (!PlayerMobServant.isMeleeWeapon(melee)) {
+                continue;
+            }
+            borrow(storage, i, held);
+            return;
+        }
+    }
+
+    private boolean surrounded(LivingEntity target) {
+        // 当前目标算一个，其余必须是附近有效敌人，不能把旁边的动物算进去。
+        int count = 1;
+        for (LivingEntity other : mob.level().getEntitiesOfClass(LivingEntity.class,
+                target.getBoundingBox().inflate(3, 2, 3), mob::isValidCombatTargetForGoal)) {
+            if (other != target && !other.isSpectator() && other.distanceToSqr(target) < 36
+                    && (other instanceof Enemy || mob.isHostileTowardServant(other)
+                    || other instanceof net.minecraft.world.entity.Mob attacker && attacker.getTarget() != null
+                    && mob.isAlliedTo(attacker.getTarget())) && ++count >= 3) return true;
+        }
+        return false;
+    }
+
+    private int bestSword() {
+        int best = -1;
+        double score = Double.NEGATIVE_INFINITY;
+        for (int i = 0; i < mob.getActiveStorageSize(); i++) {
+            ItemStack sword = mob.getServantStorage().getItem(i);
+            if (!sword.is(ItemTags.SWORDS)) continue;
+            double value = PlayerMobServantGoals.PlayerMobPickupGoal.weaponScore(sword);
+            if (value > score) { best = i; score = value; }
+        }
+        return best;
+    }
+
+    private void borrow(SimpleContainer storage, int slot, ItemStack held) {
+        if (mob.isUsingItem()) mob.stopUsingItem();
+        stowed = held;
+        borrowed = storage.getItem(slot);
+        wasExternal = mob.wasExternalEquipment(EquipmentSlot.MAINHAND);
+        stowedSlot = slot;
+        storage.setItem(slot, held);
+        mob.setItemSlot(EquipmentSlot.MAINHAND, borrowed);
+        mob.markEquipDropOnDeath(EquipmentSlot.MAINHAND);
+    }
+
+    private static boolean ranged(ItemStack stack) {
+        return stack.getItem() instanceof BowItem || stack.getItem() instanceof CrossbowItem
+                || PlayerMobServant.isTridentLike(stack);
+    }
+
+    private int findBestRangedSlot(SimpleContainer storage, int size) {
+        int best = -1;
+        double bestScore = Double.NEGATIVE_INFINITY;
+        for (int i = 0; i < size; i++) {
+            ItemStack candidate = storage.getItem(i);
+            int weaponClass = PlayerMobServantGoals.PlayerMobPickupGoal.weaponClassOf(candidate);
+            if (weaponClass != 1 && weaponClass != 2 && weaponClass != 3) {
+                continue;
+            }
+            double score = PlayerMobServantGoals.PlayerMobPickupGoal.weaponScore(candidate);
+            if (score > bestScore) {
+                bestScore = score;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    private void restore() {
+        SimpleContainer storage = mob.getServantStorage();
+        ItemStack held = mob.getMainHandItem();
+        // 主人取走或换掉了任一武器时，不用旧引用覆盖现有装备，也不凭空还原。
+        int size = Math.min(mob.getActiveStorageSize(), storage.getContainerSize());
+        boolean borrowedStillHeld = held == borrowed || (held.isEmpty() && borrowed.isEmpty());
+        int slot = stowedSlot;
+        if (slot < 0 || slot >= size || !sameStack(storage.getItem(slot), stowed)) {
+            slot = -1;
+            for (int i = 0; i < size; i++) {
+                if (sameStack(storage.getItem(i), stowed)) {
+                    slot = i;
+                    break;
+                }
+            }
+        }
+        if (borrowedStillHeld && slot >= 0 && !stowed.isEmpty()) {
+            if (mob.isUsingItem() && mob.getUseItem() == held) mob.stopUsingItem();
+            ItemStack original = storage.getItem(slot);
+            storage.setItem(slot, held);
+            mob.setItemSlot(EquipmentSlot.MAINHAND, original);
+            if (wasExternal) mob.markEquipDropOnDeath(EquipmentSlot.MAINHAND);
+            else mob.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
+        }
+        stowed = borrowed = ItemStack.EMPTY;
+        stowedSlot = -1;
+    }
+
+    void save(CompoundTag tag) {
+        SimpleContainer storage = mob.getServantStorage();
+        if (stowedSlot >= 0 && stowedSlot < storage.getContainerSize()
+                && mob.getMainHandItem() == borrowed
+                && storage.getItem(stowedSlot) == stowed) {
+            tag.putInt("PlayerMobWeaponSwitchSlot", stowedSlot);
+            tag.putBoolean("PlayerMobWeaponSwitchExternal", wasExternal);
+        }
+    }
+
+    void load(CompoundTag tag) {
+        stowedSlot = -1;
+        stowed = borrowed = ItemStack.EMPTY;
+        int slot = tag.getInt("PlayerMobWeaponSwitchSlot");
+        SimpleContainer storage = mob.getServantStorage();
+        if (!tag.contains("PlayerMobWeaponSwitchSlot") || slot < 0
+                || slot >= Math.min(mob.getActiveStorageSize(), storage.getContainerSize())
+                || !(mob.getMainHandItem().is(ItemTags.SWORDS) && storage.getItem(slot).is(ItemTags.AXES)
+                    || PlayerMobServant.isMeleeWeapon(mob.getMainHandItem()) && ranged(storage.getItem(slot))
+                    || ranged(mob.getMainHandItem()) && PlayerMobServant.isMeleeWeapon(storage.getItem(slot)))) {
+            return;
+        }
+        stowedSlot = slot;
+        stowed = storage.getItem(slot);
+        borrowed = mob.getMainHandItem();
+        wasExternal = tag.getBoolean("PlayerMobWeaponSwitchExternal");
+    }
+
+    private static boolean sameStack(ItemStack current, ItemStack expected) {
+        return !current.isEmpty() && !expected.isEmpty()
+                && current.getItem() == expected.getItem()
+                && current.getCount() == expected.getCount()
+                && Objects.equals(current.getTag(), expected.getTag());
+    }
+}
