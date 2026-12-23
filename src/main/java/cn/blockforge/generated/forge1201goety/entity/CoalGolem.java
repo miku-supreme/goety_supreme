@@ -997,6 +997,7 @@ public class CoalGolem extends RaiderGolemServant {
                         this.isNovelty = false;
                     }
                     this.tickBurning();
+                    FurnaceGolem.tickBurningHeal(this,isBurning());
                     if (this.summonTick > 0) {
                         --this.summonTick;
                     }

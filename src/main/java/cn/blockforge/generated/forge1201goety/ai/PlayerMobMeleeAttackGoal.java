@@ -32,7 +32,8 @@ public class PlayerMobMeleeAttackGoal extends Goal {
     private double pathedTargetY;
     private double pathedTargetZ;
     private int ticksUntilNextPathRecalculation;
-    private int ticksUntilNextAttack;
+    // Mob 构造期间已经注册目标，子类字段此时还没初始化，实际出手时再取。
+    protected final MeleeTiming timing(){return ((PlayerMobServant)mob).meleeTiming;}
     private long lastCanUseCheck;
 
     public PlayerMobMeleeAttackGoal(PathfinderMob mob, double speedModifier,
@@ -81,7 +82,6 @@ public class PlayerMobMeleeAttackGoal extends Goal {
         this.mob.getNavigation().moveTo(this.path, this.speedModifier);
         this.mob.setAggressive(true);
         this.ticksUntilNextPathRecalculation = 0;
-        this.ticksUntilNextAttack = 0;
     }
 
     @Override
@@ -108,7 +108,6 @@ public class PlayerMobMeleeAttackGoal extends Goal {
         if (!tickSpacingHold(target, distance)) {
             tickChase(target, distance);
         }
-        this.ticksUntilNextAttack = Math.max(this.ticksUntilNextAttack - 1, 0);
         this.checkAndPerformAttack(target, distance);
     }
 
@@ -204,19 +203,21 @@ public class PlayerMobMeleeAttackGoal extends Goal {
     }
 
     public void resetAttackCooldown() {
-        this.ticksUntilNextAttack = this.adjustedTickDelay(20);
+        timing().swing(mob.level().getGameTime(),timing().waiting() && !mob.onGround() && mob.fallDistance>0);
     }
 
     public boolean isTimeToAttack() {
-        return this.ticksUntilNextAttack <= 0;
+        return (!timing().waiting() || mob.onGround() || mob.fallDistance>0) && getTicksUntilNextAttack()==0;
     }
 
     public int getTicksUntilNextAttack() {
-        return this.ticksUntilNextAttack;
+        var target=mob.getTarget();
+        return Math.max(timing().remaining(mob.level().getGameTime(),getAttackInterval()),
+                target==null?0:MeleeTiming.protection(target.invulnerableTime));
     }
 
     public int getAttackInterval() {
-        return this.adjustedTickDelay(20);
+        return MeleeTiming.interval(mob.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED));
     }
 
     public double getAttackReachSqr(LivingEntity target) {

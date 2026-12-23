@@ -163,8 +163,6 @@ public final class PlayerMobServantGoals {
 
         public static final int JUMP_CRIT_HOLD_LIMIT_TICKS = 30;
 
-        public static final int JUMP_ATTACK_INTERVAL_TICKS = 25;
-        int jumpAttackCooldown;
 
         public AdaptiveWeaponGoal(PlayerMobServant servant, double speed) {
             super(servant, speed, true);
@@ -320,9 +318,6 @@ public final class PlayerMobServantGoals {
                             betterCombatAttackTarget, betterCombatAttackWeapon)) {
                 cancelBetterCombatAttack();
             }
-            if (jumpAttackCooldown > 0) {
-                jumpAttackCooldown--;
-            }
             super.tick();
             LivingEntity target = servant.getTarget();
             if (servant.canGuardWithShield(target)) {
@@ -349,7 +344,9 @@ public final class PlayerMobServantGoals {
 
         @Override
         public void checkAndPerformAttack(LivingEntity target, double distanceSqr) {
-            if (BetterMobCombatCompat.isLoaded()) {
+            // 切目标导致目标任务重启时，仍按实体保存的起跳状态等待下落。
+            if(timing().waiting() && !servant.onGround())jumpCritPending=true;
+            if (!jumpCritPending && BetterMobCombatCompat.isLoaded() && !servant.getMainHandItem().isEmpty()) {
                 if (!isAdaptiveMeleeState()) {
                     cancelBetterCombatAttack();
                     return;
@@ -369,29 +366,23 @@ public final class PlayerMobServantGoals {
 
             boolean inMelee = distanceSqr <= getAttackReachSqr(target);
             if (jumpCritPending) {
-                if (!inMelee && servant.onGround()) {
-                    jumpCritPending = false;
-                    return;
-                }
                 boolean falling = !servant.onGround() && servant.fallDistance > 0.0F;
-                if (falling && inMelee) {
+                if (falling && inMelee && isTimeToAttack()) {
                     jumpCritPending = false;
                     performJumpHit(target);
                     return;
                 }
                 if (servant.onGround() || ++jumpCritHoldTicks > JUMP_CRIT_HOLD_LIMIT_TICKS) {
                     jumpCritPending = false;
-                    if (inMelee) {
-                        performJumpHit(target);
-                    }
+                    if (servant.onGround() && inMelee && isTimeToAttack())performAttack(target);
                 }
                 return;
             }
-            if (inMelee && jumpAttackCooldown <= 0 && servant.shouldAttemptJumpAttack(target)) {
+            if(inMelee && !servant.isNoGravity() && servant.shouldAttemptJumpAttack(target)
+                    && timing().launch(getTicksUntilNextAttack(),cn.blockforge.generated.goetysupreme.ai.MeleeTiming.fallingAfter(
+                        servant.getAttributeValue(ForgeMod.ENTITY_GRAVITY.get()),JUMP_CRIT_HOLD_LIMIT_TICKS))){
                 jumpCritPending = true;
                 jumpCritHoldTicks = 0;
-                startJumpAttackCooldown();
-                resetAttackCooldown();
                 servant.jumpForCrit();
                 return;
             }
@@ -401,11 +392,8 @@ public final class PlayerMobServantGoals {
             performAttack(target);
         }
 
-        public void startJumpAttackCooldown() {
-            jumpAttackCooldown = JUMP_ATTACK_INTERVAL_TICKS;
-        }
-
         public void performJumpHit(LivingEntity target) {
+            timing().swing(mob.level().getGameTime(),true);
             servant.stopShieldGuard();
             this.mob.swing(InteractionHand.MAIN_HAND);
             this.mob.doHurtTarget(target);

@@ -72,10 +72,10 @@ public final class PlayerMobServantInventoryScreen extends AbstractContainerScre
     private void equipment(GuiGraphics g){
         var mob=menu.getServant();if(mob==null)return;
         text(g,"装备",11,31,35,INK);text(g,"仆从背包",STORAGE_X,31,90,INK);
-        box(g,35,31,94,90);g.fill(36,32,128,120,0xff161616);
+        box(g,52,40,60,76);g.fill(53,41,111,115,0xff161616);
         // 原版预览内部使用屏幕坐标和自己的变换栈。
         g.pose().pushPose();g.pose().translate(-leftPos,-topPos,0);
-        try{InventoryScreen.renderEntityInInventoryFollowsMouse(g,leftPos+82,topPos+114,27,82-mx,75-my,mob);}finally{g.pose().popPose();}
+        try{InventoryScreen.renderEntityInInventoryFollowsMouse(g,leftPos+82,topPos+105,27,82-mx,77-my,mob);}finally{g.pose().popPose();}
         for(int i=0;i<15;i++){
             int x=STORAGE_X+i%5*18,y=STORAGE_Y+i/5*18;box(g,x-1,y-1,18,18);
             if(i>=menu.getStorageSize()){

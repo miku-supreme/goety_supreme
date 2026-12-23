@@ -229,7 +229,7 @@ public class FurnaceGolem extends AbstractGolemServant {
             entityData.set(DATA_BURN_DURATION, 0);
         }
         updateModifiers();
-        tickBurningHeal();
+        tickBurningHeal(this,isBurning());
         tickFireHeal();
         entityData.set(DATA_BURNING_ALERT, isBurning() && getTarget() != null);
         tickBurningPassive();
@@ -346,12 +346,12 @@ public class FurnaceGolem extends AbstractGolemServant {
         if (modifier != null) a.removeModifier(modifier);
     }
 
-    private void tickBurningHeal() {
-        if (!isBurning() || !isAlive() || getHealth() >= getMaxHealth()
-                || tickCount % BURNING_HEAL_INTERVAL_TICKS != 0) {
+    static void tickBurningHeal(net.minecraft.world.entity.LivingEntity golem,boolean burning) {
+        if (!burning || !golem.isAlive() || golem.getHealth() >= golem.getMaxHealth()
+                || golem.tickCount % BURNING_HEAL_INTERVAL_TICKS != 0) {
             return;
         }
-        heal(BURNING_HEAL_AMOUNT);
+        golem.heal(BURNING_HEAL_AMOUNT);
     }
 
     @Override

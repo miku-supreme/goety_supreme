@@ -315,6 +315,7 @@ public class PlayerMobServant extends Summoned
 
     public static AttributeSupplier.Builder createServantAttributes() {
         return Mob.createMobAttributes()
+                .add(Attributes.ATTACK_SPEED)
                 .add(Attributes.MAX_HEALTH, PlayerMobServantConfig.MAX_HEALTH.get())
                 .add(Attributes.FOLLOW_RANGE, PlayerMobServantConfig.FOLLOW_RANGE.get())
                 .add(Attributes.MOVEMENT_SPEED, PlayerMobServantConfig.MOVEMENT_SPEED.get())
@@ -710,6 +711,7 @@ public class PlayerMobServant extends Summoned
     @Override
     public void aiStep() {
         if (!level().isClientSide) {
+            if(onGround())meleeTiming.landed();
             PlayerMobServantGoals.PlayerMobPickupGoal.passive(this);
             if(isAlive() && level() instanceof ServerLevel server) tickHealingCharm(server);
             ensureMobName();
@@ -1222,6 +1224,12 @@ public class PlayerMobServant extends Summoned
         }
     }
 
+    public final cn.blockforge.generated.goetysupreme.ai.MeleeTiming meleeTiming=new cn.blockforge.generated.goetysupreme.ai.MeleeTiming();
+
+    @Override public boolean canBeAffected(MobEffectInstance effect){
+        return effect.getEffect()!=com.Polarice3.Goety.common.effects.GoetyEffects.WILD_RAGE.get() && super.canBeAffected(effect);
+    }
+
     public boolean shouldAttemptJumpAttack(LivingEntity target) {
         if (level().isClientSide || target == null || !target.isAlive()) {
             return false;
@@ -1233,7 +1241,8 @@ public class PlayerMobServant extends Summoned
             return false;
         }
         ItemStack weapon = getMainHandItem();
-        if (weapon.isEmpty() || (!isMeleeWeapon(weapon) && !isTridentLike(weapon))) {
+        if (weapon.isEmpty())return target.getY()-getY()<=1.5D;
+        if (!isMeleeWeapon(weapon) && !isTridentLike(weapon)) {
             return false;
         }
         if (JerotesItems.isSpear(weapon) || JerotesItems.isPike(weapon)
@@ -1371,9 +1380,10 @@ public class PlayerMobServant extends Summoned
     }
 
     public void jumpForCrit() {
+        meleeTiming.takeOff();
         setCombatChaseSprint(false);
         Vec3 motion = getDeltaMovement();
-        setDeltaMovement(motion.x, 0.42D, motion.z);
+        setDeltaMovement(motion.x, cn.blockforge.generated.goetysupreme.ai.MeleeTiming.JUMP, motion.z);
         hasImpulse = true;
     }
 
@@ -2564,6 +2574,7 @@ public class PlayerMobServant extends Summoned
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        if(!level().isClientSide)removeEffect(com.Polarice3.Goety.common.effects.GoetyEffects.WILD_RAGE.get());
         playerExternalEquipmentMask = tag.getInt(PLAYER_EXTERNAL_EQUIPMENT_MASK_TAG) & EXTERNAL_SLOTS;
         for(EquipmentSlot hand:new EquipmentSlot[]{EquipmentSlot.MAINHAND,EquipmentSlot.OFFHAND}) {
             ItemStack old=getItemBySlot(hand);
