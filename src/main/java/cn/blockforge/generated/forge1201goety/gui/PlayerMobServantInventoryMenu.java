@@ -1,6 +1,16 @@
 package cn.blockforge.generated.goetysupreme.gui;
 
 import java.util.function.Predicate;
+import java.util.UUID;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.inventory.ClickType;
+import cn.blockforge.generated.goetysupreme.entity.PickupPolicy;
+import cn.blockforge.generated.goetysupreme.data.SquadBook;
+import cn.blockforge.generated.goetysupreme.data.Squads;
+import cn.blockforge.generated.goetysupreme.network.ServantPanel;
+import cn.blockforge.generated.goetysupreme.network.ModNetwork;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -22,10 +32,10 @@ public final class PlayerMobServantInventoryMenu extends AbstractContainerMenu {
 
     public static final int ARCANE_STORAGE_SIZE = 15;
 
-    public static final int STORAGE_X = 70;
-    public static final int STORAGE_Y = 22;
-    public static final int ARMOR_X = 8;
-    public static final int HAND_X = 70;
+    public static final int STORAGE_X = 140;
+    public static final int STORAGE_Y = 45;
+    public static final int ARMOR_X = 12;
+    public static final int HAND_X = STORAGE_X;
     public static final int FLAG_X = HAND_X + 4 * 18;
 
     private static final int STORAGE_COLUMNS = 5;
@@ -38,6 +48,13 @@ public final class PlayerMobServantInventoryMenu extends AbstractContainerMenu {
     private final int slotArmorFirst;
     private final int slotHandFirst;
     private final int slotPlayerFirst;
+    public int page;
+    public CompoundTag panel=new CompoundTag();
+    private boolean global,confirm;
+    private int offset;
+    private UUID selected,confirmTeam;
+    public static final int ROWS=5;
+    public static final int INVENTORY_X=44;
 
     public PlayerMobServantInventoryMenu(int windowId, Inventory playerInventory, PlayerMobServant servant) {
         super(ModMenus.PLAYER_MOB_INVENTORY.get(), windowId);
@@ -54,7 +71,7 @@ public final class PlayerMobServantInventoryMenu extends AbstractContainerMenu {
         for (int row = 0; row < rows; row++) {
             for (int col = 0; col < STORAGE_COLUMNS; col++) {
                 addSlot(new Slot(storage, row * STORAGE_COLUMNS + col,
-                        STORAGE_X + col * 18, STORAGE_Y + row * 18));
+                        STORAGE_X + col * 18, STORAGE_Y + row * 18){@Override public boolean isActive(){return page==0;}});
             }
         }
         this.slotArmorFirst = this.storageSize;
@@ -78,6 +95,7 @@ public final class PlayerMobServantInventoryMenu extends AbstractContainerMenu {
         }
         this.slotHandFirst = this.slotArmorFirst + 4;
         addSlot(new Slot(servant==null?new SimpleContainer(1):servant.commandBannerSlot(),0,FLAG_X,getHandY()){
+            @Override public boolean isActive(){return page==0;}
             @Override public boolean mayPlace(ItemStack stack){return isBanner(stack);}
             @Override public int getMaxStackSize(){return 1;}
         });
@@ -86,11 +104,11 @@ public final class PlayerMobServantInventoryMenu extends AbstractContainerMenu {
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 addSlot(new Slot(playerInventory, col + row * 9 + 9,
-                        8 + col * 18, this.getPlayerInvY() + row * 18));
+                        INVENTORY_X + col * 18, this.getPlayerInvY() + row * 18));
             }
         }
         for (int col = 0; col < 9; col++) {
-            addSlot(new Slot(playerInventory, col, 8 + col * 18, this.getHotbarY()));
+            addSlot(new Slot(playerInventory, col, INVENTORY_X + col * 18, this.getHotbarY()));
         }
     }
 
@@ -111,11 +129,11 @@ public final class PlayerMobServantInventoryMenu extends AbstractContainerMenu {
     }
 
     public int getHandY() {
-        return STORAGE_Y + this.getStorageRows() * 18 + 6;
+        return STORAGE_Y + 3 * 18 + 4;
     }
 
     public int getPlayerInvY() {
-        return this.getHandY() + 40 + 18;
+        return 154;
     }
 
     public int getHotbarY() {
@@ -127,7 +145,7 @@ public final class PlayerMobServantInventoryMenu extends AbstractContainerMenu {
     }
 
     public int getInventoryLabelY() {
-        return this.getPlayerInvY() - 8;
+        return this.getPlayerInvY() - 11;
     }
 
     public PlayerMobServantInventoryMenu(int windowId, Inventory playerInventory, FriendlyByteBuf buf) {
@@ -149,17 +167,114 @@ public final class PlayerMobServantInventoryMenu extends AbstractContainerMenu {
         return servant;
     }
 
+    @Override public void clicked(int slot,int button,ClickType type,Player player){
+        if(!stillValid(player) || page!=0 && (slot>=0 && slot<slotPlayerFirst || type==ClickType.PICKUP_ALL || type==ClickType.QUICK_CRAFT))return;
+        super.clicked(slot,button,type,player);
+    }
+    @Override public boolean canTakeItemForPickAll(ItemStack stack,Slot slot){return slot.isActive() && super.canTakeItemForPickAll(stack,slot);}
+    @Override public boolean canDragTo(Slot slot){return slot.isActive() && super.canDragTo(slot);}
+
+    @Override public boolean clickMenuButton(Player player,int id){
+        if(!(player instanceof ServerPlayer p) || p.containerMenu!=this || !stillValid(p) || p.isSpectator())return false;
+        if(id>=0 && id<4){page=id;confirm=false;selected=null;offset=0;}
+        else if(page==1){
+            var book=SquadBook.get(p.serverLevel());var team=book.leading(servant.getUUID());
+            if(team==null || !team.owner.equals(p.getUUID()))return false;
+            if(id==8 || id==6){
+                if(id==6 && confirm && team.id.equals(confirmTeam)){
+                    Squads.disband(p.serverLevel(),p,servant);confirm=false;selected=null;
+                }else if(id==8){confirm=true;confirmTeam=team.id;}else return false;
+            }else{
+                confirm=false;
+                if(id==4 || id==5){offset=Math.max(0,Math.min(team.size()-ROWS,offset+(id==4?-1:1)));selected=null;}
+                else if(id>=10 && id<10+ROWS){
+                    var row=panel.getCompound("row"+(id-10));if(!row.hasUUID("id"))return false;
+                    UUID key=row.getUUID("id");if(book.assigned(key)!=team)return false;selected=key;
+                }else if(id==7 && selected!=null && book.assigned(selected)==team){
+                    book.leave(selected);
+                    for(var level:p.server.getAllLevels())if(level.getEntity(selected) instanceof Mob m)Squads.clearAssignment(m);
+                    selected=null;
+                }else if(id!=9)return false;
+            }
+        }else if(page==2){
+            var storage=global?PickupPolicy.personal(p):servant.getPersistentData();
+            if(id==20)global=!global;
+            else if(id==21)storage.remove(PickupPolicy.KEY);
+            else{
+                CompoundTag policy=PickupPolicy.effective(servant,p,global).copy();
+                if(id>=24 && id<=24+PickupPolicy.ALLOW)policy.putInt("Mask",policy.getInt("Mask")^(1<<(id-24)));
+                else if(id>=50 && id<50+PickupPolicy.SIZE && !getCarried().isEmpty()){
+                    String key=net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(getCarried().getItem()).toString();
+                    for(int i=0;i<PickupPolicy.SIZE;i++)if(key.equals(policy.getString("i"+i)))policy.remove("i"+i);
+                    policy.putString("i"+(id-50),key);
+                }else if(id>=70 && id<70+PickupPolicy.SIZE)policy.remove("i"+(id-70));
+                else return false;
+                storage.put(PickupPolicy.KEY,policy);
+            }
+        }else return false;
+        sync(p);return true;
+    }
+    @Override public void broadcastChanges(){
+        super.broadcastChanges();
+        if(playerInventory.player instanceof ServerPlayer p && p.containerMenu==this && stillValid(p))sync(p);
+    }
+    private java.util.List<UUID> roster=java.util.List.of();
+    private SquadBook.Team rosterTeam;
+    private long rosterRevision=-1;
+    private void sync(ServerPlayer p){
+        CompoundTag now=new CompoundTag();now.putInt("page",page);
+        if(page==2){
+            now.putBoolean("global",global);
+            now.putBoolean("custom",(global?PickupPolicy.personal(p):servant.getPersistentData()).contains(PickupPolicy.KEY,10));
+            now.putBoolean("master",cn.blockforge.generated.goetysupreme.config.PlayerMobServantConfig.AUTO_PICKUP_ENABLED.get());
+            now.put("filter",PickupPolicy.effective(servant,p,global).copy());
+        }else{
+            var book=SquadBook.get(p.serverLevel());var team=book.leading(servant.getUUID());
+            if(team!=null && team.owner.equals(p.getUUID())){
+                now.putInt("members",team.size());now.putBoolean("active",!servant.commandBanner().isEmpty());
+                if(page==1){
+                    if(rosterTeam!=team || rosterRevision!=team.revision()){
+                        roster=team.roster();rosterTeam=team;rosterRevision=team.revision();
+                        if(selected!=null && book.assigned(selected)!=team)selected=null;
+                    }
+                    offset=Math.max(0,Math.min(offset,roster.size()-ROWS));now.putInt("offset",offset);now.putBoolean("confirm",confirm);
+                    if(selected!=null)now.putUUID("selected",selected);
+                    for(int i=0;i<ROWS && i+offset<roster.size();i++){
+                        UUID id=roster.get(i+offset);CompoundTag row=new CompoundTag();row.putUUID("id",id);
+                        for(var level:p.server.getAllLevels())if(level.getEntity(id) instanceof Mob mob && mob.isAlive()
+                                && mob instanceof com.Polarice3.Goety.api.entities.ally.IServant owned && p.getUUID().equals(owned.getOwnerId())){
+                            row.putString("name",mob.getDisplayName().getString());row.putFloat("hp",mob.getHealth());row.putFloat("max",mob.getMaxHealth());
+                            row.putString("mode",level!=p.serverLevel()?"异维度":mob.getTarget()!=null?"战斗":owned.isCommanded()?"执行命令":owned.isStaying()?"待命":owned.isPatrolling()?"巡逻":owned.isGuardingArea()?"驻守":owned.isWandering()?"游荡":"跟随");break;
+                        }
+                        now.put("row"+i,row);
+                    }
+                }
+            }else if((team=book.assigned(servant.getUUID()))!=null && team.owner.equals(p.getUUID()))now.putString("captain",team.name);
+            if(page==3){
+                now.putString("owner",p.getGameProfile().getName());
+                now.putString("mode",servant.isCommanded()?"执行命令":servant.isStaying()?"待命":servant.isPatrolling()?"巡逻":servant.isGuardingArea()?"驻守":servant.isWandering()?"游荡":"跟随");
+                var attrs=new net.minecraft.world.entity.ai.attributes.Attribute[]{net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH,net.minecraft.world.entity.ai.attributes.Attributes.ARMOR,net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS,net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE,net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED,net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED,net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE};
+                for(int i=0;i<attrs.length;i++)if(servant.getAttribute(attrs[i])!=null)now.putDouble("a"+i,servant.getAttributeValue(attrs[i]));
+            }
+        }
+        if(!now.equals(panel)){
+            panel=now;ModNetwork.CHANNEL.send(net.minecraftforge.network.PacketDistributor.PLAYER.with(()->p),new ServantPanel(containerId,now));
+        }
+    }
+
     @Override
     public boolean stillValid(Player player) {
         if (servant == null) {
             return false;
         }
-        return servant.isAlive() && !servant.isRemoved() && player.getUUID().equals(servant.getOwnerId())
+        return servant.isAlive() && !servant.isRemoved() && servant.level()==player.level() && player.getUUID().equals(servant.getOwnerId())
+                && servant.getActiveStorageSize()==storageSize
                 && player.distanceToSqr(servant) <= 64.0D;
     }
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
+        if(page!=0 || index<0 || index>=slots.size())return ItemStack.EMPTY;
         ItemStack result = ItemStack.EMPTY;
         Slot slot = slots.get(index);
         if (!slot.hasItem()) {
@@ -249,7 +364,8 @@ public final class PlayerMobServantInventoryMenu extends AbstractContainerMenu {
         return slot != null;
     }
 
-    private static final class MobEquipSlot extends Slot {
+    private final class MobEquipSlot extends Slot {
+        @Override public boolean isActive(){return page==0;}
         private final PlayerMobServant servant;
         private final EquipmentSlot equipmentSlot;
         private final Predicate<ItemStack> allowed;

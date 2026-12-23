@@ -6,6 +6,7 @@
   "plugin": "cn.blockforge.generated.goetysupreme.mixin.GoetySupremeMixinPlugin",
   "defaultRequire": 1,
   "mixins": [
+    "PickupTargetAccessor",
     "SquadWandMixin",
     "SquadFollowMixin",
     "SquadHornMixin",

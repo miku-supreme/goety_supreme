@@ -141,6 +141,8 @@ public final class PlayerMobServantConfig {
 
     public static ForgeConfigSpec.DoubleValue PREBUFF_EAT_RANGE;
     public static ForgeConfigSpec.BooleanValue AUTO_PICKUP_ENABLED;
+    public static ForgeConfigSpec.BooleanValue SEEK_SUPPLIES,OWNER_GIFTS,ALLOW_LIST;
+    public static ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> PICKUP_TYPES,PICKUP_ITEMS;
     public static ForgeConfigSpec.IntValue STARTER_BREAD_COUNT;
 
     public static void buildInto(ForgeConfigSpec.Builder builder) {
@@ -244,7 +246,15 @@ public final class PlayerMobServantConfig {
         PREBUFF_EAT_RANGE = builder
                 .defineInRange("prebuff_eat_range", 16.0D, 1.0D, Double.MAX_VALUE);
         AUTO_PICKUP_ENABLED = builder
+                .comment("玩家生物自动拾取总开关；关闭后所有个人设置均暂停。")
                 .define("auto_pickup_enabled", true);
+        SEEK_SUPPLIES=builder.comment("空闲时仅主动寻找缺少的食物与装备。").define("seek_missing_supplies",true);
+        OWNER_GIFTS=builder.comment("额外收下主人主动扔出的物品，仍检查归属、延迟、保护物品与容量。").define("accept_owner_gifts",true);
+        ALLOW_LIST=builder.comment("true 仅拾取名单物品；false 按分类拾取并排除名单物品。").define("pickup_allow_list",false);
+        PICKUP_TYPES=builder.comment("全局默认分类，另可加入：聚晶、建筑方块、普通材料、其他物品。")
+                .defineListAllowEmpty("pickup_categories",java.util.List.of("食物","盔甲","近战武器","远程武器","盾牌","箭矢","药水","末影珍珠","法杖","图腾","灵魂治疗","投掷武器"),s->s instanceof String);
+        PICKUP_ITEMS=builder.comment("默认物品名单，最多18个注册名，例如 minecraft:rotten_flesh。界面可为本人或单个仆从单独设置。")
+                .defineListAllowEmpty("pickup_items",java.util.List.<String>of(),s->s instanceof String id && net.minecraft.resources.ResourceLocation.tryParse(id)!=null);
         STARTER_BREAD_COUNT = builder
                 .defineInRange("starter_bread_count", 3, 0, Integer.MAX_VALUE);
 

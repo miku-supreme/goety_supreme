@@ -17,6 +17,14 @@ import net.minecraftforge.fml.common.Mod;
 public final class Squads {
     private static final String TEAM="SupremeCaptainTeam", MEMBER="SupremeSquadMember";
     private Squads(){}
+    public static void clearAssignment(Mob mob){mob.getPersistentData().remove(MEMBER);}
+    public static void disband(ServerLevel level,Player player,PlayerMobServant captain){
+        var book=SquadBook.get(level);var team=book.leading(captain.getUUID());
+        if(team==null || !team.owner.equals(player.getUUID()) || captain.getTrueOwner()!=player)return;
+        book.disband(captain.getUUID());captain.getPersistentData().remove(TEAM);
+        var flag=captain.commandBannerSlot().removeItem(0,1);
+        if(!flag.isEmpty())player.getInventory().placeItemBackInInventory(flag);
+    }
 
     public static void promote(PlayerMobServant captain){
         if(!(captain.level() instanceof ServerLevel level) || captain.getOwnerId()==null || captain.commandBanner().isEmpty())return;

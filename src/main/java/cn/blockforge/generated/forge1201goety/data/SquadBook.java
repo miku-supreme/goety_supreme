@@ -15,6 +15,9 @@ public final class SquadBook extends SavedData {
         private final Set<UUID> members=new HashSet<>();
         Team(UUID id,UUID owner,UUID captain,String name){this.id=id;this.owner=owner;this.captain=captain;this.name=name;}
         public int size(){return members.size();}
+        private long revision;
+        public long revision(){return revision;}
+        public List<UUID> roster(){return members.stream().sorted().toList();}
     }
     private final Map<UUID,Team> leaders=new HashMap<>(),followers=new HashMap<>();
     public static SquadBook get(ServerLevel level){return level.getServer().overworld().getDataStorage()
@@ -33,11 +36,11 @@ public final class SquadBook extends SavedData {
         Team team=leading(captain);
         if(team==null || !team.owner.equals(owner) || leaders.containsKey(member))return false;
         if(assigned(member)==team)return true;
-        leave(member);team.members.add(member);followers.put(member,team);setDirty();return true;
+        leave(member);team.members.add(member);team.revision++;followers.put(member,team);setDirty();return true;
     }
     public boolean leave(UUID member){
         Team previous=followers.remove(member);if(previous==null)return false;
-        previous.members.remove(member);setDirty();return true;
+        previous.members.remove(member);previous.revision++;setDirty();return true;
     }
     public void disband(UUID captain){
         Team old=leaders.remove(captain);if(old==null)return;

@@ -140,6 +140,7 @@ import cn.blockforge.generated.goetysupreme.compat.BetterMobCombatCompat;
 import cn.blockforge.generated.goetysupreme.compat.JerotesItems;
 import cn.blockforge.generated.goetysupreme.compat.JerotesVillageCompat;
 import cn.blockforge.generated.goetysupreme.entity.PlayerMobServant;
+import cn.blockforge.generated.goetysupreme.entity.PickupPolicy;
 import cn.blockforge.generated.goetysupreme.entity.PlayerMobEatMode;
 import cn.blockforge.generated.goetysupreme.util.PlayerMobServantGoals;
 import cn.blockforge.generated.goetysupreme.util.RingServantGear;
@@ -840,7 +841,6 @@ public final class PlayerMobServantGoals {
     public static final class PlayerMobPickupGoal extends Goal {
         public static final double SEARCH_RANGE = 14.0D;
         public static final double SEARCH_RANGE_SQR = SEARCH_RANGE * SEARCH_RANGE;
-        public static final double PICKUP_REACH_SQR = 1.5D * 1.5D;
         public static final int GOAL_TIMEOUT_TICKS = 200;
         final PlayerMobServant servant;
         ItemEntity wanted;
@@ -853,234 +853,53 @@ public final class PlayerMobServantGoals {
             setFlags(EnumSet.of(Flag.MOVE));
         }
 
-        @Override
-        public boolean canUse() {
-            if (!servant.level().isClientSide && servant.isEffectiveAi()
-                    && Boolean.TRUE.equals(PlayerMobServantConfig.AUTO_PICKUP_ENABLED.get())
-                    && servant.getTarget() == null && !servant.eatingBite && !servant.isUsingItem()
-                    && servant.getNavigation().isDone()) {
-                if (searchDelay > 0) {
-                    searchDelay--;
-                    return false;
-                }
-                ItemEntity found = findWanted();
-                if (found == null) {
-                    searchDelay = 20;
-                    return false;
-                }
-                wanted = found;
-                return true;
+        // 走路与拾取分开：目标只负责找短缺物资，实际入库仅在服务端碰触时进行。
+        @Override public boolean canUse(){
+            if(servant.level().isClientSide || !servant.isEffectiveAi() || !PlayerMobServantConfig.AUTO_PICKUP_ENABLED.get()
+                    || !servant.canSeekSupplies() || !servant.getNavigation().isDone())return false;
+            if(searchDelay>0){searchDelay--;return false;}
+            if(!(servant.getTrueOwner() instanceof net.minecraft.world.entity.player.Player owner))return false;
+            var policy=PickupPolicy.effective(servant,owner,false);
+            if(!PickupPolicy.bit(policy,PickupPolicy.ENABLE) || !PickupPolicy.bit(policy,PickupPolicy.SEEK))return false;
+            double best=SEARCH_RANGE_SQR;wanted=null;
+            for(var item:servant.level().getEntitiesOfClass(ItemEntity.class,
+                    servant.getBoundingBox().inflate(SEARCH_RANGE,SEARCH_RANGE*0.6D,SEARCH_RANGE))){
+                double d=servant.distanceToSqr(item);
+                if(d<=best && PickupPolicy.allows(servant,item,true)){best=d;wanted=item;}
             }
-            return false;
+            if(wanted==null)searchDelay=20;
+            return wanted!=null;
         }
-
-        @Override
-        public boolean canContinueToUse() {
-            return servant.getTarget() == null && !servant.eatingBite && !servant.isUsingItem()
-                    && timeout > 0 && wanted != null && !wanted.isRemoved()
-                    && !wanted.getItem().isEmpty() && wantsItem(wanted.getItem());
+        @Override public boolean canContinueToUse(){
+            return timeout>0 && wanted!=null && servant.distanceToSqr(wanted)<=SEARCH_RANGE_SQR
+                    && PickupPolicy.allows(servant,wanted,true);
         }
-
-        @Override
-        public void start() {
-            if (wanted == null || wanted.isRemoved()) {
-                wanted = findWanted();
-            }
-            timeout = GOAL_TIMEOUT_TICKS;
-            repathDelay = 0;
+        @Override public void start(){timeout=GOAL_TIMEOUT_TICKS;repathDelay=0;}
+        @Override public void stop(){
+            if(!servant.isCommanded() && servant.getTarget()==null)servant.getNavigation().stop();
+            wanted=null;searchDelay=30;
         }
-
-        @Override
-        public void stop() {
-            wanted = null;
-            searchDelay = 30;
-        }
-
-        @Override
-        public void tick() {
-            if (searchDelay > 0) {
-                searchDelay--;
-            }
+        @Override public void tick(){
             timeout--;
-            ItemEntity item = wanted;
-            if (item == null || item.isRemoved() || item.getItem().isEmpty()) {
-                wanted = searchDelay <= 0 ? findWanted() : null;
-                if (wanted != null) {
-                    timeout = GOAL_TIMEOUT_TICKS;
-                }
-                return;
-            }
-            double distanceSqr = servant.distanceToSqr(item);
-            if (distanceSqr <= PICKUP_REACH_SQR) {
-                pickUpNearby();
-                wanted = null;
-                searchDelay = 20;
-                return;
-            }
-            if (searchDelay > 0 || timeout <= 0) {
-                return;
-            }
-            if (repathDelay-- <= 0 || servant.getNavigation().isDone()) {
-                servant.getNavigation().moveTo(item, 1.0D);
-                repathDelay = 10;
+            if(wanted!=null && (repathDelay--<=0 || servant.getNavigation().isDone())){
+                servant.getNavigation().moveTo(wanted,1.0D);repathDelay=10;
             }
         }
-
-        public ItemEntity findWanted() {
-            List<ItemEntity> items = servant.level().getEntitiesOfClass(ItemEntity.class,
-                    servant.getBoundingBox().inflate(SEARCH_RANGE, SEARCH_RANGE * 0.6D, SEARCH_RANGE),
-                    item -> !item.isRemoved() && item.getAge() > 10 && wantsItem(item.getItem()));
-            ItemEntity bestUpgrade = null;
-            double bestUpgradeDistance = Double.MAX_VALUE;
-            ItemEntity bestAny = null;
-            double bestAnyDistance = Double.MAX_VALUE;
-            for (ItemEntity item : items) {
-                double distance = servant.distanceToSqr(item);
-                if (distance > SEARCH_RANGE_SQR) {
-                    continue;
-                }
-                if (isUpgradeOrEmptySlotFill(item.getItem())
-                        && distance < bestUpgradeDistance) {
-                    bestUpgrade = item;
-                    bestUpgradeDistance = distance;
-                }
-                if (distance < bestAnyDistance) {
-                    bestAny = item;
-                    bestAnyDistance = distance;
-                }
+        public static void passive(PlayerMobServant servant){
+            if(!servant.isAlive() || !servant.isEffectiveAi() || !PlayerMobServantConfig.AUTO_PICKUP_ENABLED.get()
+                    || !(servant.getTrueOwner() instanceof net.minecraft.world.entity.player.Player))return;
+            var box=servant.getBoundingBox();var ride=servant.getVehicle();
+            box=ride!=null && !ride.isRemoved()?box.minmax(ride.getBoundingBox()).inflate(1,0,1):box.inflate(1,0.5,1);
+            for(ItemEntity item:servant.level().getEntitiesOfClass(ItemEntity.class,box)){
+                if(!PickupPolicy.allows(servant,item,false))continue;
+                ItemStack old=item.getItem(),left=old.copy();
+                servant.addStackToStorage(left);
+                int taken=old.getCount()-left.getCount();if(taken<=0)continue;
+                servant.onItemPickup(item);servant.take(item,taken);
+                if(left.isEmpty())item.discard();else item.setItem(left);
+                servant.playSound(SoundEvents.ITEM_PICKUP,0.3F,
+                        (servant.getRandom().nextFloat()-servant.getRandom().nextFloat())*0.7F+1.0F);
             }
-            return bestUpgrade != null ? bestUpgrade : bestAny;
-        }
-
-        /** 头上戴着旗帜时，头盔一律不许自动顶掉它。 */
-        private boolean headLockedByBanner(EquipmentSlot slot) {
-            return slot == EquipmentSlot.HEAD
-                    && servant.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof net.minecraft.world.item.BannerItem;
-        }
-
-        public boolean isUpgradeOrEmptySlotFill(ItemStack stack) {
-            EquipmentSlot armorSlot = armorSlotFor(stack);
-            if (armorSlot != null) {
-                if (headLockedByBanner(armorSlot)) {
-                    return false;
-                }
-                ItemStack current = servant.getItemBySlot(armorSlot);
-                return current.isEmpty()
-                        || armorScore(stack, armorSlot) > armorScore(current, armorSlot) + 0.01D;
-            }
-            int weaponClass = weaponClassOf(stack);
-            if (weaponClass >= 0) {
-                if (servant.isWandCasterSetup()) {
-                    return false;
-                }
-                ItemStack current = servant.getMainHandItem();
-                if (current.isEmpty()) {
-                    return true;
-                }
-                return weaponClassOf(current) == weaponClass
-                        && weaponScore(stack) > weaponScore(current) + 0.01D;
-            }
-            return false;
-        }
-
-        public boolean wantsItem(ItemStack stack) {
-            if (stack.isEmpty()) {
-                return false;
-            }
-            if (stack.isEdible() && stack.getFoodProperties(servant) != null) {
-                return servant.storageRoomFor(stack) > 0;
-            }
-            EquipmentSlot armorSlot = armorSlotFor(stack);
-            if (armorSlot != null) {
-                if (headLockedByBanner(armorSlot)) {
-                    // 旗帜占着头盔栏时，头盔只当普通物资收进背包，不换上头。
-                    return servant.storageRoomFor(stack) > 0;
-                }
-                ItemStack current = servant.getItemBySlot(armorSlot);
-                return current.isEmpty()
-                        || armorScore(stack, armorSlot) > armorScore(current, armorSlot) + 0.01D
-                        || servant.storageRoomFor(stack) > 0;
-            }
-            int weaponClass = weaponClassOf(stack);
-            if (weaponClass >= 0) {
-                ItemStack current = servant.getMainHandItem();
-                if (current.isEmpty()) {
-                    return true;
-                }
-                boolean sameClassUpgrade = weaponClassOf(current) == weaponClass
-                        && weaponScore(stack) > weaponScore(current) + 0.01D;
-                return sameClassUpgrade || servant.storageRoomFor(stack) > 0;
-            }
-            return false;
-        }
-
-        private void pickUpNearby() {
-            double reach = Math.sqrt(PICKUP_REACH_SQR);
-            List<ItemEntity> nearby = servant.level().getEntitiesOfClass(ItemEntity.class,
-                    servant.getBoundingBox().inflate(reach),
-                    item -> !item.isRemoved() && !item.hasPickUpDelay()
-                            && item.getAge() > 10 && wantsItem(item.getItem()));
-            nearby.sort((first, second) -> {
-                int firstClass = isUpgradeOrEmptySlotFill(first.getItem()) ? 0 : 1;
-                int secondClass = isUpgradeOrEmptySlotFill(second.getItem()) ? 0 : 1;
-                int priority = Integer.compare(firstClass, secondClass);
-                return priority != 0 ? priority
-                        : Double.compare(servant.distanceToSqr(first), servant.distanceToSqr(second));
-            });
-            for (ItemEntity item : nearby) {
-                if (item.isRemoved() || item.hasPickUpDelay() || item.getAge() <= 10
-                        || servant.distanceToSqr(item) > PICKUP_REACH_SQR
-                        || !wantsItem(item.getItem())) {
-                    continue;
-                }
-                pickUp(item);
-            }
-        }
-
-        public void pickUp(ItemEntity item) {
-            ItemStack stack = item.getItem();
-            if (stack.isEmpty() || item.isRemoved() || !wantsItem(stack)) {
-                return;
-            }
-            EquipmentSlot armorSlot = armorSlotFor(stack);
-            EquipmentSlot gearSlot = armorSlot != null ? armorSlot
-                    : (weaponClassOf(stack) >= 0 ? EquipmentSlot.MAINHAND : null);
-            boolean equipDirectly = gearSlot != null && isUpgradeOrEmptySlotFill(stack);
-            int taken;
-            if (equipDirectly) {
-                ItemStack current = servant.getItemBySlot(gearSlot);
-                ItemStack one = stack.copyWithCount(1);
-                servant.setItemSlot(gearSlot, one);
-                servant.markEquipDropOnDeath(gearSlot);
-                if (!current.isEmpty() && !RingServantGear.isRingGear(current)) {
-                    servant.spawnAtLocation(current.copy(), 0.0F);
-                }
-                taken = 1;
-            } else {
-                taken = Math.min(stack.getCount(), servant.storageRoomFor(stack));
-                if (taken <= 0) {
-                    searchDelay = 100;
-                    return;
-                }
-                ItemStack batch = stack.copyWithCount(taken);
-                if (!servant.addStackToStorage(batch)) {
-                    taken -= batch.getCount();
-                    if (taken <= 0) {
-                        searchDelay = 100;
-                        return;
-                    }
-                }
-            }
-            servant.onItemPickup(item);
-            servant.take(item, taken);
-            stack.shrink(taken);
-            if (stack.isEmpty()) {
-                item.discard();
-            } else {
-                item.setItem(stack);
-            }
-            servant.playSound(SoundEvents.ITEM_PICKUP, 0.3F,
-                    (servant.getRandom().nextFloat() - servant.getRandom().nextFloat()) * 0.7F + 1.0F);
         }
 
         public static EquipmentSlot armorSlotFor(ItemStack stack) {

@@ -110,8 +110,8 @@ final class PlayerMobServantStorage {
         if (stack.isEmpty()) {
             return true;
         }
-        int max = stack.getMaxStackSize();
-        for (int i = 0; i < mob.servantStorage.getContainerSize() && !stack.isEmpty(); i++) {
+        int max = Math.min(stack.getMaxStackSize(),mob.servantStorage.getMaxStackSize());
+        for (int i = 0; i < getActiveStorageSize() && !stack.isEmpty(); i++) {
             ItemStack current = mob.servantStorage.getItem(i);
             if (!current.isEmpty() && ItemStack.isSameItemSameTags(current, stack)
                     && current.getCount() < max) {
@@ -120,19 +120,19 @@ final class PlayerMobServantStorage {
                 stack.shrink(move);
             }
         }
-        for (int i = 0; i < mob.servantStorage.getContainerSize(); i++) {
+        for (int i = 0; i < getActiveStorageSize(); i++) {
             if (stack.isEmpty()) {
                 return true;
             }
             if (mob.servantStorage.getItem(i).isEmpty()) {
-                mob.servantStorage.setItem(i, stack.split(stack.getMaxStackSize()));
+                mob.servantStorage.setItem(i, stack.split(max));
             }
         }
         return stack.isEmpty();
     }
 
     public boolean hasStorageRoom() {
-        for (int i = 0; i < mob.servantStorage.getContainerSize(); i++) {
+        for (int i = 0; i < getActiveStorageSize(); i++) {
             ItemStack current = mob.servantStorage.getItem(i);
             if (current.isEmpty() || current.getCount() < current.getMaxStackSize()) {
                 return true;
@@ -145,9 +145,9 @@ final class PlayerMobServantStorage {
         if (stack.isEmpty()) {
             return 0;
         }
-        int max = stack.getMaxStackSize();
+        int max = Math.min(stack.getMaxStackSize(),mob.servantStorage.getMaxStackSize());
         int room = 0;
-        for (int i = 0; i < mob.servantStorage.getContainerSize(); i++) {
+        for (int i = 0; i < getActiveStorageSize(); i++) {
             ItemStack current = mob.servantStorage.getItem(i);
             if (current.isEmpty()) {
                 room += max;

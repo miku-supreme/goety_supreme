@@ -702,9 +702,15 @@ public class PlayerMobServant extends Summoned
         targetSelector.addGoal(3, new SummonTargetGoal(this));
     }
 
+    public boolean canSeekSupplies(){
+        return getTarget()==null && !isCommanded() && !isStaying() && !isGuardingArea() && !isPatrolling()
+                && !isPassenger() && !isLeashed() && !eatingBite && !potions.busy() && !isCastingWand() && !isUsingItem();
+    }
+
     @Override
     public void aiStep() {
         if (!level().isClientSide) {
+            PlayerMobServantGoals.PlayerMobPickupGoal.passive(this);
             if(isAlive() && level() instanceof ServerLevel server) tickHealingCharm(server);
             ensureMobName();
             if (this.hasArcaneScroll()) {
@@ -713,7 +719,7 @@ public class PlayerMobServant extends Summoned
             tickServantSurvival();
             if (tickCount % 40 == 0 && !potions.busy()) {
                 tickMeleeWandMode();
-                tryUpgradeGearFromStorage();
+                if(getTarget()==null && !isUsingItem() && !isCastingWand())tryUpgradeGearFromStorage();
             }
             if (shieldDisableTicks > 0) {
                 shieldDisableTicks--;
