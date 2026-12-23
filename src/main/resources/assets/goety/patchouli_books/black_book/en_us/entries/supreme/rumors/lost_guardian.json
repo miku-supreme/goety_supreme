@@ -2,13 +2,15 @@
   "name": "The Lost Guardian",
   "category": "goety:supreme/rumors",
   "icon": "minecraft:prismarine",
+  "read_by_default": true,
   "pages": [
     {
       "type": "patchouli:text",
       "text": "They say golems forged from prismarine once guarded the ocean monuments. Unlike iron golems, they were skilled with weapons and shared a deep bond with prismarine."
     },
     {
-      "type": "patchouli:text",
+      "type": "patchouli:quest",
+      "trigger": "goety_supreme:read_sunken_scroll",
       "text": "The art of crafting them is said to be lost, but a record of it may yet lie among the treasures buried with a Heart of the Sea...."
     }
   ]

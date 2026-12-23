@@ -751,7 +751,7 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
     }
 
     private void tickAirborneOwnerFollow() {
-        LivingEntity owner = getTrueOwner();
+        LivingEntity owner = cn.blockforge.generated.goetysupreme.data.Squads.follow(this,getTrueOwner());
         boolean eligible = owner != null && owner.isAlive() && !owner.isSpectator()
                 && owner.level() == level()
                 && keepsAirborneFlight() && isFollowing() && !isCommanded()

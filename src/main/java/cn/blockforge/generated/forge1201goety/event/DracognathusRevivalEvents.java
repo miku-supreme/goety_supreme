@@ -46,7 +46,6 @@ public final class DracognathusRevivalEvents {
             return;
         }
         event.setCanceled(true);
-        event.setCancellationResult(InteractionResult.SUCCESS);
-        DracognathusRevivalHornItem.revive(server, player, stack, target, hand);
+        event.setCancellationResult(DracognathusRevivalHornItem.revive(server, player, stack, target, hand));
     }
 }

@@ -6,6 +6,9 @@
   "plugin": "cn.blockforge.generated.goetysupreme.mixin.GoetySupremeMixinPlugin",
   "defaultRequire": 1,
   "mixins": [
+    "SquadWandMixin",
+    "SquadFollowMixin",
+    "SquadHornMixin",
     "JvillageShieldMixin",
     "JvillageStabilizerMixin",
     "JvillageMeleeWearMixin",

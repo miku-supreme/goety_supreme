@@ -3,7 +3,6 @@ package cn.blockforge.generated.goetysupreme.item;
 import com.Polarice3.Goety.common.items.revive.ReviveServantItem;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.advancements.Advancement;
 import net.minecraft.core.particles.ParticleTypes;
@@ -47,7 +46,9 @@ public final class ArcaneScrollItem extends ReviveServantItem {
             return InteractionResult.FAIL;
         }
         if (!player.level().isClientSide && player.level() instanceof ServerLevel server) {
-            if (!reviveStored(server, player, servant, stack)) {
+            if (stack.hasTag() && stack.getTag().contains("entity")) {
+                if (!reviveStored(server,player,servant,stack)) return InteractionResult.FAIL;
+            } else {
                 grantScroll(server, player, servant, stack);
             }
         }
@@ -88,6 +89,7 @@ public final class ArcaneScrollItem extends ReviveServantItem {
     private static boolean reviveStored(ServerLevel server, Player player, PlayerMobServant target,
             ItemStack stack) {
         Entity stored;
+        if(!SealedIdentity.available(server,player,stack))return false;
         try {
             stored = ReviveServantItem.getSummon(stack, server);
         } catch (RuntimeException | LinkageError ignored) {
@@ -107,7 +109,7 @@ public final class ArcaneScrollItem extends ReviveServantItem {
             }
             carried.add(carriedStack.copy());
         }
-        revived.setUUID(UUID.randomUUID());
+        if(!player.getUUID().equals(revived.getOwnerId()) || !cn.blockforge.generated.goetysupreme.data.Squads.canRestore(server,player,revived))return false;
         revived.moveTo(target.getX(), target.getY(), target.getZ(), target.getYRot(), target.getXRot());
         revived.setTrueOwner(player);
         revived.setHealth(revived.getMaxHealth());
@@ -115,10 +117,11 @@ public final class ArcaneScrollItem extends ReviveServantItem {
         revived.hurtTime = 0;
         revived.setPersistenceRequired();
         revived.lockArcaneEquipmentDrops();
-        if (!server.addFreshEntity(revived)) {
+        if (!server.addFreshEntity(revived) || revived.isRemoved()) {
             revived.discard();
             return false;
         }
+        target.returnCommandBanner();
         for (ItemStack carriedStack : carried) {
             ItemStack leftover = carriedStack.copy();
             revived.addStackToStorage(leftover);

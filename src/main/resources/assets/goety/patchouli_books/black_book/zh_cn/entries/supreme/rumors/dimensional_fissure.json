@@ -2,8 +2,9 @@
   "name": "次元狭缝",
   "category": "goety:supreme/rumors",
   "icon": "minecraft:wither_skeleton_skull",
+  "read_by_default": true,
   "pages": [
     {"type": "patchouli:text", "text": "相传在不属于这个世界的地方，有着一场无休止的灾难，而其中的部分技艺也流传到了这里..."},
-    {"type": "patchouli:text", "text": "据说凋灵无心的哨塔保管有记录这些技艺的方法。"}
+    {"type": "patchouli:quest", "trigger": "goety_supreme:read_interdimensional_scroll", "text": "据说凋灵无心的哨塔保管有记录这些技艺的方法。"}
   ]
 }

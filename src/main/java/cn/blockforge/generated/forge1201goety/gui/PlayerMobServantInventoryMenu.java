@@ -26,6 +26,7 @@ public final class PlayerMobServantInventoryMenu extends AbstractContainerMenu {
     public static final int STORAGE_Y = 22;
     public static final int ARMOR_X = 8;
     public static final int HAND_X = 70;
+    public static final int FLAG_X = HAND_X + 4 * 18;
 
     private static final int STORAGE_COLUMNS = 5;
 
@@ -76,7 +77,11 @@ public final class PlayerMobServantInventoryMenu extends AbstractContainerMenu {
             addSlot(new Slot(fallback, 5, HAND_X + 18, this.getHandY()));
         }
         this.slotHandFirst = this.slotArmorFirst + 4;
-        this.slotPlayerFirst = this.slotHandFirst + 2;
+        addSlot(new Slot(servant==null?new SimpleContainer(1):servant.commandBannerSlot(),0,FLAG_X,getHandY()){
+            @Override public boolean mayPlace(ItemStack stack){return isBanner(stack);}
+            @Override public int getMaxStackSize(){return 1;}
+        });
+        this.slotPlayerFirst = this.slotHandFirst + 3;
 
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
@@ -110,7 +115,7 @@ public final class PlayerMobServantInventoryMenu extends AbstractContainerMenu {
     }
 
     public int getPlayerInvY() {
-        return this.getHandY() + 40;
+        return this.getHandY() + 40 + 18;
     }
 
     public int getHotbarY() {
@@ -149,7 +154,7 @@ public final class PlayerMobServantInventoryMenu extends AbstractContainerMenu {
         if (servant == null) {
             return false;
         }
-        return servant.isAlive() && !servant.isRemoved()
+        return servant.isAlive() && !servant.isRemoved() && player.getUUID().equals(servant.getOwnerId())
                 && player.distanceToSqr(servant) <= 64.0D;
     }
 
@@ -179,6 +184,8 @@ public final class PlayerMobServantInventoryMenu extends AbstractContainerMenu {
 
     private boolean tryMoveToServant(ItemStack stack) {
         if (servant != null) {
+            if(isBanner(stack) && servant.commandBannerSlot().isEmpty()
+                    && moveItemStackTo(stack,slotPlayerFirst-1,slotPlayerFirst,false))return true;
             if (GoetyStaffGuard.isGoetyStaff(stack)) {
                 if (servant.getItemBySlot(EquipmentSlot.MAINHAND).isEmpty()
                         && moveItemStackTo(stack, this.slotHandFirst, this.slotHandFirst + 1, false)) {

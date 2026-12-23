@@ -35,7 +35,7 @@ public final class FollowOwnerGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        this.owner = this.servant.getTrueOwner();
+        this.owner = cn.blockforge.generated.goetysupreme.data.Squads.follow(mob,this.servant.getTrueOwner());
         return this.owner != null && this.servant.isFollowing() && !this.servant.isCommanded()
                 && this.mob.getTarget() == null
                 && this.mob.distanceToSqr(this.owner) > (double) (this.startDistance * this.startDistance);
@@ -43,6 +43,7 @@ public final class FollowOwnerGoal extends Goal {
 
     @Override
     public boolean canContinueToUse() {
+        if(owner!=cn.blockforge.generated.goetysupreme.data.Squads.follow(mob,servant.getTrueOwner()))return false;
         return this.owner != null && this.servant.isFollowing() && !this.servant.isCommanded()
                 && this.mob.getTarget() == null
                 && this.mob.distanceToSqr(this.owner) > (double) (this.stopDistance * this.stopDistance);

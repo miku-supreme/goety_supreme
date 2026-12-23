@@ -2,13 +2,15 @@
   "name": "失落的守卫",
   "category": "goety:supreme/rumors",
   "icon": "minecraft:prismarine",
+  "read_by_default": true,
   "pages": [
     {
       "type": "patchouli:text",
       "text": "传闻海洋神殿曾有海晶石铸成的魔像守卫，不同于铁傀儡，它们更加善用武器，并且与海晶石具有深刻的联系。"
     },
     {
-      "type": "patchouli:text",
+      "type": "patchouli:quest",
+      "trigger": "goety_supreme:read_sunken_scroll",
       "text": "传闻这些制造方法已经失传，但是在那含有海洋之心的宝藏中可能寻得记载这些的方法...."
     }
   ]

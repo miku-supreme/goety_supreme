@@ -71,7 +71,17 @@ public class DracognathusRevivalHornItem extends ReviveServantItem {
         if (type == null) {
             return InteractionResult.FAIL;
         }
-        Entity entity = type.create(server);
+        boolean sealed=stack.hasTag() && stack.getTag().contains("entity");
+        if(sealed && !SealedIdentity.available(server,player,stack))return InteractionResult.FAIL;
+        Entity entity;
+        if(sealed){
+            var copy=stack.copy();var tag=copy.getTag().getCompound("entity");
+            if(!CORROSIVER_SERVANT.toString().equals(tag.getString("entity")))return InteractionResult.FAIL;
+            tag.remove("DeathTime");tag.remove("HurtTime");tag.remove("HurtByTimestamp");tag.remove("Motion");tag.remove("Fire");
+            entity=ReviveServantItem.getSummon(copy,server);
+            if(!(entity instanceof AbstractJerotesServant saved) || saved.getType()!=type || !player.getUUID().equals(saved.getOwnerId()))return InteractionResult.FAIL;
+            saved.setHealth(saved.getMaxHealth());
+        }else entity=type.create(server);
         if (entity == null) {
             return InteractionResult.FAIL;
         }
@@ -83,11 +93,11 @@ public class DracognathusRevivalHornItem extends ReviveServantItem {
             servant.setTrueOwner(player);
         }
         if (entity instanceof Mob mob) {
-            mob.finalizeSpawn(server, server.getCurrentDifficultyAt(entity.blockPosition()),
+            if(!sealed)mob.finalizeSpawn(server, server.getCurrentDifficultyAt(entity.blockPosition()),
                     MobSpawnType.MOB_SUMMONED, null, null);
             mob.setPersistenceRequired();
         }
-        if (!server.addFreshEntity(entity)) {
+        if (!server.addFreshEntity(entity) || entity.isRemoved()) {
             return InteractionResult.FAIL;
         }
         host.discard();

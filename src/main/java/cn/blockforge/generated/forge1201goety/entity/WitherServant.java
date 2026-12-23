@@ -280,7 +280,7 @@ public class WitherServant extends AbstractWitherServantBase
             return;
         }
         if (commandPosEntity == null && commandPos == null) {
-            LivingEntity owner = getTrueOwner();
+            LivingEntity owner = cn.blockforge.generated.goetysupreme.data.Squads.follow(this,getTrueOwner());
             if (isFollowing() && owner != null && owner.isAlive() && owner.level() == level()) {
                 if (owner.getBbHeight() > OWNER_HOVER_MAX_HEIGHT) {
                     maintainGiantOwnerFollow(owner);

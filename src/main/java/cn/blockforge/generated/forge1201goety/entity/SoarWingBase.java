@@ -392,7 +392,7 @@ public abstract class SoarWingBase extends com.Polarice3.Goety.common.entities.n
     class PhantomFollowOwnerGoal extends Goal {
 
         public boolean canUse() {
-            LivingEntity livingentity = SoarWingBase.this.getTrueOwner();
+            LivingEntity livingentity = cn.blockforge.generated.goetysupreme.data.Squads.follow(SoarWingBase.this,SoarWingBase.this.getTrueOwner());
             return livingentity != null && SoarWingBase.this.isFollowing()
                     && SoarWingBase.this.getTarget() == null;
         }
@@ -416,7 +416,7 @@ public abstract class SoarWingBase extends com.Polarice3.Goety.common.entities.n
         }
 
         private void setAnchorAboveOwner() {
-            LivingEntity owner = SoarWingBase.this.getTrueOwner();
+            LivingEntity owner = cn.blockforge.generated.goetysupreme.data.Squads.follow(SoarWingBase.this,SoarWingBase.this.getTrueOwner());
             if (owner != null) {
                 SoarWingBase.this.anchorPoint = owner.blockPosition().above(10 + SoarWingBase.this.random.nextInt(10));
             }

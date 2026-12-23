@@ -1,4 +1,13 @@
 {
+  "squad.goety_supreme.flag": "旗",
+  "squad.goety_supreme.duplicate": "这名仆从仍在世界中，请稍后再试。",
+  "squad.goety_supreme.join": "%1$s 已编入 %2$s 的小队",
+  "squad.goety_supreme.leave": "%s 已离开小队",
+  "squad.goety_supreme.denied": "%s 无法加入这支小队",
+  "squad.goety_supreme.captain": "队长 · 下属：%s",
+  "squad.goety_supreme.paused": "指挥暂停 · 下属：%s",
+  "squad.goety_supreme.member": "队长：%s",
+  "squad.goety_supreme.wait": "队长：%s（暂停指挥）",
   "entity.goety_supreme.prison_zombie": "监狱僵尸",
   "entity.goety_supreme.prison_zombie_servant": "监狱僵尸仆从",
   "item.goety_supreme.prison_zombie_spawn_egg": "监狱僵尸刷怪蛋",

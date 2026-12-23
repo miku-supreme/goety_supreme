@@ -377,6 +377,24 @@ public class PlayerMobServant extends Summoned
     private boolean fixedCustomName;
 
     final SimpleContainer servantStorage = new SimpleContainer(ARCANE_STORAGE_SIZE);
+    private static final EntityDataAccessor<ItemStack> COMMAND_BANNER = SynchedEntityData.defineId(PlayerMobServant.class,EntityDataSerializers.ITEM_STACK);
+    private final SimpleContainer commandBanner = new SimpleContainer(1){
+        @Override public int getMaxStackSize(){return 1;}
+        @Override public void setChanged(){
+            super.setChanged();
+            if(!PlayerMobServant.this.level().isClientSide){
+                entityData.set(COMMAND_BANNER,getItem(0).copy());
+                if(!isEmpty() && PlayerMobServant.this.isAddedToWorld())
+                    cn.blockforge.generated.goetysupreme.data.Squads.promote(PlayerMobServant.this);
+            }
+        }
+    };
+    public SimpleContainer commandBannerSlot(){return commandBanner;}
+    public ItemStack commandBanner(){return entityData.get(COMMAND_BANNER);}
+    public void returnCommandBanner(){
+        var banner=commandBanner.removeItem(0,1);
+        if(!banner.isEmpty())spawnAtLocation(banner);
+    }
     final FoodData servantFood = new FoodData();
     boolean survivalInitialized;
     boolean starterFoodGiven;
@@ -1073,6 +1091,7 @@ public class PlayerMobServant extends Summoned
     public void defineSynchedData() {
         super.defineSynchedData();
         entityData.define(CHARGING_CROSSBOW, false);
+        entityData.define(COMMAND_BANNER,ItemStack.EMPTY);
         entityData.define(MOB_NAME, "");
         entityData.define(FOOD_LEVEL, 20);
         entityData.define(FOOD_SATURATION, 4.0F);
@@ -2449,11 +2468,15 @@ public class PlayerMobServant extends Summoned
         if (this.hasArcaneScroll()) {
             ItemStack scroll = sealedScroll != null ? sealedScroll
                     : new ItemStack(GeneratedMod.ARCANE_SCROLL.get());
+            boolean sealed=scroll.hasTag() && scroll.getTag().contains("entity",10);
             OwnerBoundLoot.deliverNoCooldown(this, scroll);
+            if(!sealed)returnCommandBanner();
+            else commandBanner.clearContent();
             servantStorage.clearContent();
             eatWeaponStash = ItemStack.EMPTY;
             return;
         }
+        returnCommandBanner();
         for (int i = 0; i < servantStorage.getContainerSize(); i++) {
             ItemStack stack = servantStorage.getItem(i);
             if (stack.isEmpty() || isNoDrop(stack)) {
@@ -2508,6 +2531,7 @@ public class PlayerMobServant extends Summoned
         tag.putInt("PlayerMobEatCooldown", eatRestartCooldown);
         tag.putInt("SummonPotency", summonPotency);
         tag.putBoolean("PlayerMobArcaneScroll", this.hasArcaneScroll());
+        if(!commandBanner.isEmpty())tag.put("SupremeCommandBanner",commandBanner.getItem(0).save(new CompoundTag()));
         ListTag items = new ListTag();
         for (int i = 0; i < servantStorage.getContainerSize(); i++) {
             ItemStack stack = servantStorage.getItem(i);
@@ -2545,6 +2569,8 @@ public class PlayerMobServant extends Summoned
         eatRestartCooldown = Math.max(0, tag.getInt("PlayerMobEatCooldown"));
         summonPotency = tag.contains("SummonPotency") ? Math.max(0, tag.getInt("SummonPotency")) : 0;
         this.setArcaneScroll(tag.getBoolean("PlayerMobArcaneScroll"));
+        ItemStack flag=ItemStack.of(tag.getCompound("SupremeCommandBanner"));
+        commandBanner.setItem(0,flag.getItem() instanceof net.minecraft.world.item.BannerItem?flag.copyWithCount(1):ItemStack.EMPTY);
         servantStorage.clearContent();
         if (tag.contains("PlayerMobItems", Tag.TAG_LIST)) {
             ListTag items = tag.getList("PlayerMobItems", Tag.TAG_COMPOUND);

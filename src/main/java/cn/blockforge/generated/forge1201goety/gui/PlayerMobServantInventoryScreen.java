@@ -65,6 +65,7 @@ public final class PlayerMobServantInventoryScreen
                 top + PlayerMobServantInventoryMenu.STORAGE_Y, 1, 4);
         drawSlotGrid(graphics, left + PlayerMobServantInventoryMenu.HAND_X,
                 top + this.menu.getHandY(), 2, 1);
+        drawSlotGrid(graphics,left+PlayerMobServantInventoryMenu.FLAG_X,top+menu.getHandY(),1,1);
         drawSlotGrid(graphics, left + 8, top + this.menu.getPlayerInvY(), 9, 3);
         drawSlotGrid(graphics, left + 8, top + this.menu.getHotbarY(), 9, 1);
         renderSlotIcons(graphics, left, top);
@@ -157,14 +158,17 @@ public final class PlayerMobServantInventoryScreen
         graphics.drawString(this.font, this.title, this.titleLabelX, this.titleLabelY, 0x404040, false);
         graphics.drawString(this.font, armorLabel, 31, 84, 0x404040, false);
         graphics.drawString(this.font, storageLabel, 70, 9, 0x404040, false);
-        graphics.drawString(this.font, handsLabel, 112, this.menu.getHandY() + 3, 0x404040, false);
+        if(isMenuSlotEmpty(menu.getSlotHandFirst()+2)){
+            graphics.drawCenteredString(font,Component.translatable("squad.goety_supreme.flag"),PlayerMobServantInventoryMenu.FLAG_X+8,menu.getHandY()+4,0xFFFFFF);
+        }
+        graphics.drawString(this.font, handsLabel, 70, this.menu.getHandY() + 31, 0x404040, false);
         @Nullable
         PlayerMobServant servant = this.menu.getServant();
         if (servant != null) {
             Component saturation = Component.translatable(
                     "container.goety_supreme.player_mob_inventory.saturation",
                     String.format(Locale.ROOT, "%.1f", servant.getGuiSaturation()));
-            graphics.drawString(this.font, saturation, 112, this.menu.getHandY() + 14, 0x404040, false);
+            graphics.drawString(this.font, saturation, 70, this.menu.getHandY() + 41, 0x404040, false);
         }
     }
 }

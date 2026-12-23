@@ -1,4 +1,13 @@
 {
+  "squad.goety_supreme.flag": "⚑",
+  "squad.goety_supreme.duplicate": "This servant is still in the world. Try again later.",
+  "squad.goety_supreme.join": "%1$s joined %2$s's squad",
+  "squad.goety_supreme.leave": "%s left the squad",
+  "squad.goety_supreme.denied": "%s cannot join this squad",
+  "squad.goety_supreme.captain": "Captain · Members: %s",
+  "squad.goety_supreme.paused": "Command paused · Members: %s",
+  "squad.goety_supreme.member": "Captain: %s",
+  "squad.goety_supreme.wait": "Captain: %s (paused)",
   "entity.goety_supreme.prison_zombie": "Prison Zombie",
   "entity.goety_supreme.prison_zombie_servant": "Prison Zombie Servant",
   "item.goety_supreme.prison_zombie_spawn_egg": "Prison Zombie Spawn Egg",

@@ -98,6 +98,19 @@ public final class PlayerMobServantRenderer
         addLayer(new ItemInHandLayer<>(this, context.getItemInHandRenderer()));
         addLayer(new ArrowLayer<>(context, this));
         addLayer(new CustomHeadLayer<>(this, context.getModelSet(), context.getItemInHandRenderer()));
+        addLayer(new net.minecraft.client.renderer.entity.layers.RenderLayer<PlayerMobServant,PlayerModel<PlayerMobServant>>(this){
+            @Override public void render(PoseStack poses,MultiBufferSource buffer,int light,PlayerMobServant mob,
+                    float swing,float amount,float partial,float age,float yaw,float pitch){
+                ItemStack banner=mob.commandBanner();
+                if(banner.isEmpty() || mob.isInvisible() || mob.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).getItem() instanceof net.minecraft.world.item.BannerItem)return;
+                poses.pushPose();
+                try{
+                    getParentModel().getHead().translateAndRotate(poses);
+                    CustomHeadLayer.translateToHead(poses,false);
+                    context.getItemInHandRenderer().renderItem(mob,banner,net.minecraft.world.item.ItemDisplayContext.HEAD,false,poses,buffer,light);
+                }finally{poses.popPose();}
+            }
+        });
     }
 
     private static ModelLayerLocation armorLayer(boolean slim, boolean inner) {
