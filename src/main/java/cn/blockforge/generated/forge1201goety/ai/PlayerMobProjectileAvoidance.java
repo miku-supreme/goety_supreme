@@ -77,8 +77,10 @@ final class PlayerMobProjectileAvoidance {
         boolean arrow=p instanceof AbstractArrow && !(p instanceof ThrownTrident);
         boolean blockable=arrow && ((AbstractArrow)p).getPierceLevel()==0 && !p.isOnFire()
                 && mob.getViewVector(1).dot(offset)<0;
-        if (time>0 && blockable && !mob.isUsingItem() && !mob.isCastingWand() && owner instanceof LivingEntity shooter && mob.canGuardWithShield(shooter))
+        if (time>0 && blockable && (!mob.isUsingItem() || mob.isUsingShield()) && !mob.isCastingWand() && owner instanceof LivingEntity shooter && mob.canGuardWithShield(shooter)) {
+            mob.tactics.guardIncoming(time);
             mob.startShieldGuard(shooter);
+        }
         boolean guarded=blockable && mob.isBlocking();
         float raw=owner instanceof LivingEntity living && living.getAttribute(Attributes.ATTACK_DAMAGE)!=null
                 ? (float)living.getAttributeValue(Attributes.ATTACK_DAMAGE):mob.getMaxHealth();

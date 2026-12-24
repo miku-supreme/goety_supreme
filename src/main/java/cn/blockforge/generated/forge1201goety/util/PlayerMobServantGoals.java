@@ -320,7 +320,9 @@ public final class PlayerMobServantGoals {
             }
             super.tick();
             LivingEntity target = servant.getTarget();
-            if (servant.canGuardWithShield(target)) {
+            boolean mobile = target != null && !servant.tactics.profile().caster()
+                    && (servant.tactics.locked(target) || servant.getNavigation() instanceof cn.blockforge.generated.goetysupreme.ai.PlayerMobHazards nav && nav.preferRange(target));
+            if (servant.canGuardWithShield(target) && (!mobile || servant.tactics.guardingShot())) {
                 servant.startShieldGuard(target);
             } else {
                 servant.stopShieldGuard();
@@ -339,7 +341,7 @@ public final class PlayerMobServantGoals {
             boolean outOfMelee = target != null && target.isAlive() && !jumpCritPending
                     && PlayerMobMeleeAttackGoal.gapDistanceSqr(servant, target)
                     > servant.meleeAttackReachSqr();
-            servant.setCombatChaseSprint(outOfMelee);
+            servant.setCombatChaseSprint(outOfMelee || mobile && servant.tactics.locked(target));
         }
 
         @Override

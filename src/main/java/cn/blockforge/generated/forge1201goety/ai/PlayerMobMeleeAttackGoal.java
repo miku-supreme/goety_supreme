@@ -121,6 +121,14 @@ public class PlayerMobMeleeAttackGoal extends Goal {
         // 新导航已经检查整段路径；旧的左右推力会把安全站位重新推回雷区。
         Vec3 detour = mob.getNavigation() instanceof PlayerMobHazards ? null
                 : ServantMineAvoidance.chaseWaypoint(this.mob, target.position(), CHASE_DETOUR_STEP);
+        if (canSee && mob instanceof PlayerMobServant p && p.tactics.spread() && distanceSqr > getAttackReachSqr(target)
+                && mob.getNavigation() instanceof PlayerMobHazards nav && !nav.needsStance(target)) {
+            double angle=p.tactics.flank();
+            double radius=Math.sqrt(getAttackReachSqr(target));
+            Vec3 point=target.position().add(radius*Math.cos(angle),0,radius*Math.sin(angle));
+            if (p.distanceToSqr(point)<p.distanceToSqr(target) && !nav.crosses(point.subtract(p.position()))
+                    && !cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper.isDangerousLanding(p.level(),p,point.x,point.y,point.z)) detour=point;
+        }
         if (this.ticksUntilNextPathRecalculation <= 0
                 && (this.pathedTargetX == 0.0D && this.pathedTargetY == 0.0D && this.pathedTargetZ == 0.0D
                         || target.distanceToSqr(this.pathedTargetX, this.pathedTargetY, this.pathedTargetZ) >= 1.0D

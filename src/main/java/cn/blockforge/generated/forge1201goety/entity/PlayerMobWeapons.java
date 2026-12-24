@@ -84,7 +84,7 @@ final class PlayerMobWeapons {
         LivingEntity target = this.mob.getTarget();
         return isTridentLike(this.mob.getMainHandItem())
                 && target != null && this.mob.isValidCombatTargetForGoal(target)
-                && (this.mob.distanceToSqr(target) > tridentMeleeRangeSqr()
+                && (!mob.tactics.front() && this.mob.distanceToSqr(target) > tridentMeleeRangeSqr()
                     || mob.getNavigation() instanceof cn.blockforge.generated.goetysupreme.ai.PlayerMobHazards hazards
                     && hazards.preferRange(target));
     }
@@ -170,17 +170,20 @@ final class PlayerMobWeapons {
         }
         boolean thrown;
         try {
-            if (mob.getItemInHand(hand).getItem() instanceof ThrowablePotionItem) {
-                thrown = mob.potions.launch(target,hand,false);
-            } else if (JerotesVillageCompat.isJerotesThrowUseLoadable()
-                    && JvillageThrowShoot.isThrowUse(this.mob.getItemInHand(hand))) {
-                thrown = JvillageThrowShoot.throwAt(this.mob, hand, target);
-            } else {
-                thrown = throwVanillaProjectile(target, hand);
-            }
+            thrown = throwHeld(target, hand);
         } finally {
             mob.potions.restoreShield();
         }
+        return thrown;
+    }
+
+    boolean throwHeld(LivingEntity target, InteractionHand hand) {
+        boolean thrown;
+        if (mob.getItemInHand(hand).getItem() instanceof ThrowablePotionItem) {
+            thrown = mob.potions.launch(target,hand,false);
+        } else if (JerotesVillageCompat.isJerotesThrowUseLoadable() && JvillageThrowShoot.isThrowUse(mob.getItemInHand(hand))) {
+            thrown = JvillageThrowShoot.throwAt(mob, hand, target);
+        } else thrown = throwVanillaProjectile(target, hand);
         if (thrown) {
             this.mob.swing(hand);
             this.mob.servantFood.addExhaustion(0.1F);

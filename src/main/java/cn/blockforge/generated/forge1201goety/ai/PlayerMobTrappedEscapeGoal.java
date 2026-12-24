@@ -10,6 +10,10 @@ public final class PlayerMobTrappedEscapeGoal extends Goal {
 
     private int settleTicks;
 
+    private boolean escapingFire() {
+        return mob.getNavigation() instanceof PlayerMobHazards nav && nav.escape.update();
+    }
+
     public PlayerMobTrappedEscapeGoal(PlayerMobServant mob) {
         this.mob = mob;
         setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
@@ -17,12 +21,12 @@ public final class PlayerMobTrappedEscapeGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        return mob.isTrappedInHazard() && mob.isHazardEscapeReady();
+        return escapingFire() || mob.isTrappedInHazard() && mob.isHazardEscapeReady();
     }
 
     @Override
     public boolean canContinueToUse() {
-        return settleTicks > 0 || (mob.isTrappedInHazard() && mob.isHazardEscapeReady());
+        return settleTicks > 0 || canUse();
     }
 
     @Override
@@ -34,16 +38,30 @@ public final class PlayerMobTrappedEscapeGoal extends Goal {
     public void stop() {
         settleTicks = 0;
         mob.setCombatChaseSprint(false);
+        if (mob.getMoveControl() instanceof PlayerMobStrafeMoveControl control) control.fireEscape(null);
     }
 
     @Override
     public void tick() {
+        if (mob.getMoveControl() instanceof PlayerMobStrafeMoveControl control) control.fireEscape(null);
         if (settleTicks > 0) {
             settleTicks--;
             mob.getNavigation().stop();
             mob.getMoveControl().strafe(0.0F, 0.0F);
             return;
         }
-        settleTicks = mob.tryEscapeHazard();
+        if (escapingFire() && mob.getNavigation() instanceof PlayerMobHazards nav
+                && mob.getMoveControl() instanceof PlayerMobStrafeMoveControl control) {
+            nav.stop();
+            mob.stopShieldGuard();
+            mob.setCombatChaseSprint(true);
+            if (nav.escape.landing()!=null && mob.isHazardEscapeReady()) {
+                settleTicks=mob.tryEscapeDisplacement(nav.escape.landing());
+                if (settleTicks>0) return;
+            }
+            control.fireEscape(nav.escape.direction());
+            return;
+        }
+        if (mob.isTrappedInHazard() && mob.isHazardEscapeReady()) settleTicks = mob.tryEscapeHazard();
     }
 }

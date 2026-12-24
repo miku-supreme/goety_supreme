@@ -18,7 +18,7 @@ public final class PlayerMobThrowAttackGoal extends Goal {
     private static final double ESCAPE_RANGE = 4.0D;
     private static final double ESCAPE_RANGE_SQR = ESCAPE_RANGE * ESCAPE_RANGE;
 
-    private static final int THROW_INTERVAL_TICKS = 20;
+    static final int THROW_INTERVAL_TICKS = 20;
 
     private static final int FLEE_REPATH_TICKS = 20;
 

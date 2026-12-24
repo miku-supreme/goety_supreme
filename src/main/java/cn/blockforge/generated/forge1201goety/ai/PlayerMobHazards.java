@@ -29,6 +29,7 @@ public final class PlayerMobHazards extends GroundPathNavigation {
     private List<AABB> zones = List.of();
     private long sampled = Long.MIN_VALUE;
     private final PlayerMobHazardStance stance = new PlayerMobHazardStance(this);
+    final PlayerMobHazardEscape escape;
     private static final boolean DEBUG = Boolean.getBoolean("goety_supreme.hazardDebug");
     private static final double WATCH_RANGE_SQR = cn.blockforge.generated.goetysupreme.util.PlayerMobServantGoals.PlayerMobTridentAttackGoal.MAX_THROW_RANGE_SQR;
     private String lastAction = "";
@@ -43,9 +44,10 @@ public final class PlayerMobHazards extends GroundPathNavigation {
 
     public PlayerMobHazards(PlayerMobServant servant, Level level) {
         super(servant, level);
+        escape = new PlayerMobHazardEscape(servant,this);
     }
 
-    private static boolean friendly(PlayerMobServant self, Entity caster) {
+    static boolean friendly(PlayerMobServant self, Entity caster) {
         return caster != null && (caster == self || caster == self.getTrueOwner()
                 || caster == self.getMasterOwner() || caster instanceof LivingEntity living && MobUtil.areAllies(living, self));
     }
@@ -55,7 +57,7 @@ public final class PlayerMobHazards extends GroundPathNavigation {
         // 凋灵死灵法师生成的是 FirePillar，使用狱火伤害，但并非 Hellfire 实体。
         if (e instanceof CastSpellTrap trap) {
             if (friendly(self, trap.getOwner())) return null;
-            return trap instanceof FirePillar ? trap.getBoundingBox().inflate(0, 8, 0) : trap.getBoundingBox();
+            return trap instanceof FirePillar ? trap.getBoundingBox().inflate(self.getBbWidth(), 8, self.getBbWidth()) : trap.getBoundingBox();
         }
         if (e instanceof ScatterMine mine) {
             if (friendly(self, mine.getOwner())) return null;
@@ -78,6 +80,8 @@ public final class PlayerMobHazards extends GroundPathNavigation {
     public static void remember(PlayerMobServant self, DamageSource damage, int duration) {
         if (self.level().isClientSide || !self.isAlive()) return;
         Entity direct = damage.getDirectEntity();
+        // 火柱由实际实体和预热时钟追踪。不能再把同一火柱记作不可穿越的普通伤害区。
+        if (direct instanceof FirePillar) return;
         if (friendly(self, damage.getEntity())) return;
         // 近战、摔落、饥饿和持续燃烧不是地面法术；爆炸的直接来源可能是远处施法者。
         boolean blast = damage.is(DamageTypeTags.IS_EXPLOSION);
@@ -106,9 +110,18 @@ public final class PlayerMobHazards extends GroundPathNavigation {
     }
 
     private static List<AABB> scan(Level level, PlayerMobServant self, AABB box) {
+        return scan(level,self,box,false);
+    }
+
+    static List<AABB> nonFire(PlayerMobServant self,AABB box) {
+        return scan(self.level(),self,box,true);
+    }
+
+    private static List<AABB> scan(Level level, PlayerMobServant self, AABB box, boolean skipFire) {
         List<AABB> areas = new ArrayList<>();
         for (Entity e : level.getEntities(self, box.inflate(0, 8, 0), e -> e instanceof ScatterMine || e instanceof GroundProjectile || e instanceof CastSpellTrap
                 || e instanceof AreaEffectCloud)) {
+            if (skipFire && e instanceof FirePillar) continue;
             AABB area = danger(self, e);
             if (area != null && area.intersects(box)) areas.add(area);
         }
@@ -163,8 +176,16 @@ public final class PlayerMobHazards extends GroundPathNavigation {
         return blocked(mob.getBoundingBox(), step);
     }
 
+    boolean crossesOther(Vec3 step) {
+        return blocked(nonFire((PlayerMobServant)mob,mob.getBoundingBox().inflate(ServantMineAvoidance.SCAN_RADIUS)),mob.getBoundingBox(),step);
+    }
+
     // 以仆从整个身体扫过的线段为准，避免只检查终点而跨过地雷，也避免斜走误判整个矩形。
     private boolean blocked(AABB body, Vec3 step) {
+        return blocked(zones,body,step);
+    }
+
+    static boolean blocked(List<AABB> zones,AABB body, Vec3 step) {
         if (zones.isEmpty()) return false;
         Vec3 start = body.getCenter();
         Vec3 end = start.add(step);
@@ -220,8 +241,16 @@ public final class PlayerMobHazards extends GroundPathNavigation {
 
     boolean needsStance(LivingEntity target) {
         refresh();
-        return mob.distanceToSqr(target) <= WATCH_RANGE_SQR && (unsafe(target.getBoundingBox())
-                || crosses(target.position().subtract(mob.position())));
+        if (mob.distanceToSqr(target)>WATCH_RANGE_SQR) return false;
+        Vec3 delta=target.position().subtract(mob.position());
+        if(unsafe(target.getBoundingBox()) || crosses(delta))return true;
+        if(Math.abs(delta.y)>mob.getBbHeight())return false;
+        int count=(int)Math.ceil(delta.horizontalDistance()/mob.getBbWidth());
+        for(int i=1;i<=count;i++) {
+            Vec3 point=mob.position().add(delta.scale((double)i/count));
+            if(cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper.isDangerousBlockLanding(level,mob,point.x,point.y,point.z))return true;
+        }
+        return false;
     }
 
     @Override public void tick() {

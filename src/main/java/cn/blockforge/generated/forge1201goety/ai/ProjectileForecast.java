@@ -63,7 +63,8 @@ final class ProjectileForecast {
                 double health, int duration, int cooldown, int threshold, boolean emergency,
                 Predicate<Vec3> safe) {
         if (now<until) {
-            if (safe.test(direction.scale(speed*(until-now)))) return direction;
+            if (!shots.isEmpty() && risk(shots,body,Vec3.ZERO,duration).hits()>0
+                    && safe.test(direction.scale(speed*(until-now)))) return direction;
             until=now;
         }
         reacted.removeIf(id -> shots.stream().noneMatch(s -> s.id==id));

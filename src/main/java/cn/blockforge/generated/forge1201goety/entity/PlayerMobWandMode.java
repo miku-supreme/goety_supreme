@@ -14,6 +14,57 @@ final class PlayerMobWandMode {
     private static final int HEAL_INTERLUDE_LIMIT_TICKS = 80;
 
     private final PlayerMobServant mob;
+    private ItemStack parkedWand=ItemStack.EMPTY, borrowedShield=ItemStack.EMPTY;
+    private int parkedSlot=-1;
+    private boolean external;
+
+    void save(net.minecraft.nbt.CompoundTag tag) {
+        if(parkedSlot>=0 && mob.servantStorage.getItem(parkedSlot)==parkedWand && mob.getOffhandItem()==borrowedShield){
+            tag.putInt("SupportWandSlot",parkedSlot);tag.putBoolean("SupportWandExternal",external);
+        }
+    }
+    void load(net.minecraft.nbt.CompoundTag tag) {
+        parkedSlot=-1;parkedWand=borrowedShield=ItemStack.EMPTY;
+        if(!mob.meleeWandStashed)return;
+        int slot=tag.contains("SupportWandSlot")?tag.getInt("SupportWandSlot"):mob.storage.findStorageIndex(GoetyStaffGuard::isGoetyStaff);
+        if(slot<0 || slot>=mob.getActiveStorageSize() || !GoetyStaffGuard.isGoetyStaff(mob.servantStorage.getItem(slot))
+                || !PlayerMobServant.isShieldItem(mob.getOffhandItem())){mob.meleeWandMode=mob.meleeWandStashed=false;return;}
+        parkedSlot=slot;parkedWand=mob.servantStorage.getItem(slot);borrowedShield=mob.getOffhandItem();
+        external=!tag.contains("SupportWandExternal") || tag.getBoolean("SupportWandExternal");
+    }
+
+    boolean canRepel(LivingEntity target) {
+        ItemStack wand=mob.meleeWandStashed?meleeWandStack():mob.getOffhandItem();
+        if(!GoetyStaffGuard.isGoetyStaff(wand))return false;
+        for(var e:PlayerMobWandCasting.catalog(mob,wand)) {
+            if(mob.isWandFocusOnCooldown(e.itemId()))continue;
+            if(e.isDisplacement() || e.isControl() && mob.distanceTo(target)<=(e.isWindBlast()?
+                    PlayerMobWandCasting.focusRange(mob,e):PlayerMobWandCasting.focusRadius(mob,e)))return true;
+        }
+        return false;
+    }
+
+    void updateSupport() {
+        if(mob.healInterlude || mob.weakeningInterlude)return;
+        LivingEntity target=mob.getTarget();
+        if(parkedSlot>=0 && (mob.servantStorage.getItem(parkedSlot)!=parkedWand
+                || mob.getOffhandItem()!=borrowedShield && !mob.getOffhandItem().isEmpty())) {
+            parkedSlot=-1;parkedWand=borrowedShield=ItemStack.EMPTY;mob.meleeWandMode=mob.meleeWandStashed=false;return;
+        }
+        if(!mob.tactics.profile().support() || target==null || !target.isAlive()
+                || !PlayerMobServant.isMeleeWeapon(mob.getMainHandItem())) {
+            if(mob.meleeWandMode)leaveMeleeWandMode();
+            return;
+        }
+        ItemStack wand=mob.meleeWandStashed?meleeWandStack():mob.getOffhandItem();
+        boolean need=mob.hasCastableHeal() || hasReadyWeakening() || mob.distanceToSqr(target)>16
+                || mob.getOffhandItem().isEmpty() || mob.getShieldDisableTicks()>0
+                || PlayerMobWandCasting.hasUsableSupportFocus(mob,wand)
+                || PlayerMobWandSpellGoal.canPeel(mob,wand,target)
+                || mob.tactics.recovering() && canRepel(target);
+        if(need && mob.meleeWandMode)leaveMeleeWandMode();
+        else if(!need && !mob.meleeWandMode && !mob.isUsingItem())enterMeleeWandMode();
+    }
 
     PlayerMobWandMode(PlayerMobServant mob) {
         this.mob = mob;
@@ -45,8 +96,12 @@ final class PlayerMobWandMode {
         mob.meleeWandMode = true;
         if (GoetyStaffGuard.isGoetyStaff(mob.getOffhandItem())) {
             int shieldSlot = mob.storage.findStorageIndex(PlayerMobServant::isShieldItem);
-            if (shieldSlot >= 0) {
-                mob.storage.swapStorageWithEquipment(shieldSlot, EquipmentSlot.OFFHAND);
+            if (shieldSlot >= 0 && shieldSlot<mob.getActiveStorageSize()) {
+                parkedSlot=shieldSlot;parkedWand=mob.getOffhandItem();borrowedShield=mob.servantStorage.getItem(shieldSlot);
+                external=mob.wasExternalEquipment(EquipmentSlot.OFFHAND);
+                mob.servantStorage.setItem(shieldSlot,parkedWand);
+                mob.setItemSlot(EquipmentSlot.OFFHAND,borrowedShield);
+                mob.markEquipDropOnDeath(EquipmentSlot.OFFHAND);
                 mob.meleeWandStashed = true;
             }
         }
@@ -65,10 +120,15 @@ final class PlayerMobWandMode {
             finishWeakeningInterlude();
         }
         if (mob.meleeWandStashed) {
-            int wandSlot = mob.storage.findStorageIndex(GoetyStaffGuard::isGoetyStaff);
-            if (wandSlot >= 0) {
-                mob.storage.swapStorageWithEquipment(wandSlot, EquipmentSlot.OFFHAND);
+            if (parkedSlot>=0 && mob.servantStorage.getItem(parkedSlot)==parkedWand
+                    && (mob.getOffhandItem()==borrowedShield || mob.getOffhandItem().isEmpty())) {
+                mob.stopShieldGuard();
+                mob.servantStorage.setItem(parkedSlot,mob.getOffhandItem());
+                mob.setItemSlot(EquipmentSlot.OFFHAND,parkedWand);
+                if(external)mob.markEquipDropOnDeath(EquipmentSlot.OFFHAND);
+                else mob.setDropChance(EquipmentSlot.OFFHAND,0);
             }
+            parkedSlot=-1;parkedWand=borrowedShield=ItemStack.EMPTY;
             mob.meleeWandStashed = false;
         }
         mob.meleeWandMode = false;
@@ -226,6 +286,7 @@ final class PlayerMobWandMode {
     }
 
     public ItemStack meleeWandStack() {
+        if(parkedSlot>=0 && mob.servantStorage.getItem(parkedSlot)==parkedWand)return parkedWand;
         int slot = mob.storage.findStorageIndex(GoetyStaffGuard::isGoetyStaff);
         return slot < 0 ? ItemStack.EMPTY : mob.servantStorage.getItem(slot);
     }

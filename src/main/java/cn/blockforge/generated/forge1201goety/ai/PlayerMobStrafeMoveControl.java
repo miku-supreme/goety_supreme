@@ -6,8 +6,11 @@ import net.minecraft.world.entity.ai.control.MoveControl;
 import cn.blockforge.generated.goetysupreme.ai.PlayerMobStrafeMoveControl;
 
 public final class PlayerMobStrafeMoveControl extends MoveControl {
-    private final PlayerMobProjectileAvoidance dodge = new PlayerMobProjectileAvoidance();
-    private boolean sidestepped;
+    private final PlayerMobCombatMovement combat = new PlayerMobCombatMovement();
+    private boolean peripheral;
+    void perimeter() { peripheral=true; }
+    private net.minecraft.world.phys.Vec3 exit;
+    void fireEscape(net.minecraft.world.phys.Vec3 direction) { exit=direction; }
 
     public PlayerMobStrafeMoveControl(Mob mob) {
         super(mob);
@@ -15,22 +18,27 @@ public final class PlayerMobStrafeMoveControl extends MoveControl {
 
     @Override
     public void tick() {
-        if (sidestepped) {
+        boolean outside=peripheral;
+        peripheral=false;
+        if (exit != null) {
+            var next=mob.position().add(exit.scale(mob.getBbWidth()));
+            exit=null;
+            mob.getLookControl().setLookAt(next.x,mob.getEyeY(),next.z,30,30);
             mob.setXxa(0);
-            mob.setZza(0);
-            sidestepped = false;
+            setWantedPosition(next.x,next.y,next.z,1.0D);
+            super.tick();
+            return;
         }
         if (mob instanceof cn.blockforge.generated.goetysupreme.entity.PlayerMobServant servant
                 && mob.getNavigation() instanceof PlayerMobHazards hazards && operation != Operation.JUMPING) {
-            var direction = dodge.movement(servant, hazards);
+            var direction = combat.choose(servant, hazards, outside);
             if (direction.lengthSqr() > 0) {
                 var local = direction.yRot(mob.getYRot()*net.minecraft.util.Mth.DEG_TO_RAD);
-                mob.setSpeed((float)mob.getAttributeValue(Attributes.MOVEMENT_SPEED));
-                mob.setXxa((float)local.x);
-                mob.setZza((float)local.z);
-                sidestepped = true;
-                operation = Operation.WAIT;
-                return;
+                strafe((float)local.z,(float)local.x);
+                speedModifier=servant.isUsingItem() || servant.isCastingWand() || servant.isShiftKeyDown()
+                        ? Math.min(speedModifier,cn.blockforge.generated.goetysupreme.config.PlayerMobServantConfig.SHIELD_APPROACH_SPEED.get()) : 1.0D;
+                strafeRight*=mob.getAttributeValue(Attributes.MOVEMENT_SPEED);
+                strafeForwards*=mob.getAttributeValue(Attributes.MOVEMENT_SPEED);
             }
         }
         if (operation == Operation.MOVE_TO && mob.getNavigation() instanceof PlayerMobHazards hazards) {
@@ -48,6 +56,7 @@ public final class PlayerMobStrafeMoveControl extends MoveControl {
             }
         }
         if (this.operation != MoveControl.Operation.STRAFE) {
+            mob.setXxa(0);
             super.tick();
             return;
         }
@@ -60,9 +69,7 @@ public final class PlayerMobStrafeMoveControl extends MoveControl {
                     .scale(speed + mob.getBbWidth() + mob.getDeltaMovement().horizontalDistance());
             if (hazards.crosses(step)) {
                 hazards.trace("拦截横移");
-                strafeRight = -strafeRight;
-                strafeForwards = -strafeForwards;
-                if (hazards.crosses(step.reverse())) strafeRight = strafeForwards = 0;
+                strafeRight = strafeForwards = 0;
             }
         }
         this.mob.setZza(this.strafeForwards);

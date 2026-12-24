@@ -192,6 +192,10 @@ public final class PlayerMobWandCasting {
             return "WindBlastSpell".equals(spellName(spell));
         }
 
+        public boolean isControl() {
+            return isWindBlast() || "WindHornSpell".equals(spellName(spell));
+        }
+
         public boolean isUtility() {
             return UTILITY_SPELLS.contains(spellName(spell));
         }
@@ -444,7 +448,7 @@ public final class PlayerMobWandCasting {
             return false;
         }
         for (FocusEntry entry : entries) {
-            if (!(entry.isHeal() || entry.isChill() || entry.isWeakening() || entry.isCharge()
+            if (!(entry.isControl() || entry.isHeal() || entry.isChill() || entry.isWeakening() || entry.isCharge()
                     || entry.isDisplacement() || isBuffFocus(mob, entry))) {
                 return false;
             }

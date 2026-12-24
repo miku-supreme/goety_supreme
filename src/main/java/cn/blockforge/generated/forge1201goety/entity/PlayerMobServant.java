@@ -717,12 +717,14 @@ public class PlayerMobServant extends Summoned
     }
 
     private final PlayerMobWeaponSwitch weaponSwitch = new PlayerMobWeaponSwitch(this);
+    public final PlayerMobTacticalTargeting tactics = new PlayerMobTacticalTargeting(this);
 
     @Override
     public void aiStep() {
         if (!level().isClientSide) {
             if (servantXpPickupDelay > 0) servantXpPickupDelay--;
             if(onGround())meleeTiming.landed();
+            tactics.tick();
             weaponSwitch.tick();
             PlayerMobServantGoals.PlayerMobPickupGoal.passive(this);
             if(isAlive() && level() instanceof ServerLevel server) tickHealingCharm(server);
@@ -757,16 +759,12 @@ public class PlayerMobServant extends Summoned
                 partingShotCooldown--;
             }
             tickWandCastingState();
-            if (getTarget() != null && !meleeWandMode && (tickCount & 3) == 0
-                    && isSupportOnlyWandSetup()
-                    && !PlayerMobWandCasting.hasUsableSupportFocus(this, getOffhandItem())) {
-                enterMeleeWandMode();
-            }
-            if (!potions.busy() && !(isUsingItem() && getUseItem().is(Items.POTION))) {
+            if (!potions.busy() && !eatingBite && !isCastingWand()) wandMode.updateSupport();
+            if (!tactics.profile().support() && !potions.busy() && !(isUsingItem() && getUseItem().is(Items.POTION))) {
                 tickHealInterlude();
                 tickWeakeningInterlude();
             }
-            if (isUsingShield() && !canGuardWithShield(getTarget())) {
+            if (isUsingShield() && !canGuardWithShield(getTarget()) && !isWandInMainHand()) {
                 stopShieldGuard();
             }
             if (shieldDisableTicks == 0 && (!isUsingItem() || !isShieldItem(getUseItem()))) {
@@ -1219,7 +1217,7 @@ public class PlayerMobServant extends Summoned
         if (critical) {
             removeCritModifiers();
         }
-        startShieldGuard(target);
+        if (!(target instanceof LivingEntity foe) || !tactics.locked(foe) || tactics.guardingShot()) startShieldGuard(target);
         if (attacked) {
             crouchGuardNoMeleeBlocks = 0;
             servantFood.addExhaustion(0.1F);
@@ -1537,6 +1535,7 @@ public class PlayerMobServant extends Summoned
             disableShieldFor(PlayerMobServantConfig.SHIELD_BREAK_DISABLE_TICKS.get());
             float before = getHealth();
             boolean broke = super.hurt(source, amount);
+            if (broke && before > getHealth()) tactics.hit(source.getEntity());
             if (broke && before > getHealth()) PlayerMobHazards.remember(this, source, HAZARD_ESCAPE_COOLDOWN_TICKS);
             if (broke && source.getEntity() != null) {
                 recordHurt(before - getHealth());
@@ -1549,6 +1548,7 @@ public class PlayerMobServant extends Summoned
 
         float before = getHealth();
         boolean hurt = super.hurt(source, amount);
+        if (hurt && before > getHealth()) tactics.hit(source.getEntity());
         if (hurt && before > getHealth()) PlayerMobHazards.remember(this, source, HAZARD_ESCAPE_COOLDOWN_TICKS);
         // 只记「有实体来源」的伤害：debuff（毒/凋零/着火）与环境掉血无来源，不触发逃跑判定
         if (hurt && source.getEntity() != null) {
@@ -2086,6 +2086,11 @@ public class PlayerMobServant extends Summoned
         return this.weapons.performThrowAttack(target);
     }
 
+    public boolean throwDuringWandGap(LivingEntity target) {
+        return !level().isClientSide && isWandInMainHand() && isValidCombatTargetForGoal(target)
+                && weapons.throwHeld(target,InteractionHand.OFF_HAND);
+    }
+
     public boolean hasThrowSolution(LivingEntity target) {
         return potions.attackSlot(target) != PlayerMobPotions.NONE;
     }
@@ -2143,10 +2148,14 @@ public class PlayerMobServant extends Summoned
 
     public int tryEscapeHazard() {
         Vec3 spot = findHazardEscapeSpot();
-        if (spot == null) {
-            hazardEscapeCooldown = HAZARD_ESCAPE_COOLDOWN_TICKS;
-            return 0;
-        }
+        if (spot == null) return 0;
+        int settle = tryEscapeDisplacement(spot);
+        if (settle > 0) return settle;
+        if (getNavigation().moveTo(spot.x, spot.y, spot.z, 1.4D)) hazardEscapeCooldown = HAZARD_ESCAPE_COOLDOWN_TICKS;
+        return 0;
+    }
+
+    public int tryEscapeDisplacement(Vec3 spot) {
         Vec3 flat = new Vec3(spot.x - getX(), 0.0D, spot.z - getZ());
         if (flat.lengthSqr() > 1.0E-4D && this.enderPearl.findEnderPearlStack() != null) {
             int settle = throwEnderPearlToSpot(spot);
@@ -2163,8 +2172,6 @@ public class PlayerMobServant extends Summoned
                 return settle;
             }
         }
-        getNavigation().moveTo(spot.x, spot.y, spot.z, 1.4D);
-        hazardEscapeCooldown = HAZARD_ESCAPE_COOLDOWN_TICKS;
         return 0;
     }
 
@@ -2513,6 +2520,8 @@ public class PlayerMobServant extends Summoned
         return this.wandMode.meleeWandStack();
     }
 
+    boolean supportCanRepel(LivingEntity target) { return wandMode.canRepel(target); }
+
     private void enterMeleeWandMode() {
         this.wandMode.enterMeleeWandMode();
     }
@@ -2601,6 +2610,7 @@ public class PlayerMobServant extends Summoned
         super.addAdditionalSaveData(tag);
         tag.putInt(PLAYER_EXTERNAL_EQUIPMENT_MASK_TAG, playerExternalEquipmentMask & EXTERNAL_SLOTS);
         weaponSwitch.save(tag);
+        wandMode.save(tag);
         tag.putBoolean("PlayerMobHandSources",true);
         if(borrowedSlot>=0 && getMainHandItem()==borrowedWand && servantStorage.getItem(borrowedSlot)==parkedHand){
             tag.putInt("BorrowedWandSlot",borrowedSlot);
@@ -2660,6 +2670,7 @@ public class PlayerMobServant extends Summoned
             }
         }
         weaponSwitch.load(tag);
+        wandMode.load(tag);
         borrowedSlot=-1;
         if(tag.contains("BorrowedWandSlot") && GoetyStaffGuard.isGoetyStaff(getMainHandItem())) {
             int slot=tag.getInt("BorrowedWandSlot");

@@ -21,7 +21,6 @@ final class PlayerMobHazardStance {
     private BlockPos destination;
     private Path approach;
     private Mode mode = Mode.NORMAL;
-    private int side;
     private int retryAt;
     private int approachUntil;
     private boolean blocked;
@@ -29,27 +28,13 @@ final class PlayerMobHazardStance {
     void obstructed() { if (mode == Mode.APPROACH) blocked = true; }
 
     void circle(PlayerMobServant mob, LivingEntity target) {
-        if (side == 0) side = mob.getId() % 2 == 0 ? 1 : -1;
-        Vec3 away = mob.position().subtract(target.position()).multiply(1,0,1).normalize();
-        Vec3 lateral = new Vec3(-away.z, 0, away.x).scale(side);
-        double step = mob.getBbWidth() + mob.getDeltaMovement().horizontalDistance()
-                + mob.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
-        if (!nav.safeStep(lateral.scale(step))) {
-            if (nav.safeStep(lateral.reverse().scale(step))) { side = -side; lateral = lateral.reverse(); }
-            else if (nav.safeStep(away.scale(step))) lateral = away;
-            else { mob.getMoveControl().strafe(0,0); return; }
-        }
-        Vec3 local = lateral.yRot(mob.getYRot()*net.minecraft.util.Mth.DEG_TO_RAD);
-        mob.getMoveControl().strafe((float)local.z,(float)local.x);
+        if (mob.getMoveControl() instanceof PlayerMobStrafeMoveControl control) control.perimeter();
     }
 
     PlayerMobHazardStance(PlayerMobHazards nav) { this.nav = nav; }
 
     Mode plan(PlayerMobServant mob, LivingEntity target, List<AABB> zones) {
-        if (target == null || !target.isAlive() || zones.isEmpty() || nav.unsafe(mob.getBoundingBox())) return clear();
-        // 只把挡住当前攻击路线的区域算进来，身后的雷不影响正面的敌人。
-        Vec3 line = target.position().subtract(mob.position());
-        if (!nav.unsafe(target.getBoundingBox()) && !nav.crosses(line)) return clear();
+        if (target == null || !target.isAlive() || nav.unsafe(mob.getBoundingBox()) || !nav.needsStance(target)) return clear();
         boolean same = enemy == target.getId() && target.blockPosition().equals(enemyBlock);
         if (PlayerMobMeleeAttackGoal.gapDistanceSqr(mob, target) <= mob.meleeAttackReachSqr()
                 && mob.getSensing().hasLineOfSight(target)) {
@@ -78,7 +63,8 @@ final class PlayerMobHazardStance {
             if (pos.equals(mob.blockPosition()) || !mob.level().loadedAndEntityCanStandOn(pos.below(), mob)) continue;
             Vec3 feet = Vec3.atBottomCenterOf(pos);
             AABB body = mob.getBoundingBox().move(feet.subtract(mob.position()));
-            if (nav.unsafe(body) || PlayerMobMeleeAttackGoal.gapDistanceSqr(body, target.getBoundingBox()) > reach*reach
+            if (nav.unsafe(body) || cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper.isDangerousBlockLanding(mob.level(),mob,feet.x,feet.y,feet.z)
+                    || PlayerMobMeleeAttackGoal.gapDistanceSqr(body, target.getBoundingBox()) > reach*reach
                     || !mob.level().noCollision(mob, body)) continue;
             if (mob.level().clip(new ClipContext(feet.add(0, mob.getEyeHeight(), 0), target.getEyePosition(),
                     ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mob)).getType() == HitResult.Type.MISS) goals.add(pos.immutable());

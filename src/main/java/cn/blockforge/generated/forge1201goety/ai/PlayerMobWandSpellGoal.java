@@ -252,8 +252,18 @@ public final class PlayerMobWandSpellGoal extends Goal {
         REPOSITION
     }
 
+    private final PlayerMobWandSupport supportActions;
+
+    public static boolean canPeel(PlayerMobServant mob, ItemStack wand, LivingEntity target) {
+        for(var e:PlayerMobWandCasting.catalog(mob,wand)) {
+            if(e.isControl() && !mob.isWandFocusOnCooldown(e.itemId()) && PlayerMobWandSupport.protect(mob,e,wand,target)!=null)return true;
+        }
+        return false;
+    }
+
     public PlayerMobWandSpellGoal(PlayerMobServant mob) {
         this.mob = mob;
+        supportActions = new PlayerMobWandSupport(this);
         setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
     }
 
@@ -272,6 +282,13 @@ public final class PlayerMobWandSpellGoal extends Goal {
         if (mob.escapePartingShotTarget() != null) {
             return probeCanUse("脱战回马枪目标存在", true);
         }
+        LivingEntity foe = mob.getTarget();
+        if (foe!=null && foe.isAlive() && mob.tactics.profile().support()) {
+            if(mob.tickCount<nextStoredCastTick)return false;
+            if(mob.isUsingItem() && !mob.isUsingShieldAnyHand() && !mob.isUnderPanicEscape())return false;
+            return supportActions.choose(foe)!=null || resolveManeuver(layout,foe)!=Maneuver.NONE;
+        }
+        if (foe!=null && foe.isAlive() && mob.tactics.profile().caster())return true;
         if (resolveManeuver(layout, mob.getTarget()) != Maneuver.NONE) {
             return probeCanUse("机动=" + resolveManeuver(layout, mob.getTarget()), true);
         }
@@ -394,6 +411,7 @@ public final class PlayerMobWandSpellGoal extends Goal {
             return;
         }
         if (state == State.GAP) {
+            supportActions.fillGap(mob.getTarget());
             if (--gapTicks <= 0) {
                 state = State.IDLE;
             } else if (wandDrivesMovement(resolveLayout()) && maneuverSettleTicks <= 0) {
@@ -437,6 +455,12 @@ public final class PlayerMobWandSpellGoal extends Goal {
         }
         mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
         double distance = mob.distanceTo(target);
+        if (mob.tactics.profile().support()) {
+            var action = supportActions.choose(target);
+            if(action!=null && supportActions.cast(action))return;
+            tryManeuver(layout,target);
+            return;
+        }
         tickCloseRangeAssault(layout, target);
         if (tryManeuver(layout, target)) {
             return;
@@ -456,11 +480,8 @@ public final class PlayerMobWandSpellGoal extends Goal {
                 beginFlee();
                 return;
             }
-            if (distance <= GUARD_RANGE) {
-                holdShield(layout);
-                return;
-            }
             if (!castOne(target, layout)) {
+                if(distance<=GUARD_RANGE){holdShield(layout);return;}
                 clearShield();
                 if (!approachToCastRange(layout, target)) {
                     tickStrafe(target);
@@ -476,7 +497,7 @@ public final class PlayerMobWandSpellGoal extends Goal {
             if (castOne(target, layout)) {
                 return;
             }
-            if (distance <= GUARD_RANGE) {
+            if (distance <= GUARD_RANGE || mob.tactics.locked(target)) {
                 holdShield(layout);
             } else {
                 clearShield();
@@ -487,6 +508,7 @@ public final class PlayerMobWandSpellGoal extends Goal {
             return;
         }
         if (!castOne(target, layout) && wandDrivesMovement(layout)) {
+            supportActions.fillGap(target);
             if (!approachToCastRange(layout, target)) {
                 tickStrafe(target);
             }
@@ -697,6 +719,14 @@ public final class PlayerMobWandSpellGoal extends Goal {
                 return Maneuver.APPROACH_OWNER;
             }
             return Maneuver.NONE;
+        }
+        if (mob.tactics.profile().support()) {
+            if (mob.tactics.recovering() && mob.distanceTo(target)<=RETREAT_TRIGGER_DISTANCE) return Maneuver.RETREAT;
+            if (layout == Layout.RANGED_MAIN_WAND_OFF && !mob.tactics.front()) {
+                return mob.distanceTo(target)<=RETREAT_TRIGGER_DISTANCE ? Maneuver.RETREAT : Maneuver.NONE;
+            }
+            if (mob.getNavigation() instanceof PlayerMobHazards nav && nav.preferRange(target))return Maneuver.NONE;
+            return mob.distanceTo(target)>MELEE_REACH ? Maneuver.APPROACH_TARGET : Maneuver.NONE;
         }
         if (mob.isMeleeWandMode()) {
             if (hasDashFocus(wand) && crowdedPoint() != null) {
@@ -1399,7 +1429,7 @@ public final class PlayerMobWandSpellGoal extends Goal {
     boolean closeRangeForSneak(double range) { return PlayerMobWandFocusPicker.closeRangeForSneak(this, range); }
 
     boolean isDamageFocus(FocusEntry entry) {
-        return !entry.isSummon() && !entry.isHeal() && !entry.isChill()
+        return !entry.isControl() && !entry.isSummon() && !entry.isHeal() && !entry.isChill()
                 && !entry.isWeakening() && !entry.isCharge() && !entry.isDisplacement()
                 && !isBuffFocus(entry) && !entry.isUtility() && !entry.isNecroShield();
     }

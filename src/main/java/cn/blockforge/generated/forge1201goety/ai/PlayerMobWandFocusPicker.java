@@ -101,6 +101,8 @@ final class PlayerMobWandFocusPicker {
         }
         // 急救、间奏、亡灵转化和投降清理在前面处理，不被普通战斗轮换拖延。
         usable = goal.rotation.next(usable, FocusEntry::itemId);
+        FocusEntry control = goal.pickRandomMatching(usable, FocusEntry::isControl);
+        if (control != null) return probePick("近身控制", control);
         FocusEntry summon = goal.pickRandomMatching(usable, FocusEntry::isSummon);
         if (summon != null) {
             return probePick("召唤", summon);
@@ -243,6 +245,7 @@ final class PlayerMobWandFocusPicker {
         if (entry.isNecroShield()) {
             return goal.necroShieldUsable(target);
         }
+        if (entry.isControl() && (target == null || goal.mob.distanceToSqr(target)>36)) return false;
         if(cn.blockforge.generated.goetysupreme.util.SpellArc.supports(entry.spell())) {
             return target!=null && cn.blockforge.generated.goetysupreme.util.SpellArc.find(goal.mob,target,entry.spell(),
                     PlayerMobWandCasting.buildStats(entry.spell(),goal.master()))!=null;
