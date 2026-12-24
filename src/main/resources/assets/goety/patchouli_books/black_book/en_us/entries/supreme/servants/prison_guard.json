@@ -1,0 +1,10 @@
+{
+  "advancement":"goety_supreme:read_interdimensional_scroll",
+  "name":"Prison Guard","icon":"goety_supreme:prison_steel_block","category":"goety:supreme/servants",
+  "pages":[
+    {"type":"patchouli:text","text":"Prison steel is more than an alloy. Golems forged from it can command fallen enemies, and even the bodies of prison zombies work differently. Could it change other servants too? Drawing on the scroll's vague notes and the armor worn by illagers, you created the Prison Guard."},
+    {"type":"patchouli:entity","entity":"goety_supreme:prison_guard"},
+    {"type":"patchouli:text","text":"Like prison golems, these thugs can seize control of fallen enemies, though only weaker ones. Prison steel courses through their bodies. They can pass this living metal on to certain creatures, turning them into prison variants. A guard can also use a metal baton to ‘encourage’ subordinates to fight harder."},
+    {"type":"goety:ritual","recipe":"goety_supreme:ritual_convert_prison_guard"}
+  ]
+}

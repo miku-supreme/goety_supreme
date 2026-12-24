@@ -99,6 +99,7 @@ final class PlayerMobWandCastBegin {
             }
         }
         goal.clearShield();
+        goal.mob.setHealingCast(entry.isHeal());
         goal.castingFocus = entry.stack();
         goal.castingWand = wand;
         goal.castingFocusId = entry.itemId();
@@ -214,7 +215,7 @@ final class PlayerMobWandCastBegin {
     }
 
     static boolean breakWindupForRetreat(PlayerMobWandSpellGoal goal) {
-        if (goal.castingDisplacement) {
+        if (goal.mob.healingCast() || goal.castingDisplacement) {
             return false;
         }
         if (goal.castingPartingShot) {

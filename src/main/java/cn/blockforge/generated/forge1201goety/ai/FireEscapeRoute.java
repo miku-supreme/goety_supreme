@@ -10,6 +10,7 @@ final class FireEscapeRoute {
     record Route(List<Vec3> points, double exposure) {}
     interface Terrain {
         boolean pass(Vec3 from, Vec3 to);
+        default Vec3 landing(Vec3 from,Vec3 to) { return pass(from,to)?to:null; }
         int occupied(Vec3 at);
     }
     private record Cell(int x, int z) {}
@@ -80,11 +81,14 @@ final class FireEscapeRoute {
                 // 同主多名仆从不必从同一侧挤出去。
                 double angle = ((seed+n)&7)*Math.PI/4;
                 Cell key = new Cell(prev.cell.x+(int)Math.round(Math.cos(angle)),prev.cell.z+(int)Math.round(Math.sin(angle)));
-                Vec3 pos = start.add(key.x*width,0,key.z*width);
+                Vec3 pos = new Vec3(start.x+key.x*width,prev.pos.y,start.z+key.z*width);
                 if (pos.distanceToSqr(start)>radius*radius) continue;
                 double length = prev.pos.distanceTo(pos), distance = prev.distance+length;
                 Step known=best.get(key);
                 if (known!=null && known.exposure<=prev.exposure && known.crowd<=prev.crowd && known.distance<=distance) continue;
+                pos=terrain.landing(prev.pos,pos);
+                if(pos==null)continue;
+                length=prev.pos.distanceTo(pos);distance=prev.distance+length;
                 double risk=prev.exposure;
                 for (Pillar f : fire) {
                     if (f.warmUp>Math.ceil(distance/speed)) continue;
@@ -92,7 +96,7 @@ final class FireEscapeRoute {
                             || f.damage.inflate(width/2,0,width/2).clip(prev.pos,pos).isPresent()) risk+=length;
                 }
                 Step next=new Step(key,pos,prev,risk,prev.crowd+terrain.occupied(pos),distance);
-                if (known!=null && known.compareTo(next)<=0 || !terrain.pass(prev.pos,pos)) continue;
+                if (known!=null && known.compareTo(next)<=0) continue;
                 best.put(key,next);todo.add(next);
             }
         }

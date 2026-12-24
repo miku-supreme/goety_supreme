@@ -99,7 +99,7 @@ public final class PlayerMobWandSpellGoal extends Goal {
 
     static final double RETREAT_TARGET_DISTANCE = 14.0D;
 
-    static final double THREAT_SCAN_RADIUS = 12.0D;
+    public static final double THREAT_SCAN_RADIUS = 12.0D;
 
     static final double ENGAGE_MAX_DISTANCE = 28.0D;
 
@@ -276,12 +276,14 @@ public final class PlayerMobWandSpellGoal extends Goal {
             return probeCanUse("没有奥术卷轴", false);
         }
         Layout layout = resolveLayout();
+        if(mob.recoveryActive() && !mob.hasCastableHeal() && (mob.canRescueSelf() || mob.hasFleeEatFood() || mob.canRegenerate()))return false;
         if (layout == Layout.NONE) {
             return probeCanUse("背包魔杖只在可施放时暂借",storedCast()!=null);
         }
         if (mob.escapePartingShotTarget() != null) {
             return probeCanUse("脱战回马枪目标存在", true);
         }
+        if(mob.tactics.kiting() || mob.pearlFlying())return false;
         LivingEntity foe = mob.getTarget();
         if (foe!=null && foe.isAlive() && mob.tactics.profile().support()) {
             if(mob.tickCount<nextStoredCastTick)return false;
@@ -346,6 +348,8 @@ public final class PlayerMobWandSpellGoal extends Goal {
 
     @Override
     public boolean canContinueToUse() {
+        if(state==State.WINDUP && mob.recoveryActive() && !mob.healingCast() && !castingDisplacement
+                && (mob.hasCastableHeal() || mob.canRescueSelf() || mob.hasFleeEatFood() || mob.canRegenerate()))return false;
         if (state == State.WINDUP || state == State.FLEE) {
             return true;
         }
@@ -397,6 +401,10 @@ public final class PlayerMobWandSpellGoal extends Goal {
             try { started=beginCast(choice.entry(),resolveLayout()); }
             finally {if(!started)mob.returnBorrowedWand();}
             return;
+        }
+        if(state==State.IDLE && mob.recoveryActive() && mob.hasCastableHeal()) {
+            FocusEntry heal=pickReadyHealFocus(mob,findCastingWand(mob));
+            if(heal!=null && beginCast(heal,resolveLayout()))return;
         }
         if (state == State.IDLE && mob.escapePartingShotTarget() != null) {
             handleEscapePartingShot();
@@ -1083,6 +1091,12 @@ public final class PlayerMobWandSpellGoal extends Goal {
      * goal、施法中途），全部经由这里，日志才能对上是哪条在触发。</p>
      */
     public static int burstDisplacement(PlayerMobServant mob, Vec3 dir, double travel, String source) {
+        tryBurst(mob,dir,travel,source);
+        return 0; // 兼容旧调用方：位移后摇为零，与施法结果无关。
+    }
+
+    public static boolean tryBurst(PlayerMobServant mob, Vec3 dir, double travel, String source) {
+        if (mob.pearlFlying()) return false;
         cn.blockforge.generated.goetysupreme.debug.WandCastProbe.log(
                 "[burst] 入口 source=" + source
                         + " dir=(" + fmt2(dir.x) + "," + fmt2(dir.z) + ")"
@@ -1091,28 +1105,39 @@ public final class PlayerMobWandSpellGoal extends Goal {
         if (!mob.hasArcaneScroll() || !(mob.level() instanceof ServerLevel level)) {
             cn.blockforge.generated.goetysupreme.debug.WandCastProbe.log(
                     "[burst] 中止 没有奥术卷轴或非服务端 source=" + source);
-            return 0;
+            return false;
         }
         ItemStack wand = findCastingWand(mob);
         if (wand.isEmpty()) {
             cn.blockforge.generated.goetysupreme.debug.WandCastProbe.log(
                     "[burst] 中止 没有魔杖 source=" + source);
-            return 0;
+            return false;
         }
-        FocusEntry entry = pickAnyDisplacementFocus(mob, wand);
+        var candidates=displacementCandidates(mob,wand,null);
+        LivingEntity master=masterOf(mob);
+        if(master instanceof Player player && !player.isCreative()) {
+            candidates.removeIf(e->{
+                try(var scope=cn.blockforge.generated.goetysupreme.util.PlayerMobWandFocusContext.use(mob,wand,e.stack())) {
+                    return !SEHelper.getSoulsAmount(player,Math.max(0,e.spell().soulCost(player,wand)));
+                }
+            });
+        }
+        FocusEntry entry=candidates.stream().filter(e->e.spell() instanceof com.Polarice3.Goety.common.magic.spells.void_spells.BlinkSpell)
+                .findFirst().orElseGet(()->candidates.isEmpty()?null:candidates.get(mob.getRandom().nextInt(candidates.size())));
         if (entry == null) {
             cn.blockforge.generated.goetysupreme.debug.WandCastProbe.log(
                     "[burst] 中止 无位移聚晶候选 source=" + source);
-            return 0;
+            return false;
         }
+        Vec3 before=mob.position();
         applyAim(mob, dir, travel, entry.isTeleportDisplacement());
-        boolean ok = castNow(level, mob, wand, entry);
+        boolean ok = castNow(level, mob, wand, entry) && (!entry.isTeleportDisplacement() || !before.equals(mob.position()));
         cn.blockforge.generated.goetysupreme.debug.WandCastProbe.log(
                 "[burst] 施放 source=" + source
                         + " focus=" + entry.itemId()
                         + " 瞬移=" + entry.isTeleportDisplacement()
                         + " 成功=" + ok);
-        return 0;
+        return ok;
     }
 
     private static String fmt2(double value) {
@@ -1238,10 +1263,7 @@ public final class PlayerMobWandSpellGoal extends Goal {
                 mob.getRandom().nextDouble() - 0.5D)
                 : new Vec3(here.x - threat.getX(), 0.0D, here.z - threat.getZ());
         Vec3 dir = away.lengthSqr() < 1.0E-4D ? new Vec3(1.0D, 0.0D, 0.0D) : away.normalize();
-        int settle = burstDisplacement(mob, dir, RETREAT_TARGET_DISTANCE, "burstAwayFrom(撤退)");
-        if (settle > 0) {
-            maneuverSettleTicks = settle;
-        }
+        mob.tryRetreat(dir,RETREAT_TARGET_DISTANCE,threat,"burstAwayFrom(撤退)");
     }
 
     public static boolean hasPartingShotTarget(PlayerMobServant mob, @Nullable LivingEntity target,

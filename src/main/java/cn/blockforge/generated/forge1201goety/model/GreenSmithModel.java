@@ -1040,9 +1040,8 @@ new Keyframe(0.0F, KeyframeAnimations.posVec(0.0F, 0.0F, 0.0F), AnimationChannel
     }
 
     private static AnimationDefinition createField() {
-        // 领域（眠火）持续时间由 CAST_LENGTHS[CAST_FIELD] = 445 tick 决定，
-        // 而新动画本身只有 7 秒——这里让它循环，才不会播完后角色僵在最后一帧。
-        return AnimationDefinition.Builder.withLength(7.0F).looping()
+        // 起手和收招只播一次，中间按本体 4.0～5.25 秒的同姿势关键帧循环。
+        return AnimationDefinition.Builder.withLength(7.0F)
 .addAnimation("上半身", new AnimationChannel(AnimationChannel.Targets.ROTATION,
 new Keyframe(0.0F, KeyframeAnimations.degreeVec(0.0F, 0.0F, 0.0F), AnimationChannel.Interpolations.CATMULLROM),
 new Keyframe(1.5F, KeyframeAnimations.degreeVec(0.0F, 0.0F, 0.0F), AnimationChannel.Interpolations.CATMULLROM),
@@ -1341,7 +1340,7 @@ new Keyframe(1.0F, KeyframeAnimations.degreeVec(0.0F, 0.0F, -70.0F), AnimationCh
         PoseHistory history=histories.computeIfAbsent(entity, ignored -> new PoseHistory());
         int window=entity.chargeWindow();
         if(cast!=history.cast || window!=history.window){
-            int length=cast==AbstractGreenSmith.CAST_FORWARD?80:window>0?window+20:Math.max(60,-window);
+            int length=cast==AbstractGreenSmith.CAST_FIELD?445:cast==AbstractGreenSmith.CAST_FORWARD?80:window>0?window+20:Math.max(60,-window);
             history.clipStart=entity.tickCount-Math.max(0,length-entity.getCastAnimationTick());
             history.window=window;
         }
@@ -1383,8 +1382,12 @@ new Keyframe(1.0F, KeyframeAnimations.degreeVec(0.0F, 0.0F, -70.0F), AnimationCh
                         this.animate(entity.castAnimationState, WIND, ageInTicks);
                 case AbstractGreenSmith.CAST_RALLY ->
                         this.animate(entity.castAnimationState, DRAIN, ageInTicks);
-                case AbstractGreenSmith.CAST_FIELD ->
-                        this.animate(entity.castAnimationState, FIELD, ageInTicks);
+                case AbstractGreenSmith.CAST_FIELD -> {
+                    float t=Mth.clamp(ageInTicks-history.clipStart,0,445);
+                    // 80 刻起手，12 个完整周期，中段末次从 80 播到 130，最后 10 刻收招。
+                    float frame=t<80?t:t<385?80+((t-80)*300/305)%25:80+t-385;
+                    KeyframeAnimations.animate(this,FIELD,(long)(frame*50),1,new org.joml.Vector3f());
+                }
                 case AbstractGreenSmith.CAST_DEATH ->
                         this.animate(entity.castAnimationState, DEATH, ageInTicks);
                 default -> {

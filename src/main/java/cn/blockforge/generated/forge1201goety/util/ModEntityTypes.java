@@ -280,6 +280,10 @@ public final class ModEntityTypes {
                     .<cn.blockforge.generated.goetysupreme.entity.PrisonZombieServant>of(cn.blockforge.generated.goetysupreme.entity.PrisonZombieServant::new,MobCategory.MONSTER)
                     .sized(.6F,1.95F).clientTrackingRange(8).build("prison_zombie_servant"));
 
+    public static final RegistryObject<EntityType<cn.blockforge.generated.goetysupreme.entity.PrisonGuard>> PRISON_GUARD =
+            ENTITY_TYPES.register("prison_guard", () -> EntityType.Builder
+                    .<cn.blockforge.generated.goetysupreme.entity.PrisonGuard>of(cn.blockforge.generated.goetysupreme.entity.PrisonGuard::new,MobCategory.CREATURE)
+                    .sized(.6F,1.95F).clientTrackingRange(8).build("prison_guard"));
     public static final RegistryObject<EntityType<PrisonGolem>> PRISON_GOLEM =
             ENTITY_TYPES.register("prison_golem", () -> EntityType.Builder
                     .<PrisonGolem>of(PrisonGolem::new, MobCategory.CREATURE)

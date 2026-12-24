@@ -217,7 +217,7 @@ final class PlayerMobServantFood {
         int gap = Math.max(0, 20 - mob.servantFood.getFoodLevel());
         int best = -1;
         float bestScore = -Float.MAX_VALUE;
-        for (int i = 0; i < mob.servantStorage.getContainerSize(); i++) {
+        for (int i = 0; i < mob.getActiveStorageSize(); i++) {
             ItemStack stack = mob.servantStorage.getItem(i);
             if (stack.isEmpty() || !stack.isEdible()) {
                 continue;
@@ -234,6 +234,8 @@ final class PlayerMobServantFood {
             float score;
             switch (mode) {
                 case FLEE -> {
+                    if(!missingBuff && (!mob.level().getGameRules().getBoolean(GameRules.RULE_NATURAL_REGENERATION)
+                            || gap==0 && mob.servantFood.getSaturationLevel()>0))continue;
                     if (defensive) {
                         score = 4000.0F + foodSaturationValue(properties);
                     } else if (!beneficial) {
@@ -483,7 +485,7 @@ final class PlayerMobServantFood {
             if(!mob.addStackToStorage(remainder))mob.spawnAtLocation(remainder);
         }
         restoreEatWeapon();
-        startEatCooldown();
+        if(!mob.recoveryActive())startEatCooldown();
     }
 
     void restoreEatWeapon() {

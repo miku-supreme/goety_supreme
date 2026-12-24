@@ -238,9 +238,9 @@ public class PlayerMobServant extends Summoned
 
     public static final float POTENCY_RANGED_DAMAGE_BONUS = 1.0F;
 
-    public static final int STORAGE_SIZE = 10;
+    public static final int STORAGE_SIZE = 15;
 
-    public static final int ARCANE_STORAGE_SIZE = 15;
+    public static final int ARCANE_STORAGE_SIZE = 20;
 
     public static final String NO_DROP_TAG = "GoetySupremeNoDrop";
 
@@ -435,9 +435,15 @@ public class PlayerMobServant extends Summoned
 
     final java.util.ArrayDeque<Integer> recentHurtTicks = new java.util.ArrayDeque<>();
 
-    float hurtDamageSinceEscape;
-
-    boolean panicEscapeLatched;
+    private boolean recoveringHealth;
+    private boolean healingCast;
+    public void setHealingCast(boolean value){healingCast=value;}
+    public boolean healingCast(){return healingCast;}
+    public boolean recoveryActive(){return recoveringHealth;}
+    public boolean canRescueSelf(){return potions.canRescueSelf();}
+    public int dangerLevel(){return threat().danger();}
+    public boolean canRegenerate(){return hasEffect(net.minecraft.world.effect.MobEffects.REGENERATION)
+            || level().getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_NATURAL_REGENERATION) && servantFood.getFoodLevel()>=18;}
 
     int focusFireEscapeCooldown;
 
@@ -691,9 +697,10 @@ public class PlayerMobServant extends Summoned
         goalSelector.addGoal(0, new PlayerMobTrappedEscapeGoal(this));
         goalSelector.addGoal(0, new FloatGoal(this));
         goalSelector.addGoal(1, new PlayerMobFocusFireEscapeGoal(this));
-        goalSelector.addGoal(1, new PlayerMobServantGoals.PlayerMobFleeEatGoal(this));
         goalSelector.addGoal(1, new PlayerMobPotions.Rescue(this));
+        goalSelector.addGoal(1, new PlayerMobServantGoals.PlayerMobFleeEatGoal(this));
         goalSelector.addGoal(1, new PlayerMobServantGoals.PlayerMobEatGoal(this));
+        goalSelector.addGoal(2, new cn.blockforge.generated.goetysupreme.ai.PlayerMobKiteGoal(this));
         goalSelector.addGoal(2, new PlayerMobEnderPearlGoal(this));
         goalSelector.addGoal(2, new PlayerMobWandSpellGoal(this));
         goalSelector.addGoal(2, new PlayerMobThrowAttackGoal(this));
@@ -724,8 +731,13 @@ public class PlayerMobServant extends Summoned
         if (!level().isClientSide) {
             if (servantXpPickupDelay > 0) servantXpPickupDelay--;
             if(onGround())meleeTiming.landed();
+            recoveringHealth=PlayerMobRisk.recovering(recoveringHealth,getHealth(),getMaxHealth());
+            if(recoveringHealth && !isCastingWand() && !eatingBite && isUsingItem() && PlayerMobCombatProfile.ranged(getUseItem())
+                    && (hasCastableHeal() || canRescueSelf() || hasFleeEatFood() || canRegenerate())){
+                stopUsingItem();setChargingCrossbow(false);
+            }
             tactics.tick();
-            weaponSwitch.tick();
+            if (!recoveringHealth && !tactics.retreating() && !(getNavigation() instanceof PlayerMobHazards nav && nav.escapingFire())) weaponSwitch.tick();
             PlayerMobServantGoals.PlayerMobPickupGoal.passive(this);
             if(isAlive() && level() instanceof ServerLevel server) tickHealingCharm(server);
             ensureMobName();
@@ -780,16 +792,13 @@ public class PlayerMobServant extends Summoned
         if (!level().isClientSide) {
             updateSneakSpeedModifier();
             updateCastFollowRange();
-            if (panicEscapeLatched && getHealth() >= getMaxHealth()) {
-                panicEscapeLatched = false;
-            }
             updateShieldAntiAbuse();
         }
         if (!level().isClientSide) {
             if (getTarget() != null && !isValidCombatTargetForGoal(getTarget())) {
                 setTarget(null);
             }
-            if (getTarget() == null && isSprinting()) {
+            if (getTarget() == null && isSprinting() && !(getNavigation() instanceof PlayerMobHazards nav && nav.escapingFire())) {
                 setCombatChaseSprint(false);
             }
         }
@@ -997,7 +1006,7 @@ public class PlayerMobServant extends Summoned
         if (off.is(Items.TIPPED_ARROW)) {
             return off;
         }
-        for (int i = 0; i < servantStorage.getContainerSize(); i++) {
+        for (int i = 0; i < getActiveStorageSize(); i++) {
             ItemStack stack = servantStorage.getItem(i);
             if (stack.is(Items.TIPPED_ARROW)) {
                 return stack;
@@ -1007,7 +1016,7 @@ public class PlayerMobServant extends Summoned
             if (off.is(Items.FIREWORK_ROCKET)) {
                 return off;
             }
-            for (int i = 0; i < servantStorage.getContainerSize(); i++) {
+            for (int i = 0; i < getActiveStorageSize(); i++) {
                 ItemStack stack = servantStorage.getItem(i);
                 if (stack.is(Items.FIREWORK_ROCKET)) {
                     return stack;
@@ -1031,7 +1040,7 @@ public class PlayerMobServant extends Summoned
             off.shrink(1);
             return;
         }
-        for (int i = 0; i < servantStorage.getContainerSize(); i++) {
+        for (int i = 0; i < getActiveStorageSize(); i++) {
             ItemStack stack = servantStorage.getItem(i);
             if (match.test(stack)) {
                 stack.shrink(1);
@@ -1138,7 +1147,7 @@ public class PlayerMobServant extends Summoned
 
     private static final double ARROW_MAX_SPEED = 3.0D;
 
-    private static final double ARROW_REFERENCE_SPEED = 1.6D;
+    static final double ARROW_REFERENCE_SPEED = 1.6D;
 
     static final double TRIDENT_MAX_SPEED = 2.5D;
 
@@ -1153,7 +1162,7 @@ public class PlayerMobServant extends Summoned
             double configured = PlayerMobServantConfig.BOW_DAMAGE.get()
                     + summonPotency * POTENCY_RANGED_DAMAGE_BONUS;
             double scale = launchSpeed > 1.0E-4D ? ARROW_REFERENCE_SPEED / launchSpeed : 1.0D;
-            arrow.setBaseDamage(configured * scale);
+            arrow.setBaseDamage(configured * scale + PlayerMobRangedWeaponEvaluator.power(getMainHandItem()));
         }
     }
 
@@ -1387,7 +1396,7 @@ public class PlayerMobServant extends Summoned
         for (EquipmentSlot slot : SOUL_REPAIR_SLOTS) {
             repairSoulItem(getItemBySlot(slot), player);
         }
-        for (int i = 0; i < servantStorage.getContainerSize(); i++) {
+        for (int i = 0; i < getActiveStorageSize(); i++) {
             repairSoulItem(servantStorage.getItem(i), player);
         }
     }
@@ -1697,7 +1706,8 @@ public class PlayerMobServant extends Summoned
         if (!eatingBite && forcedStandTicks <= 0 && target != null && target.isAlive()) {
             if (isUsingShield() && isWithinCrouchRange(target)) {
                 want = true;
-            } else if (JerotesItems.isDagger(getMainHandItem())) {
+            } else if (JerotesItems.isDagger(getMainHandItem()) && !tactics.kiting()
+                    && !(getNavigation() instanceof PlayerMobHazards nav && nav.escapingFire())) {
                 want = true;
             }
         }
@@ -1757,7 +1767,7 @@ public class PlayerMobServant extends Summoned
     }
 
      public boolean canGuardWithShield(Entity target) {
-        if (!Boolean.TRUE.equals(PlayerMobServantConfig.SHIELD_ENABLED.get())
+        if (tactics.onCircuit() || tactics.retreating() || !Boolean.TRUE.equals(PlayerMobServantConfig.SHIELD_ENABLED.get())
                 || shieldDisableTicks > 0 || !(target instanceof LivingEntity living)
                 || !isValidCombatTargetForGoal(living)
                 || !(isShieldConfiguration() || isTwoHandedBlockConfiguration())) {
@@ -2112,7 +2122,16 @@ public class PlayerMobServant extends Summoned
 
     private static final double HAZARD_ESCAPE_MAX_RADIUS = 20.0D;
 
-    private static final double HAZARD_ESCAPE_MIN_RADIUS = 4.0D;
+    public static final double HAZARD_ESCAPE_MIN_RADIUS = 4.0D;
+
+    public boolean pearlFlying() { return enderPearl.flying(); }
+
+    public boolean tryRetreat(Vec3 dir,double travel,@Nullable LivingEntity threat,String source) {
+        if(level().isClientSide || pearlFlying() || !isAlive() || isPassenger())return false;
+        stopShieldGuard();
+        if(isUsingItem() && PlayerMobCombatProfile.ranged(getUseItem())) {stopUsingItem();setChargingCrossbow(false);}
+        return PlayerMobWandSpellGoal.tryBurst(this,dir,travel,source) || enderPearl.retreat(dir,travel,threat);
+    }
 
     public boolean isTrappedInHazard() {
         if (level().isClientSide || isPassenger() || getVehicle() != null) {
@@ -2146,33 +2165,25 @@ public class PlayerMobServant extends Summoned
         return hazardEscapeCooldown <= 0;
     }
 
+    public static final double HAZARD_RUN_SPEED = 1.4D;
+
     public int tryEscapeHazard() {
         Vec3 spot = findHazardEscapeSpot();
         if (spot == null) return 0;
-        int settle = tryEscapeDisplacement(spot);
-        if (settle > 0) return settle;
-        if (getNavigation().moveTo(spot.x, spot.y, spot.z, 1.4D)) hazardEscapeCooldown = HAZARD_ESCAPE_COOLDOWN_TICKS;
+        if (tryEscapeDisplacement(spot)>0 && !pearlFlying())return 0;
+        if (getNavigation().moveTo(spot.x, spot.y, spot.z, HAZARD_RUN_SPEED)) hazardEscapeCooldown = HAZARD_ESCAPE_COOLDOWN_TICKS;
         return 0;
     }
 
     public int tryEscapeDisplacement(Vec3 spot) {
+        if(pearlFlying())return 0;
         Vec3 flat = new Vec3(spot.x - getX(), 0.0D, spot.z - getZ());
-        if (flat.lengthSqr() > 1.0E-4D && this.enderPearl.findEnderPearlStack() != null) {
-            int settle = throwEnderPearlToSpot(spot);
-            if (settle > 0) {
-                return settle;
-            }
-        }
         double travel = flat.length();
-        if (travel > 0.5D && PlayerMobWandSpellGoal.canBurstDisplacement(this)) {
-            int settle = PlayerMobWandSpellGoal.burstDisplacement(this, flat.normalize(),
-                    Math.min(travel, 24.0D), "HazardEscape(危险区闪避)");
-            if (settle > 0) {
-                hazardEscapeCooldown = HAZARD_ESCAPE_COOLDOWN_TICKS;
-                return settle;
-            }
+        if (travel > 0.5D && PlayerMobWandSpellGoal.tryBurst(this,flat.normalize(),Math.min(travel,24.0D),"HazardEscape(危险区闪避)")) {
+            hazardEscapeCooldown = HAZARD_ESCAPE_COOLDOWN_TICKS;
+            return 1;
         }
-        return 0;
+        return travel>0 && enderPearl.findEnderPearlStack()!=null ? throwEnderPearlToSpot(spot) : 0;
     }
 
     @Nullable
@@ -2199,7 +2210,8 @@ public class PlayerMobServant extends Summoned
                 || isHazardBlock(level().getBlockState(base.above()));
     }
 
-    private int throwEnderPearlToSpot(Vec3 landing) {
+    int throwEnderPearlToSpot(Vec3 landing) {
+        if(enderPearlCooldown>0 || pearlFlying() || !enderPearl.canSurviveLanding())return 0;
         cn.blockforge.generated.goetysupreme.debug.WandCastProbe.log(
                 "[pearl] 投掷 目标落点=(" + playerMobFmt(landing.x) + ","
                         + playerMobFmt(landing.y) + "," + playerMobFmt(landing.z) + ")");
@@ -2220,18 +2232,19 @@ public class PlayerMobServant extends Summoned
             hazardEscapeCooldown = ENDER_PEARL_RETRY_TICKS;
             return 0;
         }
+        if(!enderPearl.clearArc(from,aim,landing))return 0;
         stopShieldGuard();
         ServantThrownEnderpearl pearl = new ServantThrownEnderpearl(level(), this);
         pearl.setPearlLanding(landing);
         pearl.setPos(from.x, from.y, from.z);
         pearl.shoot(shot.x, shot.y, shot.z, (float) shot.length(), 0.0F);
+        if(!enderPearl.launch(pearl))return 0;
         playSound(SoundEvents.ENDER_PEARL_THROW, 0.5F,
                 0.4F / (getRandom().nextFloat() * 0.4F + 0.8F));
-        level().addFreshEntity(pearl);
         source.shrink(1);
         swing(InteractionHand.MAIN_HAND);
         servantFood.addExhaustion(0.1F);
-        setCombatChaseSprint(false);
+        setCombatChaseSprint(true);
         hazardEscapeCooldown = HAZARD_ESCAPE_COOLDOWN_TICKS;
         enderPearlCooldown = Math.max(enderPearlCooldown,
                 PlayerMobServantConfig.ENDER_PEARL_THROW_INTERVAL.get());
@@ -2611,6 +2624,7 @@ public class PlayerMobServant extends Summoned
         tag.putInt(PLAYER_EXTERNAL_EQUIPMENT_MASK_TAG, playerExternalEquipmentMask & EXTERNAL_SLOTS);
         weaponSwitch.save(tag);
         wandMode.save(tag);
+        tag.putBoolean("RecoveringHealth",recoveringHealth);
         tag.putBoolean("PlayerMobHandSources",true);
         if(borrowedSlot>=0 && getMainHandItem()==borrowedWand && servantStorage.getItem(borrowedSlot)==parkedHand){
             tag.putInt("BorrowedWandSlot",borrowedSlot);
@@ -2671,6 +2685,7 @@ public class PlayerMobServant extends Summoned
         }
         weaponSwitch.load(tag);
         wandMode.load(tag);
+        recoveringHealth=tag.getBoolean("RecoveringHealth");
         borrowedSlot=-1;
         if(tag.contains("BorrowedWandSlot") && GoetyStaffGuard.isGoetyStaff(getMainHandItem())) {
             int slot=tag.getInt("BorrowedWandSlot");

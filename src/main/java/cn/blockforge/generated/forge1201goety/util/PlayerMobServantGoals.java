@@ -518,6 +518,7 @@ public final class PlayerMobServantGoals {
             if (target == null || !target.isAlive()) {
                 return;
             }
+            if (!servant.isTridentRangedEngagement()) return;
             double distanceSqr = servant.distanceToSqr(target);
             boolean canSee = servant.hasLineOfSight(target);
             boolean sawTarget = seeTime > 0;
@@ -562,16 +563,16 @@ public final class PlayerMobServantGoals {
                 }
                 servant.getMoveControl().strafe(strafingBackwards ? -0.5F : 0.5F,
                         strafingClockwise ? 0.5F : -0.5F);
-                servant.lookAt(target, 30.0F, 30.0F);
-            } else {
-                servant.getLookControl().setLookAt(target, 10.0F, servant.getMaxHeadXRot());
             }
+            boolean facing = cn.blockforge.generated.goetysupreme.ai.PlayerMobRangedAim.track(servant,target);
             if (!servant.isUsingTridentAim()) {
                 servant.stopShieldGuard();
                 servant.startUsingItem(InteractionHand.MAIN_HAND);
             }
             if (throwCooldown > 0) {
                 throwCooldown--;
+            } else if (!facing) {
+                return;
             } else if (SakuraGearCompat.isCrystalTrident(servant.getMainHandItem())) {
                 if (servant.getTicksUsingItem() >= SakuraGearCompat.TRIDENT_CHARGE_TICKS) {
                     servant.releaseUsingItem();
@@ -619,22 +620,9 @@ public final class PlayerMobServantGoals {
 
         @Override
         public boolean canUse() {
-            if (servant.level().isClientSide || !servant.isEffectiveAi()
-                    || servant.fleeEatCooldown > 0) {
-                return false;
-            }
-            LivingEntity target = servant.getTarget();
-            if (target == null || !target.isAlive()
-                    || servant.getHealth() >= servant.getMaxHealth() * 0.5F) {
-                return false;
-            }
-            if (servant.hasCastableHeal()) {
-                return false;
-            }
-            if (servant.isCastingWand()) {
-                return false;
-            }
-            return servant.hasFleeEatFood();
+            return !servant.level().isClientSide && servant.isEffectiveAi() && servant.recoveryActive() && !servant.healingCast() && !servant.isUnderPanicEscape()
+                    && !servant.hasCastableHeal() && !servant.canRescueSelf()
+                    && (servant.hasFleeEatFood() || servant.canRegenerate());
         }
 
         @Override
@@ -642,16 +630,7 @@ public final class PlayerMobServantGoals {
             if (done) {
                 return false;
             }
-            if (servant.eatingBite) {
-                LivingEntity target = servant.getTarget();
-                return target == null || target.isAlive();
-            }
-            LivingEntity target = servant.getTarget();
-            if (target == null || !target.isAlive()) {
-                return false;
-            }
-            return eating || (servant.getHealth() < servant.getMaxHealth() * 0.5F
-                    && servant.hasFleeEatFood());
+            return !servant.isUnderPanicEscape() && (servant.eatingBite || canUse());
         }
 
         @Override
@@ -676,7 +655,7 @@ public final class PlayerMobServantGoals {
             if (servant.eatingBite) {
                 servant.cancelEatBite();
             }
-            servant.fleeEatCooldown = COOLDOWN_TICKS;
+            if(!servant.recoveryActive())servant.fleeEatCooldown = COOLDOWN_TICKS;
             fleePos = null;
             eating = false;
             done = false;
@@ -686,10 +665,7 @@ public final class PlayerMobServantGoals {
 
         @Override
         public void tick() {
-            LivingEntity target = servant.getTarget();
-            if (target != null) {
-                servant.getLookControl().setLookAt(target, 30.0F, 30.0F);
-            }
+            LivingEntity target = servant.nearestThreat(servant.getTarget(),PlayerMobWandSpellGoal.THREAT_SCAN_RADIUS);
             if (!eating && !servant.eatingBite && !done) {
                 tickFlee(target);
                 return;
@@ -698,16 +674,12 @@ public final class PlayerMobServantGoals {
         }
 
         public void tickFlee(LivingEntity target) {
-            if (target == null) {
-                done = true;
-                return;
-            }
-            if (servant.distanceToSqr(target) >= ESCAPE_DISTANCE_SQR
+            if (target==null || servant.distanceToSqr(target) >= ESCAPE_DISTANCE_SQR
                     || fleeTicks >= MAX_FLEE_TICKS) {
-                eating = true;
                 servant.getNavigation().stop();
                 servant.setCombatChaseSprint(false);
-                servant.startEatBite(PlayerMobEatMode.FLEE);
+                if(servant.hasFleeEatFood())servant.startEatBite(PlayerMobEatMode.FLEE);
+                eating=servant.eatingBite;
                 return;
             }
             if (displacementSettle > 0) {
@@ -717,7 +689,7 @@ public final class PlayerMobServantGoals {
             }
             fleeTicks++;
             servant.setCombatChaseSprint(true);
-            if (--displacementDelay <= 0) {
+            if (--displacementDelay <= 0 && servant.dangerLevel()>=2) {
                 Vec3 away = servant.position().subtract(target.position());
                 away = new Vec3(away.x, 0.0D, away.z);
                 if (away.lengthSqr() < 1.0E-4D) {
@@ -726,15 +698,7 @@ public final class PlayerMobServantGoals {
                 away = away.normalize();
                 double distance = servant.distanceTo(target);
                 double travel = Mth.clamp(14.0D - distance, 4.0D, 24.0D);
-                int settle = PlayerMobWandSpellGoal.burstDisplacement(servant, away, travel,
-                        "ServantGoals-Flee(逃跑)");
-                if (settle > 0) {
-                    displacementSettle = settle;
-                    displacementDelay = 40;
-                    servant.getNavigation().stop();
-                    servant.getMoveControl().strafe(0.0F, 0.0F);
-                    return;
-                }
+                if (servant.tryRetreat(away,travel,target,"残血撤离进食")) fleePos=null;
                 displacementDelay = 10;
             }
             if (fleePos == null || --fleeRepath <= 0) {
@@ -753,7 +717,7 @@ public final class PlayerMobServantGoals {
             Vec3 dir = away.normalize().scale(8.0D);
             Vec3 fallback = ServantMineAvoidance.safeDestination(servant,
                     new Vec3(servant.getX() + dir.x, servant.getY(), servant.getZ() + dir.z), 8.0D);
-            servant.getNavigation().moveTo(fallback.x, fallback.y, fallback.z, 1.2D);
+            if(fallback!=null)servant.getNavigation().moveTo(fallback.x, fallback.y, fallback.z, 1.2D);
         }
 
         public void tickEat() {
@@ -768,9 +732,7 @@ public final class PlayerMobServantGoals {
                 servant.finishOrResumeEatBite();
                 return;
             }
-            if (eating) {
-                done = true;
-            }
+            if (eating) { eating=false; fleeTicks=0; fleePos=null; }
         }
     }
     public static final class PlayerMobEatGoal extends Goal {
@@ -789,6 +751,7 @@ public final class PlayerMobServantGoals {
 
         @Override
         public boolean canUse() {
+            if(servant.recoveryActive() || servant.isUnderPanicEscape())return false;
             if (servant.isCastingWand() && !servant.eatingBite) {
                 return false;
             }
@@ -797,12 +760,13 @@ public final class PlayerMobServantGoals {
 
         @Override
         public boolean canContinueToUse() {
+            if(servant.isUnderPanicEscape())return false;
             if (servant.eatingBite) {
                 LivingEntity target = servant.getTarget();
                 return target == null || !target.isAlive()
                         || servant.distanceToSqr(target) > 36.0D;
             }
-            return servant.canStartEatBite();
+            return !servant.recoveryActive() && servant.canStartEatBite();
         }
 
         @Override

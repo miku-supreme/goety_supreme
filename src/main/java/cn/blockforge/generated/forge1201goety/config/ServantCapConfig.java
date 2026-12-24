@@ -7,6 +7,7 @@ public final class ServantCapConfig {
     public static ForgeConfigSpec.IntValue FURNACE_GOLEM;
     public static ForgeConfigSpec.IntValue MAGMA_GOLEM;
     public static ForgeConfigSpec.IntValue PRISON_GOLEM;
+    public static ForgeConfigSpec.IntValue PRISON_GUARD;
     public static ForgeConfigSpec.IntValue GIANT_SNOW_GOLEM;
     public static ForgeConfigSpec.IntValue WITHER_SERVANT;
     public static ForgeConfigSpec.IntValue MUTANT_ZOMBIE_SERVANT;
@@ -57,6 +58,7 @@ public final class ServantCapConfig {
         FURNACE_GOLEM = builder.defineInRange("furnace_golem", 4, 1, Integer.MAX_VALUE);
         MAGMA_GOLEM = builder.defineInRange("magma_golem", 4, 1, Integer.MAX_VALUE);
         PRISON_GOLEM = builder.defineInRange("prison_golem", 2, 1, Integer.MAX_VALUE);
+        PRISON_GUARD = builder.defineInRange("prison_guard", 16, 1, Integer.MAX_VALUE);
         GIANT_SNOW_GOLEM = builder.defineInRange("giant_snow_golem", 2, 1, Integer.MAX_VALUE);
         WITHER_SERVANT = builder.defineInRange("wither_servant", 1, 1, Integer.MAX_VALUE);
         WILD_MAGE_SERVANT = builder.defineInRange("wild_mage_servant", 2, 1, Integer.MAX_VALUE);

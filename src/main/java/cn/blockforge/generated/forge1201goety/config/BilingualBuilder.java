@@ -286,6 +286,11 @@ final class BilingualBuilder extends ForgeConfigSpec.Builder {
             case "goety_skeleton_servant" -> new String[]{"诡厄巫法骷髅仆从","Goety skeleton servant"};
             case "goety_zombie_servant" -> new String[]{"诡厄巫法僵尸仆从","Goety zombie servant"};
             case "corpse_dark_general" -> new String[]{"腐尸暗将","Corpse Dark General"};
+            case "prison_guard" -> new String[]{"监狱警卫","Prison Guard"};
+            case "whistle_cooldown" -> new String[]{"吹哨冷却","Whistle cooldown"};
+            case "guard_health_limit" -> new String[]{"只转化最大生命值低于此值的目标","Convert only below this maximum health"};
+            case "guard_capture_percent" -> new String[]{"击杀转化概率（百分数）","Capture chance (%)"};
+            case "guard_life_percent" -> new String[]{"转化保留生命百分比","Converted health (%)"};
             case "enable_roar_sound" -> new String[]{"播放腐尸暗将的咆哮音效，不影响技能效果。","Play the Corpse Dark General's roar without changing skill effects."};
             case "golem" -> new String[]{"傀儡","Golem"};
             case "grave_soul_necromancer_servant" -> new String[]{"墓灵灵魂死灵法师仆从","Grave soul necromancer servant"};

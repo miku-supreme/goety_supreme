@@ -1,0 +1,128 @@
+package cn.blockforge.generated.goetysupreme.ai;
+
+import cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper;
+import cn.blockforge.generated.goetysupreme.entity.PlayerMobServant;
+import java.util.EnumSet;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.phys.Vec3;
+
+/** 牵制是朝下一段路线正向疾跑，不是边看首领边横移。 */
+public final class PlayerMobKiteGoal extends Goal {
+    private final PlayerMobServant mob;
+    private int side,retry,reverseAt;
+    private LivingEntity boss;
+    private Vec3 anchor,previous=Vec3.ZERO;
+    private boolean boundary;
+    private final PlayerMobProjectileAvoidance dodge=new PlayerMobProjectileAvoidance();
+
+    public PlayerMobKiteGoal(PlayerMobServant mob){
+        this.mob=mob;
+        setFlags(EnumSet.of(Flag.MOVE,Flag.LOOK));
+    }
+    @Override public boolean requiresUpdateEveryTick(){return true;}
+    @Override public boolean canUse(){
+        return mob.tactics.kiting() && !mob.isCastingWand() && !mob.isUsingFood()
+                && mob.getNavigation() instanceof PlayerMobHazards && !mob.isTrappedInHazard();
+    }
+    @Override public boolean canContinueToUse(){return canUse() && boss==mob.tactics.kiteTarget();}
+    @Override public void start(){
+        boss=mob.tactics.kiteTarget();
+        side=(mob.getId()&1)==0?1:-1;
+        reverseAt=retry=0;anchor=null;previous=Vec3.ZERO;
+        mob.getNavigation().stop();
+        mob.stopShieldGuard();
+        mob.tactics.runningCircuit(true);
+    }
+    @Override public void stop(){
+        mob.tactics.runningCircuit(false);
+        mob.getNavigation().stop();mob.setCombatChaseSprint(false);boss=null;
+    }
+
+    static Vec3 heading(Vec3 from,Vec3 center,int sign,double radius,double stride){
+        Vec3 out=from.subtract(center).multiply(1,0,1);
+        double distance=out.length();
+        out=distance==0?new Vec3(1,0,0):out.normalize();
+        Vec3 tangent=new Vec3(-out.z,0,out.x).scale(sign);
+        double radial=(Math.sqrt(Math.max(0,radius*radius-stride*stride))-distance)/stride;
+        return tangent.add(out.scale(Math.max(-1,Math.min(1,radial)))).normalize();
+    }
+
+    @Override public void tick(){
+        if(boss==null || !canContinueToUse())return;
+        PlayerMobHazards nav=(PlayerMobHazards)mob.getNavigation();
+        mob.stopShieldGuard();mob.setCombatChaseSprint(true);
+        boolean edge=nav.needsStance(boss);
+        double stride=PlayerMobServant.HAZARD_ESCAPE_MIN_RADIUS;
+        Vec3 evasion=dodge.movement(mob,nav);
+        Vec3 warning=PlayerMobSpellWarnings.steer(mob,nav,evasion,previous,mob.getBbWidth()+mob.getDeltaMovement().horizontalDistance());
+        if(warning.lengthSqr()>0 && warning.dot(previous)<=0 && !nav.isDone())nav.stop();
+        if(anchor==null || boundary!=edge || boss.position().distanceToSqr(anchor)>stride*stride) {
+            nav.stop();retry=0;
+        }
+        if(nav.isDone() && mob.tickCount>=retry){
+            anchor=boss.position();boundary=edge;
+            Vec3 dir=edge?nav.contour(boss,previous,-side,stride,true):Vec3.ZERO;
+            if(dir.lengthSqr()==0){
+                Vec3 team=mob.tactics.center();
+                double radius=PlayerMobWandSpellGoal.THREAT_SCAN_RADIUS;
+                Vec3 gap=team.subtract(anchor).multiply(1,0,1);
+                Vec3 center=anchor.add(gap.normalize().scale(Math.min(radius-stride,gap.length()/2)));
+                double orbit=Math.max(stride,radius-center.distanceTo(anchor));
+                dir=heading(mob.position(),center,side,orbit,stride);
+                if(mob.position().distanceTo(team)>radius+stride) {
+                    Vec3 home=team.subtract(mob.position()).multiply(1,0,1).normalize();
+                    dir=dir.add(home.scale(2)).normalize();
+                }
+            }
+            if(warning.lengthSqr()>0 && warning.dot(dir)>=0)dir=dir.add(warning).normalize();
+            if(!route(nav,dir,stride) && !route(nav,dir,stride/2)) {
+                retry=mob.tickCount+PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL;
+                if(mob.tickCount>=reverseAt && route(nav,dir.reverse(),stride)) {
+                    side=-side;reverseAt=mob.tickCount+PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL;retry=0;
+                }
+            }
+        }
+        if(!nav.isDone()) {
+            Path path=nav.getPath();
+            Vec3 next=path.getNextEntityPos(mob);
+            for(int i=path.getNextNodeIndex()+1;i<path.getNodeCount() && next.subtract(mob.position()).dot(previous)<=0;i++)
+                next=path.getEntityPosAtNode(mob,i);
+            mob.getLookControl().setLookAt(next.x,mob.getEyeY(),next.z,30,30);
+        }
+    }
+
+    private boolean route(PlayerMobHazards nav,Vec3 dir,double stride){
+        for(int i=0;i<8;i++) {
+            int turn=(i%2==0?1:-1)*((i+1)/2);
+            Vec3 delta=dir.yRot((float)(turn*Math.PI/8)).scale(stride);
+            if(nav.crosses(delta))continue;
+            BlockPos base=BlockPos.containing(mob.position().add(delta));
+            for(int dy:new int[]{0,1,-1}) {
+                BlockPos pos=base.offset(0,dy,0);
+                if(!mob.level().loadedAndEntityCanStandOn(pos.below(),mob) || !mob.isWithinRestriction(pos))continue;
+                Vec3 end=Vec3.atBottomCenterOf(pos);
+                if(!mob.level().getWorldBorder().isWithinBounds(pos) || nav.unsafe(mob.getBoundingBox().move(end.subtract(mob.position())))
+                        || ServantTeleportHelper.isDangerousBlockLanding(mob.level(),mob,end.x,end.y,end.z))continue;
+                Path path=nav.createPath(pos,0);
+                if(path==null || path.isDone() || !path.canReach() || !safe(nav,path,dir))continue;
+                if(nav.moveTo(path,1.25D)){previous=delta.normalize();return true;}
+            }
+        }
+        return false;
+    }
+
+    private boolean safe(PlayerMobHazards nav,Path path,Vec3 dir){
+        Vec3 prev=mob.position();
+        for(int i=path.getNextNodeIndex();i<path.getNodeCount();i++){
+            Vec3 at=path.getEntityPosAtNode(mob,i);
+            if(Math.abs(at.y-prev.y)>1 || at.subtract(mob.position()).dot(dir)<-mob.getBbWidth()
+                    || nav.unsafe(mob.getBoundingBox().move(at.subtract(mob.position())))
+                    || ServantTeleportHelper.isDangerousBlockLanding(mob.level(),mob,at.x,at.y,at.z))return false;
+            prev=at;
+        }
+        return true;
+    }
+}

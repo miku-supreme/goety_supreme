@@ -76,7 +76,7 @@ public final class PlayerMobServantInventoryScreen extends AbstractContainerScre
         // 原版预览内部使用屏幕坐标和自己的变换栈。
         g.pose().pushPose();g.pose().translate(-leftPos,-topPos,0);
         try{InventoryScreen.renderEntityInInventoryFollowsMouse(g,leftPos+82,topPos+105,27,82-mx,77-my,mob);}finally{g.pose().popPose();}
-        for(int i=0;i<15;i++){
+        for(int i=0;i<PlayerMobServantInventoryMenu.ARCANE_STORAGE_SIZE;i++){
             int x=STORAGE_X+i%5*18,y=STORAGE_Y+i/5*18;box(g,x-1,y-1,18,18);
             if(i>=menu.getStorageSize()){
                 g.fill(x,y,x+16,y+16,0xff686868);g.blit(LOCK,x,y,0,0,16,16,16,16);hit(x,y,16,16,-1,"使用奥术卷轴解锁这五格");

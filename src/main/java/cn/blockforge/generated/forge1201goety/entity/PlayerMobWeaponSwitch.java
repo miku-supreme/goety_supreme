@@ -22,6 +22,7 @@ final class PlayerMobWeaponSwitch {
     private ItemStack borrowed = ItemStack.EMPTY;
     private boolean wasExternal;
     private int stowedSlot = -1;
+    private int review;
 
     PlayerMobWeaponSwitch(PlayerMobServant mob) {
         this.mob = mob;
@@ -33,23 +34,36 @@ final class PlayerMobWeaponSwitch {
         boolean valid = target != null && target.isAlive() && mob.isValidCombatTargetForGoal(target);
         if (valid && mob.tactics.profile().caster()) return;
         ItemStack held = mob.getMainHandItem();
-        if (valid && mob.tactics.profile().support() && !mob.tactics.front() && ranged(held)
+        boolean kite = valid && mob.tactics.kiting();
+        if (kite && mob.isUsingItem() && ranged(mob.getUseItem())) {
+            mob.stopUsingItem();
+            mob.setChargingCrossbow(false);
+        }
+        if (!kite && valid && mob.tactics.profile().support() && !mob.tactics.front() && ranged(held)
                 && mob.distanceToSqr(target)<=ENGAGE_RANGE*ENGAGE_RANGE && mob.supportCanRepel(target))return;
         boolean cover = valid && mob.getNavigation() instanceof cn.blockforge.generated.goetysupreme.ai.PlayerMobHazards hazards
                 && hazards.preferRange(target);
-        boolean front = valid && !cover && mob.tactics.front();
+        boolean pressure=valid && mob.tactics.striker() && mob.distanceToSqr(target)>(ranged(held)?ENGAGE_RANGE*ENGAGE_RANGE:LEASH_RANGE*LEASH_RANGE) && mob.getSensing().hasLineOfSight(target);
+        boolean front = kite || valid && !cover && !pressure && mob.tactics.front();
         boolean close = front || valid && !cover && mob.distanceToSqr(target) <= ENGAGE_RANGE * ENGAGE_RANGE
                 && mob.getSensing().hasLineOfSight(target);
         boolean crowd = close && !held.is(ItemTags.SWORDS) && (held.is(ItemTags.AXES) || ranged(held))
                 && bestSword() >= 0 && surrounded(target);
         if (stowedSlot >= 0) {
+            if(ranged(stowed) && ranged(borrowed)){
+                if(!valid || close || held!=borrowed || held.isEmpty())restore();
+                else if(!mob.isUsingItem() && mob.tickCount>=review)reevaluate(held,target);
+                return;
+            }
             boolean crowdSword = borrowed.is(ItemTags.SWORDS) && (stowed.is(ItemTags.AXES) || PlayerMobServant.isTridentLike(stowed));
             boolean change = !valid || (crowdSword ? !close || !surrounded(target)
-                    : PlayerMobServant.isMeleeWeapon(stowed) ? close : cover || !front && mob.distanceToSqr(target) > LEASH_RANGE * LEASH_RANGE);
+                    : PlayerMobServant.isMeleeWeapon(stowed) ? close : !kite && (cover || !front && mob.distanceToSqr(target) > LEASH_RANGE * LEASH_RANGE));
             if (!mob.isAlive() || mob.isNoAi() || change || held != borrowed || held.isEmpty()) {
                 restore();
             } else if (crowd && held.is(ItemTags.AXES)) {
                 restore();
+            } else if(ranged(held) && !close && !mob.isUsingItem() && mob.tickCount>=review){
+                reevaluate(held,target);
             }
             return;
         }
@@ -60,6 +74,11 @@ final class PlayerMobWeaponSwitch {
         }
         SimpleContainer storage = mob.getServantStorage();
         int size = Math.min(mob.getActiveStorageSize(), storage.getContainerSize());
+
+        if(!close && ranged(held) && (!mob.isUsingItem() || mob.isUsingTridentAim()) && mob.tickCount>=review){
+            reevaluate(held,target);
+            return;
+        }
 
         if (crowd) {
             int sword = bestSword();
@@ -73,7 +92,7 @@ final class PlayerMobWeaponSwitch {
         if (!front && PlayerMobServant.isMeleeWeapon(held)
                 && (cover || mob.distanceToSqr(target) > LEASH_RANGE * LEASH_RANGE)
                 && mob.getSensing().hasLineOfSight(target)) {
-            int slot = findBestRangedSlot(storage, size);
+            int slot = findBestRangedSlot(storage, size,new PlayerMobRangedWeaponEvaluator(mob,target),null);
             if (slot >= 0) borrow(storage, slot, held);
             return;
         }
@@ -132,17 +151,32 @@ final class PlayerMobWeaponSwitch {
                 || PlayerMobServant.isTridentLike(stack);
     }
 
-    private int findBestRangedSlot(SimpleContainer storage, int size) {
+    private void reevaluate(ItemStack held,LivingEntity target){
+        review=mob.tickCount+20;
+        SimpleContainer storage=mob.getServantStorage();
+        var evaluator=new PlayerMobRangedWeaponEvaluator(mob,target);
+        int slot=findBestRangedSlot(storage,mob.getActiveStorageSize(),evaluator,evaluator.score(held));
+        if(slot<0)return;
+        if(stowedSlot<0)borrow(storage,slot,held);
+        else if(slot==stowedSlot)restore();
+        else if(held==borrowed && storage.getItem(stowedSlot)==stowed){
+            borrowed=storage.getItem(slot);
+            storage.setItem(slot,held);
+            mob.setItemSlot(EquipmentSlot.MAINHAND,borrowed);
+            mob.markEquipDropOnDeath(EquipmentSlot.MAINHAND);
+        }
+    }
+
+    private int findBestRangedSlot(SimpleContainer storage, int size,PlayerMobRangedWeaponEvaluator evaluator,PlayerMobRangedWeaponEvaluator.Score bestScore) {
         int best = -1;
-        double bestScore = Double.NEGATIVE_INFINITY;
         for (int i = 0; i < size; i++) {
             ItemStack candidate = storage.getItem(i);
             int weaponClass = PlayerMobServantGoals.PlayerMobPickupGoal.weaponClassOf(candidate);
             if (weaponClass != 1 && weaponClass != 2 && weaponClass != 3) {
                 continue;
             }
-            double score = PlayerMobServantGoals.PlayerMobPickupGoal.weaponScore(candidate);
-            if (score > bestScore) {
+            var score = evaluator.score(candidate);
+            if (bestScore==null || score.compareTo(bestScore)>0) {
                 bestScore = score;
                 best = i;
             }
@@ -197,7 +231,7 @@ final class PlayerMobWeaponSwitch {
                 || slot >= Math.min(mob.getActiveStorageSize(), storage.getContainerSize())
                 || !(mob.getMainHandItem().is(ItemTags.SWORDS) && storage.getItem(slot).is(ItemTags.AXES)
                     || PlayerMobServant.isMeleeWeapon(mob.getMainHandItem()) && ranged(storage.getItem(slot))
-                    || ranged(mob.getMainHandItem()) && PlayerMobServant.isMeleeWeapon(storage.getItem(slot)))) {
+                    || ranged(mob.getMainHandItem()) && (ranged(storage.getItem(slot)) || PlayerMobServant.isMeleeWeapon(storage.getItem(slot))))) {
             return;
         }
         stowedSlot = slot;

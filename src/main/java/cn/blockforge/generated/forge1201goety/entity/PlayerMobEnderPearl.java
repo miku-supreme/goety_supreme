@@ -16,6 +16,59 @@ import cn.blockforge.generated.goetysupreme.config.PlayerMobServantConfig;
 import cn.blockforge.generated.goetysupreme.util.BallisticAim;
 
 final class PlayerMobEnderPearl {
+    private ServantThrownEnderpearl flying;
+
+    boolean flying() {
+        if(flying!=null && (flying.isRemoved() || flying.level()!=mob.level()))flying=null;
+        return flying!=null;
+    }
+
+    boolean launch(ServantThrownEnderpearl pearl) {
+        if(flying() || mob.enderPearlCooldown>0 || !mob.level().addFreshEntity(pearl))return false;
+        flying=pearl;
+        return true;
+    }
+
+    boolean canSurviveLanding() {
+        return mob.getHealth()+mob.getAbsorptionAmount()>PlayerMobArmor.estimate(mob,mob.damageSources().fall(),
+                PlayerMobServantConfig.ENDER_PEARL_DAMAGE.get().floatValue());
+    }
+
+    // 沿原有侧后/侧向撤离方向选落点；掠过墙壁、落入危险区或贴向追兵时换点。
+    boolean retreat(Vec3 dir,double travel,@Nullable LivingEntity threat) {
+        if(mob.enderPearlCooldown>0 || flying() || findEnderPearlStack()==null
+                || !canSurviveLanding())return false;
+        Vec3 origin=mob.position();
+        for(double radius=travel;radius>=PlayerMobServant.HAZARD_ESCAPE_MIN_RADIUS;radius-=2.0D){
+            for(int i=0;i<16;i++) {
+                int turn=(i%2==0?1:-1)*((i+1)/2);
+                Vec3 offset=dir.yRot((float)(turn*Math.PI/8)).scale(radius);
+                if(offset.dot(dir)<0)continue;
+                Vec3 point=origin.add(offset);
+                if(threat!=null && point.distanceToSqr(threat.position())<origin.distanceToSqr(threat.position()))continue;
+                if(!mob.level().hasChunkAt(BlockPos.containing(point)))continue;
+                Vec3 spot=findStandableSpot(point.x,point.z,point.y);
+                if(spot==null || !mob.level().getWorldBorder().isWithinBounds(BlockPos.containing(spot)))continue;
+                if(mob.nearbyAttackers(16).stream().anyMatch(e->e.distanceToSqr(spot)<=mob.meleeAttackReachSqr()))continue;
+                if(mob.throwEnderPearlToSpot(spot)>0)return true;
+            }
+        }
+        return false;
+    }
+
+    boolean clearArc(Vec3 pos, BallisticAim.Solution aim, Vec3 landing) {
+        Vec3 velocity=aim.velocity();
+        for(int tick=0;tick<aim.ticks();tick++) {
+            Vec3 end=pos.add(velocity);
+            var hit=mob.level().clip(new net.minecraft.world.level.ClipContext(pos,end,
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,mob));
+            if(hit.getType()!=net.minecraft.world.phys.HitResult.Type.MISS)
+                return hit.getLocation().distanceTo(landing)<=mob.getBbWidth();
+            pos=end;
+            velocity=velocity.scale(PlayerMobServant.ENDER_PEARL_DRAG).add(0,-PlayerMobServant.ENDER_PEARL_GRAVITY,0);
+        }
+        return pos.distanceTo(landing)<=PlayerMobServant.ENDER_PEARL_LANDING_RADIUS;
+    }
 
     private final PlayerMobServant mob;
 
@@ -24,7 +77,8 @@ final class PlayerMobEnderPearl {
     }
 
     boolean isEnderPearlEngagement() {
-        if (this.mob.level().isClientSide || this.mob.enderPearlCooldown > 0) {
+        if (this.mob.level().isClientSide || this.mob.enderPearlCooldown > 0 || flying() || mob.tactics.kiting() || mob.tactics.retreating()
+                || mob.isUnderFocusFire() || mob.tactics.recovering() || !canSurviveLanding()) {
             return false;
         }
         LivingEntity target = this.mob.getTarget();
@@ -41,6 +95,7 @@ final class PlayerMobEnderPearl {
         if (this.mob.isWandCasterSetup()) {
             return false;
         }
+        if(mob.tactics.profile().ranged() && mob.hasLineOfSight(target))return false;
         return findEnderPearlStack() != null;
     }
 
@@ -57,7 +112,7 @@ final class PlayerMobEnderPearl {
         if (this.mob.getOffhandItem().is(Items.ENDER_PEARL)) {
             return this.mob.getOffhandItem();
         }
-        for (int i = 0; i < this.mob.servantStorage.getContainerSize(); i++) {
+        for (int i = 0; i < this.mob.getActiveStorageSize(); i++) {
             ItemStack stack = this.mob.servantStorage.getItem(i);
             if (stack.is(Items.ENDER_PEARL)) {
                 return stack;
@@ -67,7 +122,7 @@ final class PlayerMobEnderPearl {
     }
 
     boolean throwEnderPearlAt(LivingEntity target) {
-        if (this.mob.level().isClientSide || target == null || !target.isAlive()) {
+        if (this.mob.level().isClientSide || target == null || !target.isAlive() || !isEnderPearlEngagement()) {
             return false;
         }
         ItemStack source = findEnderPearlStack();
@@ -105,9 +160,9 @@ final class PlayerMobEnderPearl {
         pearl.setPearlLanding(landing);
         pearl.setPos(from.x, from.y, from.z);
         pearl.shoot(shot.x, shot.y, shot.z, (float) shot.length(), 0.0F);
+        if(!launch(pearl))return false;
         this.mob.playSound(SoundEvents.ENDER_PEARL_THROW, 0.5F,
                 0.4F / (this.mob.getRandom().nextFloat() * 0.4F + 0.8F));
-        this.mob.level().addFreshEntity(pearl);
         source.shrink(1);
         this.mob.swing(InteractionHand.MAIN_HAND);
         this.mob.servantFood.addExhaustion(0.1F);

@@ -20,14 +20,15 @@ final class PlayerMobCombatMovement {
     }
 
     Vec3 choose(PlayerMobServant mob,PlayerMobHazards nav,boolean peripheral) {
-        if(!mob.isEffectiveAi() || mob.isPassenger() || !mob.onGround() || mob.meleeTiming.waiting() || nav.trapped()) {
+        if(!mob.isEffectiveAi() || mob.isPassenger() || !mob.onGround() || mob.meleeTiming.waiting() || nav.trapped()
+                || mob.tactics.onCircuit() || mob.tactics.retreating() || mob.recoveryActive() && (mob.isUsingItem() || mob.isCastingWand())) {
             previous=Vec3.ZERO;return Vec3.ZERO;
         }
         LivingEntity target=mob.getTarget();
-        boolean locked=target!=null && mob.tactics.locked(target);
+        boolean locked=target!=null && (mob.tactics.locked(target) || mob.tactics.kiting());
         boolean orbit=target!=null && target.isAlive() && !mob.tactics.profile().caster()
-                && !mob.isCastingWand() && !mob.fleeEatActive && !mob.isStaying() && !mob.isCommanded()
-                && mob.isFocusFireEscapeReady() && mob.hasLineOfSight(target) && (locked || peripheral);
+                && !mob.isCastingWand() && !mob.fleeEatActive && !mob.isStaying() && (!mob.isCommanded() || mob.getPriorityTarget()==target)
+                && mob.hasLineOfSight(target) && (locked || peripheral);
         double step=mob.getBbWidth()+mob.getDeltaMovement().horizontalDistance()+mob.getAttributeValue(Attributes.MOVEMENT_SPEED);
         Vec3 desired=Vec3.ZERO;
         boolean boundary=orbit && nav.needsStance(target);

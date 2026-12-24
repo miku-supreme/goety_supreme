@@ -82,7 +82,8 @@ public final class PlayerMobThrowAttackGoal extends Goal {
         boolean canSee = mob.getSensing().hasLineOfSight(target);
         seeTime = canSee ? seeTime + 1 : 0;
         double distanceSqr = mob.distanceToSqr(target);
-        mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
+        if (mob.tactics.kiting()) return;
+        boolean facing = PlayerMobRangedAim.track(mob,target);
 
         boolean ready = mob.hasThrowSolution(target);
         if (!ready && mob.approachForPotion(target) && distanceSqr >= ESCAPE_RANGE_SQR) {
@@ -96,7 +97,7 @@ public final class PlayerMobThrowAttackGoal extends Goal {
         if (throwCooldown > 0) {
             throwCooldown--;
         }
-        if (canSee && ready && throwCooldown <= 0 && distanceSqr <= MAX_THROW_RANGE_SQR) {
+        if (facing && canSee && ready && throwCooldown <= 0 && distanceSqr <= MAX_THROW_RANGE_SQR) {
             if (mob.performThrowAttack(target)) {
                 throwCooldown = THROW_INTERVAL_TICKS;
             } else {

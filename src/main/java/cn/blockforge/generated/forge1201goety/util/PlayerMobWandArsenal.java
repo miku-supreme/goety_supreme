@@ -39,7 +39,7 @@ public final class PlayerMobWandArsenal {
         addWand(result, mob.getMainHandItem());
         addWand(result, mob.getOffhandItem());
         var storage = mob.getServantStorage();
-        for (int i = 0; i < storage.getContainerSize(); i++) {
+        for (int i = 0; i < mob.getActiveStorageSize(); i++) {
             addWand(result, storage.getItem(i));
         }
         return result;
@@ -174,7 +174,7 @@ public final class PlayerMobWandArsenal {
     private static boolean equipWandTo(PlayerMobServant mob, ItemStack want, EquipmentSlot target) {
         var storage = mob.getServantStorage();
         int slot = -1;
-        for (int i = 0; i < storage.getContainerSize(); i++) {
+        for (int i = 0; i < mob.getActiveStorageSize(); i++) {
             ItemStack stack = storage.getItem(i);
             if (stack != null && !stack.isEmpty() && ItemStack.isSameItemSameTags(stack, want)) {
                 slot = i;

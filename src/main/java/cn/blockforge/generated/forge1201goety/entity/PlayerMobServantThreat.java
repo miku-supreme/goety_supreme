@@ -14,7 +14,8 @@ import net.minecraft.world.phys.AABB;
 final class PlayerMobServantThreat {
 
     private static final int FOCUS_FIRE_LONG_WINDOW_TICKS = 40;
-    private static final float PANIC_ESCAPE_HP_FRACTION = 0.25F;
+    private final PlayerMobRisk risk=new PlayerMobRisk();
+    int danger(){return risk.level(mob.tickCount,mob.getMaxHealth(),mob.getHealth()+mob.getAbsorptionAmount());}
     private static final int FOCUS_FIRE_COOLDOWN_TICKS = 60;
     private static final int PARTING_SHOT_COOLDOWN_TICKS = 40;
     private static final double ATTACKER_SCAN_RADIUS = 16.0D;
@@ -100,10 +101,9 @@ final class PlayerMobServantThreat {
     }
 
     void recordHurt(float damage) {
+        if(damage<=0)return;
+        risk.add(mob.tickCount,damage);
         mob.recentHurtTicks.addLast(mob.tickCount);
-        if (damage > 0.0F) {
-            mob.hurtDamageSinceEscape += damage;
-        }
         this.pruneHurtTicks();
     }
 
@@ -115,12 +115,11 @@ final class PlayerMobServantThreat {
     }
 
     public boolean isUnderFocusFire() {
-        return this.isUnderPanicEscape() || this.hurtCountWithin(FOCUS_FIRE_LONG_WINDOW_TICKS) >= 4;
+        return danger()>=2;
     }
 
     public boolean isUnderPanicEscape() {
-        return !mob.panicEscapeLatched
-                && mob.hurtDamageSinceEscape >= mob.getMaxHealth() * PANIC_ESCAPE_HP_FRACTION;
+        return danger()==3;
     }
 
     /**
@@ -145,10 +144,9 @@ final class PlayerMobServantThreat {
     }
 
     public void markFocusFireEscaped() {
-        mob.panicEscapeLatched = mob.hurtDamageSinceEscape >= mob.getMaxHealth() * PANIC_ESCAPE_HP_FRACTION;
+        risk.clear();
         mob.focusFireEscapeCooldown = FOCUS_FIRE_COOLDOWN_TICKS;
         mob.recentHurtTicks.clear();
-        mob.hurtDamageSinceEscape = 0.0F;
     }
 
     public boolean isPartingShotReady() {

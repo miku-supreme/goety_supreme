@@ -77,7 +77,7 @@ final class PlayerMobServantStorage {
             return;
         }
         int eggSlot = -1;
-        for (int i = 0; i < mob.servantStorage.getContainerSize(); i++) {
+        for (int i = 0; i < getActiveStorageSize(); i++) {
             if (mob.servantStorage.getItem(i).is(ModItems.WARTFUL_EGG.get())) {
                 eggSlot = i;
                 break;
@@ -207,7 +207,7 @@ final class PlayerMobServantStorage {
             return;
         }
         int slot = -1;
-        for (int i = 0; i < mob.servantStorage.getContainerSize(); i++) {
+        for (int i = 0; i < getActiveStorageSize(); i++) {
             if (mob.isThrowableStack(mob.servantStorage.getItem(i))
                     && !(mob.servantStorage.getItem(i).getItem() instanceof net.minecraft.world.item.ThrowablePotionItem)) {
                 slot = i;
@@ -284,7 +284,7 @@ final class PlayerMobServantStorage {
     }
 
     int findStorageIndex(Predicate<ItemStack> predicate) {
-        for (int i = 0; i < mob.servantStorage.getContainerSize(); i++) {
+        for (int i = 0; i < getActiveStorageSize(); i++) {
             if (predicate.test(mob.servantStorage.getItem(i))) {
                 return i;
             }

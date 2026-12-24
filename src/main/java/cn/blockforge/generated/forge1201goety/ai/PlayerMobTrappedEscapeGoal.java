@@ -10,6 +10,9 @@ public final class PlayerMobTrappedEscapeGoal extends Goal {
 
     private int settleTicks;
 
+    @Override
+    public boolean requiresUpdateEveryTick() { return true; }
+
     private boolean escapingFire() {
         return mob.getNavigation() instanceof PlayerMobHazards nav && nav.escape.update();
     }
@@ -54,10 +57,14 @@ public final class PlayerMobTrappedEscapeGoal extends Goal {
                 && mob.getMoveControl() instanceof PlayerMobStrafeMoveControl control) {
             nav.stop();
             mob.stopShieldGuard();
+            if (mob.isUsingItem() && cn.blockforge.generated.goetysupreme.entity.PlayerMobCombatProfile.ranged(mob.getUseItem())) {
+                mob.stopUsingItem();
+                mob.setChargingCrossbow(false);
+            }
+            mob.updateCombatCrouch(null);
             mob.setCombatChaseSprint(true);
             if (nav.escape.landing()!=null && mob.isHazardEscapeReady()) {
-                settleTicks=mob.tryEscapeDisplacement(nav.escape.landing());
-                if (settleTicks>0) return;
+                if (mob.tryEscapeDisplacement(nav.escape.landing())>0 && !mob.pearlFlying()) return;
             }
             control.fireEscape(nav.escape.direction());
             return;

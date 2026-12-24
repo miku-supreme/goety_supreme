@@ -59,12 +59,12 @@ final class PlayerMobPotions {
     private boolean available() {
         return !mob.level().isClientSide && !mob.eatingBite && !mob.fleeEatActive && !mob.isCastingWand()
                 && !mob.healInterlude && !mob.weakeningInterlude
-                && !mob.isWandCasterSetup() && !mob.isTwoHandedBlockConfiguration()
-                && (!mob.isUsingItem() || mob.isUsingShield());
+                && (mob.recoveryActive() || !mob.isWandCasterSetup() && !mob.isTwoHandedBlockConfiguration())
+                && (!mob.isUsingItem() || mob.isUsingShield() || mob.recoveryActive() && PlayerMobCombatProfile.ranged(mob.getUseItem()));
     }
     private boolean freeHand() {
         ItemStack off = mob.getOffhandItem();
-        return off.isEmpty() || (!RingServantGear.isRingGear(off) && (PlayerMobServant.isShieldItem(off) || mob.isThrowableStack(off)));
+        return off.isEmpty() || (!RingServantGear.isRingGear(off) && (mob.recoveryActive() || PlayerMobServant.isShieldItem(off) || mob.isThrowableStack(off)));
     }
     InteractionHand equip(int slot) {
         if (slot == NONE || !available() || lastBlock == mob.tickCount) return null;
@@ -101,6 +101,28 @@ final class PlayerMobPotions {
     }
     private static boolean instantHeal(MobEffect effect, LivingEntity e) {
         return effect == (e.isInvertedHealAndHarm() ? MobEffects.HARM : MobEffects.HEAL);
+    }
+    private int strength(ItemStack s){
+        if(s.isEmpty() || !(s.getItem() instanceof PotionItem))return -1;
+        var effects=PotionUtils.getMobEffects(s);
+        if(!useful(effects,mob,true))return -1;
+        return effects.stream().filter(e->instantHeal(e.getEffect(),mob)).mapToInt(MobEffectInstance::getAmplifier).max().orElse(-1);
+    }
+    // 只允许花掉储备以外的瓶子；至少留下同等或更高强度的药。
+    private boolean expendable(ItemStack candidate,LivingEntity target,boolean rescue){
+        if(target==mob)return true;
+        int power=strength(candidate);
+        if(power<0)return true;
+        int count=0;
+        for(int i=MAIN;i<mob.getActiveStorageSize();i++){
+            ItemStack s=stack(i);
+            if(strength(s)>=power)count+=s.getCount();
+        }
+        return count>(rescue?1:2);
+    }
+    boolean canRescueSelf(){
+        return !busy() && !mob.eatingBite && !mob.healingCast() && ready(true,false)
+                && lastBlock!=mob.tickCount && treatment(mob)!=null;
     }
     private static boolean harms(MobEffect effect, LivingEntity e) {
         if (effect == MobEffects.HEAL || effect == MobEffects.HARM) return !instantHeal(effect,e);
@@ -188,7 +210,7 @@ final class PlayerMobPotions {
     boolean launch(LivingEntity target, InteractionHand hand, boolean rescue) {
         ItemStack stack = mob.getItemInHand(hand);
         boolean cloud=stack.getItem() instanceof LingeringPotionItem;
-        if (!ready(rescue,cloud) || !(stack.getItem() instanceof ThrowablePotionItem) || !target.isAlive() || rescue != ally(target)
+        if (!ready(rescue,cloud) || mob.recoveryActive() && target!=mob || !expendable(stack,target,rescue) || !(stack.getItem() instanceof ThrowablePotionItem) || !target.isAlive() || rescue != ally(target)
                 || !useful(PotionUtils.getMobEffects(stack),target,rescue)) return false;
         var bottle = new ThrownPotion(mob.level(),mob);
         bottle.setItem(stack.copyWithCount(1));
@@ -205,7 +227,7 @@ final class PlayerMobPotions {
     int attackSlot(LivingEntity target) {
         if (checked == mob.tickCount && checkedTarget == target) return attack;
         checked = mob.tickCount; checkedTarget = target; attack = NONE; needsApproach = false;
-        if (target == null || !target.isAlive() || !available() || busy() || ally(target)) return NONE;
+        if (target == null || !target.isAlive() || !available() || busy() || ally(target) || mob.recoveryActive()) return NONE;
         boolean main = mob.isThrowableStack(mob.getMainHandItem());
         if (!main && !mob.getMainHandItem().isEmpty() && !PlayerMobWeapons.isThrowMeleeWeapon(mob.getMainHandItem())) return NONE;
         boolean swap = freeHand();
@@ -220,7 +242,7 @@ final class PlayerMobPotions {
                 continue;
             }
             boolean cloud = s.getItem() instanceof LingeringPotionItem;
-            if (!ready(false,cloud) || !useful(PotionUtils.getMobEffects(s),target,false)) continue;
+            if (!ready(false,cloud) || !expendable(s,target,false) || !useful(PotionUtils.getMobEffects(s),target,false)) continue;
             needsApproach = true;
             if (ItemStack.isSameItemSameTags(s,cloud ? testedCloud : testedSplash)) continue;
             if (cloud) testedCloud=s; else testedSplash=s;
@@ -240,16 +262,21 @@ final class PlayerMobPotions {
             boolean drink=s.is(Items.POTION);
             if (drink ? !self || s.getCount()!=1 : !(s.getItem() instanceof ThrowablePotionItem)) continue;
             var effects=PotionUtils.getMobEffects(s);
-            if (!useful(effects,patient,true)) continue;
+            if (!useful(effects,patient,true) || !expendable(s,patient,true)) continue;
             if (!drink && !reaches(patient,s,aim(patient,s.getItem() instanceof LingeringPotionItem))) continue;
             Treatment found = new Treatment(i,patient,drink);
-            if (effects.stream().anyMatch(e->instantHeal(e.getEffect(),patient))) return found;
+            if (effects.stream().anyMatch(e->instantHeal(e.getEffect(),patient))) {
+                if(!self)return found;
+                if(best==null || strength(s)>strength(stack(best.slot)))best=found;
+            }
             if (best==null) best=found;
         }
         return best;
     }
     private Treatment choose() {
-        if (!available() || busy() || !ready(true,false) || mob.eatRestartCooldown>0 || lastBlock==mob.tickCount) return null;
+        if (!available() || busy() || !ready(true,false) || lastBlock==mob.tickCount || mob.isUnderPanicEscape()) return null;
+        if(mob.recoveryActive())return mob.hasCastableHeal()?null:treatment(mob);
+        if(mob.eatRestartCooldown>0)return null;
         LivingEntity enemy=mob.getTarget();
         if (enemy!=null && enemy.isAlive() && PlayerMobMeleeAttackGoal.gapDistanceSqr(mob,enemy)<=mob.meleeAttackReachSqr()) return null;
         boolean any=false;
@@ -287,7 +314,7 @@ final class PlayerMobPotions {
         Rescue(PlayerMobServant servant) { mob=servant;setFlags(EnumSet.of(Flag.MOVE,Flag.LOOK)); }
         @Override public boolean canUse() { plan=mob.potions.choose();return plan!=null; }
         @Override public boolean canContinueToUse() {
-            return drinking!=null && mob.isUsingItem() && mob.getUseItem()==drinking && mob.getItemInHand(hand)==drinking;
+            return !mob.isUnderPanicEscape() && drinking!=null && mob.isUsingItem() && mob.getUseItem()==drinking && mob.getItemInHand(hand)==drinking;
         }
         @Override public void start() {
             var p=mob.potions;

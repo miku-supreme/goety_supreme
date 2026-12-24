@@ -15,6 +15,8 @@ public abstract class MaxNecromancerRitualMixin {
     @ModifyVariable(method="finish",at=@At("STORE"),ordinal=0,remap=false)
     private Entity supreme$promote(Entity result){
         if(result==null)return null;
+        if((Object)this instanceof cn.blockforge.generated.goetysupreme.entity.NamelessWitherRitual ritual
+                && result instanceof cn.blockforge.generated.goetysupreme.entity.NamelessWither wither)ritual.recordConversion(wither);
         var recipe=((ConvertRitual)(Object)this).getRecipe();
         if(!SupremeRituals.MAX_NECROMANCER.getId().equals(recipe.getRitualType())
                 || result.getType()!=recipe.getEntityToConvertInto())return result;

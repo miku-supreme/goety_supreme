@@ -1,0 +1,10 @@
+{
+  "advancement":"goety_supreme:read_interdimensional_scroll",
+  "name":"监狱警卫","icon":"goety_supreme:prison_steel_block","category":"goety:supreme/servants",
+  "pages":[
+    {"type":"patchouli:text","text":"你意识到监狱钢似乎并不只是复合金属那么简单，他锻造出的傀儡拥有操控被击倒敌人的能力，并且监狱僵尸的身体机能也异于常人或许它们也可运用在其他仆从身上。凭借着卷轴中模糊的记载以及对灾厄村民们盔甲的参考你制造出了监狱警卫。"},
+    {"type":"patchouli:entity","entity":"goety_supreme:prison_guard"},
+    {"type":"patchouli:text","text":"这些持械的暴徒拥有和监狱傀儡类似的转化能力，他们能够当场控制住敌人，但他们只能控制较弱的生物。接受了监狱钢身体改造的他们也能将这种生物金属传播给部分生物，并将他们改造为监狱生物，并且警卫可以用手中的金属棍棒‘鼓舞’他的下属们更加卖力的战斗。"},
+    {"type":"goety:ritual","recipe":"goety_supreme:ritual_convert_prison_guard"}
+  ]
+}

@@ -64,6 +64,7 @@ public final class ServantLimits {
         if (type == ModEntityTypes.MAGMA_GOLEM.get()) {
             return ServantCapConfig.MAGMA_GOLEM.get();
         }
+        if (type == ModEntityTypes.PRISON_GUARD.get()) return ServantCapConfig.PRISON_GUARD.get();
         if (type == ModEntityTypes.PRISON_GOLEM.get()) {
             return ServantCapConfig.PRISON_GOLEM.get();
         }

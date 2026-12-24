@@ -286,7 +286,7 @@ public final class PlayerMobWandCasting {
         }
 
         var storage = mob.getServantStorage();
-        for (int i = 0; i < storage.getContainerSize(); i++) {
+        for (int i = 0; i < mob.getActiveStorageSize(); i++) {
             int slot = i;
             ItemStack stack = storage.getItem(slot);
             if (addFocus(entries, stack, FocusSource.of(() -> storage.getItem(slot),
@@ -475,14 +475,14 @@ public final class PlayerMobWandCasting {
     }
 
     public static boolean selfHealNeeded(PlayerMobServant mob) {
-        return mob.getHealth() < mob.getMaxHealth() * SELF_HEAL_RATIO;
+        return mob.recoveryActive() || mob.getHealth() < mob.getMaxHealth() * SELF_HEAL_RATIO;
     }
 
     public static boolean healNeeded(PlayerMobServant mob, FocusEntry entry) {
         if (entry == null) {
             return false;
         }
-        if (mob.getHealth() < mob.getMaxHealth() * SELF_HEAL_RATIO) {
+        if (selfHealNeeded(mob)) {
             return true;
         }
         return allyHealNeeded(mob, entry);

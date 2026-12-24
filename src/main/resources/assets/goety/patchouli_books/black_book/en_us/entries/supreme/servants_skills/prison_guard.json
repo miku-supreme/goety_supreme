@@ -1,0 +1,8 @@
+{
+  "advancement":"goety_supreme:read_interdimensional_scroll","name":"Prison Guard","icon":"goety_supreme:prison_steel_block","category":"goety:supreme/servants_skills",
+  "pages":[
+    {"type":"patchouli:text","text":"48 health, 15 armor, 6 toughness, 100%% knockback resistance, 0.33 speed. Limit: 16.$(br)$(l)Baton$(): Deals 9 physical damage in a 2-block-long, 3-block-wide arc ahead and inflicts Slowness I for 5 seconds."},
+    {"type":"patchouli:text","text":"$(l)Whistle$() (20s cooldown): Rallies allies within 8 blocks and grants Speed II and Strength I for 20s. Prison units, including the guard, get Speed II and Rallied II for 28s instead."},
+    {"type":"patchouli:text","text":"$(l)Capture$(): Kills with less than 35 maximum health have a 20%% chance to become the guard's servants at 25%% health if a variant exists. Prison variants take priority. Binding a Mobile Prison with a Waystone changes only the destination."}
+  ]
+}

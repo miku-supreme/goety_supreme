@@ -21,11 +21,12 @@ public final class PlayerMobStrafeMoveControl extends MoveControl {
         boolean outside=peripheral;
         peripheral=false;
         if (exit != null) {
-            var next=mob.position().add(exit.scale(mob.getBbWidth()));
+            var next=mob.position().add(exit);
+            if(exit.y>mob.maxUpStep() && mob.onGround())mob.getJumpControl().jump();
             exit=null;
             mob.getLookControl().setLookAt(next.x,mob.getEyeY(),next.z,30,30);
             mob.setXxa(0);
-            setWantedPosition(next.x,next.y,next.z,1.0D);
+            setWantedPosition(next.x,next.y,next.z,cn.blockforge.generated.goetysupreme.entity.PlayerMobServant.HAZARD_RUN_SPEED);
             super.tick();
             return;
         }

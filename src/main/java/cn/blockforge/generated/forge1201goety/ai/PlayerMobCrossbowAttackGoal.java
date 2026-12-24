@@ -85,7 +85,15 @@ public final class PlayerMobCrossbowAttackGoal extends Goal {
     @Override
     public void tick() {
         LivingEntity target = mob.getTarget();
-        if (target == null) {
+        if (target == null || !isHoldingCrossbow()) {
+            return;
+        }
+        if (mob.tactics.kiting()) {
+            if (state==State.CHARGING) {
+                mob.stopUsingItem();
+                mob.setChargingCrossbow(false);
+                state=State.UNCHARGED;
+            }
             return;
         }
 
@@ -111,7 +119,7 @@ public final class PlayerMobCrossbowAttackGoal extends Goal {
             mob.getNavigation().stop();
             mob.setCombatChaseSprint(false);
         }
-        mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
+        boolean facing = PlayerMobRangedAim.track(mob,target);
 
         switch (state) {
             case UNCHARGED -> {
@@ -164,7 +172,7 @@ public final class PlayerMobCrossbowAttackGoal extends Goal {
                     state = State.UNCHARGED;
                     return;
                 }
-                if (!canSee) {
+                if (!canSee || !facing) {
                     return;
                 }
                 ItemStack crossbow = mob.getMainHandItem();

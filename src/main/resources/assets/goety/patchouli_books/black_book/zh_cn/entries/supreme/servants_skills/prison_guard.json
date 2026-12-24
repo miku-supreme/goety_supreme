@@ -1,0 +1,7 @@
+{
+  "advancement":"goety_supreme:read_interdimensional_scroll","name":"监狱警卫","icon":"goety_supreme:prison_steel_block","category":"goety:supreme/servants_skills",
+  "pages":[
+    {"type":"patchouli:text","text":"生命48，护甲15，韧性6，击退抗性100%%，移速0.33。限量16名。$(br)$(l)警棍$()：攻击前方长2格、宽3格的敌人，造成9点物理伤害，附加5秒缓慢Ⅰ。$(br)$(l)吹哨$()：冷却20秒。召集8格内友军，赋予20秒迅捷Ⅱ、力量Ⅰ；监狱系列（含自身）改为28秒迅捷Ⅱ、斗志Ⅱ。"},
+    {"type":"patchouli:text","text":"$(l)转化$()：击杀最大生命值低于35且有对应仆从的敌人时，20%%概率原地转化，优先监狱变种。新仆从以警卫为主人，保留25%%生命。$(br)用记录了机动监狱的路石绑定后，转化位置改为监狱内，其他规则不变。"}
+  ]
+}

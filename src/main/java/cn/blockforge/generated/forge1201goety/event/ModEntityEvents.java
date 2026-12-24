@@ -61,6 +61,7 @@ public final class ModEntityEvents {
         event.put(ModEntityTypes.FURNACE_GOLEM.get(), FurnaceGolem.registerAttributes().build());
         event.put(ModEntityTypes.MAGMA_GOLEM.get(), MagmaGolem.registerAttributes().build());
         event.put(ModEntityTypes.PRISON_GOLEM.get(), PrisonGolem.registerAttributes().build());
+        event.put(ModEntityTypes.PRISON_GUARD.get(),cn.blockforge.generated.goetysupreme.entity.PrisonGuard.createAttributes().build());
         event.put(ModEntityTypes.PRISON_ZOMBIE.get(),cn.blockforge.generated.goetysupreme.entity.PrisonZombie.attributes(net.minecraft.world.entity.monster.Zombie.createAttributes()).build());
         event.put(ModEntityTypes.PRISON_ZOMBIE_SERVANT.get(),cn.blockforge.generated.goetysupreme.entity.PrisonZombie.attributes(com.Polarice3.Goety.common.entities.ally.undead.zombie.ZombieServant.setCustomAttributes()).build());
         event.put(ModEntityTypes.PRISMARINE_GOLEM.get(),

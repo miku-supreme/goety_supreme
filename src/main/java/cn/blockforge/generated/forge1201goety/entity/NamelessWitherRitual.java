@@ -52,6 +52,19 @@ public class NamelessWitherRitual extends ConvertRitual {
         if (castingPlayer == null || !LichdomHelper.isLich(castingPlayer)) {
             return;
         }
-        super.finish(world, darkAltarPos, tileEntity, castingPlayer, activationItem);
+        var original=tileEntity.getConvertEntity;
+        WitherServant starred=original instanceof WitherServant w && w.isAlive() && w.isStarEmbedded()?w:null;
+        NamelessWither previous=converted;
+        converted=null;
+        try {
+            super.finish(world, darkAltarPos, tileEntity, castingPlayer, activationItem);
+            if(starred!=null && starred.isRemoved() && converted!=null && converted.isAddedToWorld() && converted.isAlive()) {
+                cn.blockforge.generated.goetysupreme.util.OwnerBoundLoot.deliver(starred,
+                        new ItemStack(cn.blockforge.generated.goetysupreme.GeneratedMod.RAGING_STAR.get()));
+            }
+        } finally { converted=previous; }
     }
+
+    private NamelessWither converted;
+    public void recordConversion(NamelessWither result){converted=result;}
 }

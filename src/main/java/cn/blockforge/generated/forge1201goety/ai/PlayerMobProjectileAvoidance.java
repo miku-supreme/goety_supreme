@@ -75,7 +75,8 @@ final class PlayerMobProjectileAvoidance {
         var preview=new ProjectileForecast.Shot(p.getId(),path,margin,impact?splash:0,1,false);
         int time=preview.hit(mob.getBoundingBox(),mob.getDeltaMovement().multiply(1,0,1),DODGE_DURATION.get());
         boolean arrow=p instanceof AbstractArrow && !(p instanceof ThrownTrident);
-        boolean blockable=arrow && ((AbstractArrow)p).getPierceLevel()==0 && !p.isOnFire()
+        boolean blockable=arrow && !mob.tactics.onCircuit() && !mob.damageSources().arrow((AbstractArrow)p,owner)
+                .is(net.minecraft.tags.DamageTypeTags.BYPASSES_SHIELD) && ((AbstractArrow)p).getPierceLevel()==0 && !p.isOnFire()
                 && mob.getViewVector(1).dot(offset)<0;
         if (time>0 && blockable && (!mob.isUsingItem() || mob.isUsingShield()) && !mob.isCastingWand() && owner instanceof LivingEntity shooter && mob.canGuardWithShield(shooter)) {
             mob.tactics.guardIncoming(time);

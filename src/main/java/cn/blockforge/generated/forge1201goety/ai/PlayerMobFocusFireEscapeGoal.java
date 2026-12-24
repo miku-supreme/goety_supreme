@@ -18,8 +18,6 @@ public final class PlayerMobFocusFireEscapeGoal extends Goal {
 
     private static final int FLEE_REPATH_TICKS = 20;
 
-    private static final int DISPLACEMENT_DELAY_TICKS = 40;
-
     /** 「1 秒」的窗口（刻），菈喵口径：每 20 刻判定一次要不要续瞬移。 */
     private static final int SECOND_WINDOW_TICKS = 20;
 
@@ -36,9 +34,7 @@ public final class PlayerMobFocusFireEscapeGoal extends Goal {
 
     private final PlayerMobServant mob;
 
-    private int settleTicks;
-
-    private boolean displaced;
+    private boolean awaitingPearl;
     private int fleeTicks;
     private int fleeRepath;
     private int displacementDelay;
@@ -67,10 +63,11 @@ public final class PlayerMobFocusFireEscapeGoal extends Goal {
         if (mob.level().isClientSide || !mob.isEffectiveAi()) {
             return false;
         }
+        if(mob.isTrappedInHazard() || mob.getNavigation() instanceof PlayerMobHazards nav && nav.escapingFire())return false;
         if (mob.isUnderPanicEscape()) {
             return true;
         }
-        if (mob.isCastingPartingShot()) {
+        if (mob.healingCast() || mob.isCastingPartingShot() || mob.eatingBite || mob.isUsingItem() && mob.getUseItem().is(net.minecraft.world.item.Items.POTION)) {
             return false;
         }
         if (mob.escapePartingShotTarget() != null) {
@@ -81,10 +78,11 @@ public final class PlayerMobFocusFireEscapeGoal extends Goal {
 
     @Override
     public boolean canContinueToUse() {
-        if (yieldForPartingShot || expired) {
+        if (yieldForPartingShot || expired || mob.isTrappedInHazard() || mob.getNavigation() instanceof PlayerMobHazards nav && nav.escapingFire()) {
             return false;
         }
-        return settleTicks > 0 || (fleeTicks < MAX_FLEE_TICKS && !displaced);
+        return fleeTicks < MAX_FLEE_TICKS && (!awaitingPearl || mob.pearlFlying()
+                || mob.recentHurtCount(SECOND_WINDOW_TICKS)>=MIN_HURTS_PER_SECOND);
     }
 
     @Override
@@ -92,8 +90,9 @@ public final class PlayerMobFocusFireEscapeGoal extends Goal {
         panicEscape = mob.isUnderPanicEscape();
         mob.setAggressive(true);
         mob.markFocusFireEscaped();
-        settleTicks = 0;
-        displaced = false;
+        mob.tactics.setRetreating(true);
+        mob.stopShieldGuard();
+        awaitingPearl = false;
         fleeTicks = 0;
         fleeRepath = 0;
         displacementDelay = 0;
@@ -108,8 +107,8 @@ public final class PlayerMobFocusFireEscapeGoal extends Goal {
 
     @Override
     public void stop() {
-        settleTicks = 0;
-        displaced = false;
+        mob.tactics.setRetreating(false);
+        awaitingPearl = false;
         fleeTicks = 0;
         fleePos = null;
         yieldForPartingShot = false;
@@ -122,46 +121,27 @@ public final class PlayerMobFocusFireEscapeGoal extends Goal {
 
     @Override
     public void tick() {
-        if (settleTicks > 0) {
-            settleTicks--;
-            mob.getNavigation().stop();
-            mob.getMoveControl().strafe(0.0F, 0.0F);
-            return;
-        }
         fleeTicks++;
-        // 按秒计费（菈喵 2026-11-29 口径）：第 1 秒（0~20 刻）进来就跑，无条件给这一秒的两次瞬移；
-        // 之后每满 20 刻判定一次「最近 20 刻内受伤 ≥ 2 次」，不够就整条 goal 结束；
-        // 够就继续下一秒的两次。上限仍是 MAX_FLEE_TICKS(60) → 3 秒 6 次。
-        if (fleeTicks > SECOND_WINDOW_TICKS && fleeTicks % SECOND_WINDOW_TICKS == 0
-                && mob.recentHurtCount(SECOND_WINDOW_TICKS) < MIN_HURTS_PER_SECOND) {
+        // 首次立即撤离；前一秒内仍连续挨打才补位移。珍珠飞行期间只走路。
+        if (!mob.pearlFlying() && fleeTicks>=SECOND_WINDOW_TICKS && !mob.isUnderFocusFire()) {
             expired = true;
             return;
         }
         LivingEntity threat = mob.nearestThreat(mob.getTarget(), THREAT_RADIUS);
-        if (threat != null) {
-            mob.getLookControl().setLookAt(threat, 30.0F, 30.0F);
-        }
-        if (--displacementDelay <= 0) {
+        if (!mob.pearlFlying() && (mob.isUnderPanicEscape() || --displacementDelay <= 0 && (fleeTicks==1 || mob.isUnderFocusFire()))) {
             boolean panic = panicEscape || mob.isUnderPanicEscape();
-            if (threat != null && PlayerMobWandSpellGoal.hasPartingShotTarget(mob, threat, panic)) {
+            double distance = threat == null ? Double.MAX_VALUE : mob.distanceTo(threat);
+            Vec3 dir=displacementDir(threat,distance);
+            boolean escaped=(fleeTicks==1 && panicEscape || mob.isUnderPanicEscape() || fleeTicks>1 && mob.isUnderFocusFire())
+                    ? mob.tryRetreat(dir,displacementTravel(distance),threat,"集火逃生")
+                    : PlayerMobWandSpellGoal.tryBurst(mob,dir,displacementTravel(distance),"战术撤离");
+            awaitingPearl=mob.pearlFlying();
+            if (escaped) {fleePos=null;mob.getNavigation().stop();}
+            if(mob.isUnderFocusFire())mob.markFocusFireEscaped();
+            if (!escaped && threat != null && PlayerMobWandSpellGoal.hasPartingShotTarget(mob, threat, panic)) {
                 mob.requestEscapePartingShot(threat, panic);
                 yieldForPartingShot = true;
                 return;
-            }
-            if (PlayerMobWandSpellGoal.canBurstDisplacement(mob)) {
-                double distance = threat == null ? Double.MAX_VALUE : mob.distanceTo(threat);
-                String band = distance > PlayerMobWandSpellGoal.ENGAGE_MAX_DISTANCE
-                        ? "远/侧面" : "近/侧后";
-                int settle = PlayerMobWandSpellGoal.burstDisplacement(mob,
-                        displacementDir(threat, distance), displacementTravel(distance),
-                        "FocusFireEscape(着火闪避/" + band + ")");
-                if (settle > 0) {
-                    displaced = true;
-                    settleTicks = settle;
-                    displacementDelay = DISPLACEMENT_DELAY_TICKS;
-                    mob.setCombatChaseSprint(true);
-                    return;
-                }
             }
             displacementDelay = 10;
         }
@@ -177,6 +157,7 @@ public final class PlayerMobFocusFireEscapeGoal extends Goal {
                     new Vec3(mob.getX() + dir.x, mob.getY(), mob.getZ() + dir.z), 8.0D);
         }
         if (dest != null) {
+            mob.getLookControl().setLookAt(dest.x,mob.getEyeY(),dest.z,30,30);
             mob.setCombatChaseSprint(true);
             mob.getNavigation().moveTo(dest.x, dest.y, dest.z, 1.25D);
         }

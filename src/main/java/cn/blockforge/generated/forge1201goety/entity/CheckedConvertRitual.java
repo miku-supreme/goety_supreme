@@ -30,6 +30,15 @@ public class CheckedConvertRitual extends ConvertRitual {
         super(recipe, tame, newEquip);
     }
 
+    @Override public void finish(Level world, BlockPos pos,DarkAltarBlockEntity altar,Player caster,ItemStack item){
+        if(recipe.getEntityToConvertInto()==cn.blockforge.generated.goetysupreme.util.ModEntityTypes.PRISON_GUARD.get()
+                && (!(world instanceof net.minecraft.server.level.ServerLevel server) || caster==null || altar.getConvertEntity==null
+                || !altar.getConvertEntity.isAlive() || !(altar.getConvertEntity instanceof com.Polarice3.Goety.api.entities.IOwned unit)
+                || !caster.getUUID().equals(unit.getOwnerId())
+                || !cn.blockforge.generated.goetysupreme.util.ServantLimits.hasRoom(server,caster,recipe.getEntityToConvertInto())))return;
+        super.finish(world,pos,altar,caster,item);
+    }
+
     @Override
     public boolean isValid(Level world, BlockPos darkAltarPos, DarkAltarBlockEntity tileEntity,
             Player castingPlayer, ItemStack activationItem,
@@ -42,6 +51,12 @@ public class CheckedConvertRitual extends ConvertRitual {
                 && RitualRequirements.noConvertEntity(this.recipe.getEntityToConvert(),
                         darkAltarPos, world)) {
             return false;
+        }
+        if(recipe.getEntityToConvertInto()==cn.blockforge.generated.goetysupreme.util.ModEntityTypes.PRISON_GUARD.get()) {
+            var source=RitualRequirements.getConvertEntity(recipe.getEntityToConvert(),darkAltarPos,world);
+            return castingPlayer!=null && source instanceof com.Polarice3.Goety.api.entities.IOwned unit && castingPlayer.getUUID().equals(unit.getOwnerId())
+                    && com.Polarice3.Goety.utils.SEHelper.getResearch(castingPlayer).contains(cn.blockforge.generated.goetysupreme.SupremeResearch.INTERDIMENSIONAL)
+                    && (!(world instanceof net.minecraft.server.level.ServerLevel server) || cn.blockforge.generated.goetysupreme.util.ServantLimits.hasRoom(server,castingPlayer,recipe.getEntityToConvertInto()));
         }
         return true;
     }

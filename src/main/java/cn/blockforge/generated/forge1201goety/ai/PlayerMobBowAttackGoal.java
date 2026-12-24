@@ -81,7 +81,8 @@ public final class PlayerMobBowAttackGoal extends Goal {
     @Override
     public void tick() {
         LivingEntity target = mob.getTarget();
-        if (target == null) {
+        if (target == null || mob.tactics.kiting() || !isHoldingBow()) {
+            if (mob.getUseItem().getItem() instanceof BowItem) mob.stopUsingItem();
             return;
         }
 
@@ -128,10 +129,8 @@ public final class PlayerMobBowAttackGoal extends Goal {
             if (vehicle instanceof net.minecraft.world.entity.Mob vehicleMob) {
                 vehicleMob.lookAt(target, 30.0F, 30.0F);
             }
-            mob.lookAt(target, 30.0F, 30.0F);
-        } else {
-            mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
         }
+        boolean facing = PlayerMobRangedAim.track(mob,target);
 
         if (mob.isUsingItem()) {
             if (!canSee && seeTime < -60) {
@@ -145,7 +144,7 @@ public final class PlayerMobBowAttackGoal extends Goal {
             int ticksUsingItem = mob.getTicksUsingItem();
             boolean crystalBow = SakuraGearCompat.isCrystalBow(mob.getMainHandItem());
             int releaseTicks = crystalBow ? SakuraGearCompat.BOW_OVERCHARGE_TICKS : 20;
-            if (ticksUsingItem >= releaseTicks) {
+            if (facing && ticksUsingItem >= releaseTicks) {
                 if (crystalBow) {
                     mob.releaseUsingItem();
                 } else {

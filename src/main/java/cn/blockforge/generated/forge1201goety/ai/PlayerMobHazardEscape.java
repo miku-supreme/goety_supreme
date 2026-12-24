@@ -55,11 +55,11 @@ final class PlayerMobHazardEscape implements FireEscapeRoute.Terrain {
         if (!previous.equals(ids) || !live.equals(activeFire)) {
             path.clear(); retry=0; previous=ids;activeFire=live;
         }
-        while (!path.isEmpty() && here.subtract(path.peek()).horizontalDistanceSqr() <= mob.getBbWidth()*mob.getBbWidth()/4) path.remove();
+        while (!path.isEmpty() && here.distanceToSqr(path.peek()) <= mob.getBbWidth()*mob.getBbWidth()/4) path.remove();
         if (!path.isEmpty()) {
             if (last!=null && here.distanceToSqr(last)<1.0E-4D) stalled++; else stalled=0;
             last=here;
-            if (stalled < Math.ceil(mob.getBbWidth()/Math.max(0.05D,speed())) && pass(here,path.peek())
+            if ((!mob.onGround() || stalled < Math.ceil(mob.getBbWidth()/Math.max(0.05D,speed()))) && pass(here,path.peek())
                     && !nav.crossesOther(path.peek().subtract(here))) return true;
             path.clear();retry=0;stalled=0;
         }
@@ -101,7 +101,12 @@ final class PlayerMobHazardEscape implements FireEscapeRoute.Terrain {
     Vec3 landing() { return requiresLeap ? path.peekLast() : null; }
     Vec3 direction() {
         if (path.isEmpty()) return Vec3.ZERO;
-        return path.peek().subtract(mob.position()).multiply(1,0,1).normalize();
+        return path.peek().subtract(mob.position());
+    }
+    @Override public Vec3 landing(Vec3 from,Vec3 to) {
+        if(pass(from,to))return to;
+        if(pass(from,to.add(0,1,0)))return to.add(0,1,0);
+        return pass(from,to.add(0,-1,0))?to.add(0,-1,0):null;
     }
     private AABB body(Vec3 pos) {return mob.getBoundingBox().move(pos.subtract(mob.position()));}
     @Override public boolean pass(Vec3 from, Vec3 to) {
@@ -109,9 +114,11 @@ final class PlayerMobHazardEscape implements FireEscapeRoute.Terrain {
         Vec3 delta=to.subtract(from);
         if (PlayerMobHazards.blocked(other,start,delta)) return false;
         var level=mob.level();
+        double top=Math.max(from.y,to.y);
+        AABB sweep=start.move(0,top-from.y,0).expandTowards(delta.x,0,delta.z);
         return level.getWorldBorder().isWithinBounds(body(to))
                 && level.loadedAndEntityCanStandOn(BlockPos.containing(to.x,to.y-0.5D,to.z),mob)
-                && level.noCollision(mob,start.expandTowards(delta))
+                && level.noCollision(mob,sweep) && level.noCollision(mob,body(to))
                 && !ServantTeleportHelper.isDangerousBlockLanding(level,mob,to.x,to.y,to.z);
     }
     @Override public int occupied(Vec3 pos) {

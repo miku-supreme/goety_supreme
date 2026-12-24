@@ -171,6 +171,8 @@ public final class PlayerMobHazards extends GroundPathNavigation {
         return unsafe(mob.getBoundingBox());
     }
 
+    public boolean escapingFire() { return escape.update(); }
+
     public boolean crosses(Vec3 step) {
         refresh();
         return blocked(mob.getBoundingBox(), step);
@@ -256,6 +258,10 @@ public final class PlayerMobHazards extends GroundPathNavigation {
     }
 
     Vec3 contour(LivingEntity target,Vec3 previous,int side,double step) {
+        return contour(target,previous,side,step,false);
+    }
+
+    Vec3 contour(LivingEntity target,Vec3 previous,int side,double step,boolean usePath) {
         refresh();
         Vec3 delta=target.position().subtract(mob.position());
         List<AABB> edges=zones;
@@ -274,7 +280,8 @@ public final class PlayerMobHazards extends GroundPathNavigation {
                 break;
             }
         }
-        return HazardContour.steer(edges,mob.getBoundingBox(),target.position(),previous,side,step,this::safeStep);
+        return HazardContour.steer(edges,mob.getBoundingBox(),target.position(),previous,side,step,
+                usePath ? offset->!crosses(offset) : this::safeStep);
     }
 
     @Override public void tick() {

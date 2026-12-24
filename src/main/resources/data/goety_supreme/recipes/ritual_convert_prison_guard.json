@@ -1,0 +1,13 @@
+{
+  "type":"goety:ritual",
+  "ritual_type":"goety_supreme:convert_tamed_checked",
+  "activation_item":{"item":"goety:order_focus"},
+  "craftType":"forge",
+  "research":"interdimensional",
+  "soulCost":1,
+  "duration":10,
+  "entity_to_convert":{"tag":"goety_supreme:prison_guard_convert_source","display_name":"entity.goety.vindicator_servant"},
+  "entity_to_convert_into":"goety_supreme:prison_guard",
+  "ingredients":[{"item":"goety_supreme:prison_steel_block"},{"item":"minecraft:iron_helmet"},{"item":"goety:cursed_ingot"},{"item":"goety:cursed_ingot"}],
+  "result":{"item":"goety:jei_dummy/none"}
+}

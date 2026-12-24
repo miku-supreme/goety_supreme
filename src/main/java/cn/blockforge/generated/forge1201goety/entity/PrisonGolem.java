@@ -768,7 +768,7 @@ public class PrisonGolem extends AbstractGolemServant {
             "Team", "Tags", "Owner", "Leashed", "DataOwner", "PersistenceRequired",
             "Invulnerable", "HandItems", "ArmorItems", "bodyArmorItem", "Saddle", "GoetyOwner");
 
-    private static void transferVictimNbt(LivingEntity victim, LivingEntity servant) {
+    static void transferVictimNbt(LivingEntity victim, LivingEntity servant) {
         CompoundTag carry = new CompoundTag();
         try {
             victim.saveWithoutId(carry);
@@ -833,7 +833,7 @@ public class PrisonGolem extends AbstractGolemServant {
         return BuiltInRegistries.ENTITY_TYPE.getOptional(ResourceLocation.fromNamespaceAndPath("goety", path)).orElse(null);
     }
 
-    private static boolean isCaptureBanned(ResourceLocation id) {
+    static boolean isCaptureBanned(ResourceLocation id) {
         return id.equals(ResourceLocation.fromNamespaceAndPath("goety", "vizier_clone"))
                 || id.equals(ResourceLocation.fromNamespaceAndPath("minecraft", "ender_dragon"))
                 || id.equals(ResourceLocation.fromNamespaceAndPath("goety", "ender_keeper"))

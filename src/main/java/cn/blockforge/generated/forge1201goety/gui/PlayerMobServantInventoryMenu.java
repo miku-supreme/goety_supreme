@@ -28,15 +28,15 @@ import cn.blockforge.generated.goetysupreme.gui.PlayerMobServantInventoryMenu;
 
 public final class PlayerMobServantInventoryMenu extends AbstractContainerMenu {
 
-    public static final int STORAGE_SIZE = 10;
+    public static final int STORAGE_SIZE = PlayerMobServant.STORAGE_SIZE;
 
-    public static final int ARCANE_STORAGE_SIZE = 15;
+    public static final int ARCANE_STORAGE_SIZE = PlayerMobServant.ARCANE_STORAGE_SIZE;
 
     public static final int STORAGE_X = 140;
     public static final int STORAGE_Y = 45;
     public static final int ARMOR_X = 12;
-    public static final int HAND_X = STORAGE_X;
-    public static final int FLAG_X = HAND_X + 4 * 18;
+    public static final int HAND_X = STORAGE_X-22;
+    public static final int FLAG_X = HAND_X;
 
     private static final int STORAGE_COLUMNS = 5;
 
@@ -83,7 +83,7 @@ public final class PlayerMobServantInventoryMenu extends AbstractContainerMenu {
             }
             addSlot(new MobEquipSlot(servant, EquipmentSlot.MAINHAND, HAND_X, this.getHandY(),
                     stack -> !isArmor(stack)));
-            addSlot(new MobEquipSlot(servant, EquipmentSlot.OFFHAND, HAND_X + 18, this.getHandY(),
+            addSlot(new MobEquipSlot(servant, EquipmentSlot.OFFHAND, HAND_X, this.getHandY()+18,
                     stack -> !isArmor(stack)));
         } else {
             SimpleContainer fallback = new SimpleContainer(6);
@@ -91,10 +91,10 @@ public final class PlayerMobServantInventoryMenu extends AbstractContainerMenu {
                 addSlot(new Slot(fallback, i, ARMOR_X, STORAGE_Y + i * 18));
             }
             addSlot(new Slot(fallback, 4, HAND_X, this.getHandY()));
-            addSlot(new Slot(fallback, 5, HAND_X + 18, this.getHandY()));
+            addSlot(new Slot(fallback, 5, HAND_X, this.getHandY()+18));
         }
         this.slotHandFirst = this.slotArmorFirst + 4;
-        addSlot(new Slot(servant==null?new SimpleContainer(1):servant.commandBannerSlot(),0,FLAG_X,getHandY()){
+        addSlot(new Slot(servant==null?new SimpleContainer(1):servant.commandBannerSlot(),0,FLAG_X,getHandY()+54){
             @Override public boolean isActive(){return page==0;}
             @Override public boolean mayPlace(ItemStack stack){return isBanner(stack);}
             @Override public int getMaxStackSize(){return 1;}
@@ -129,7 +129,7 @@ public final class PlayerMobServantInventoryMenu extends AbstractContainerMenu {
     }
 
     public int getHandY() {
-        return STORAGE_Y + 3 * 18 + 4;
+        return STORAGE_Y;
     }
 
     public int getPlayerInvY() {

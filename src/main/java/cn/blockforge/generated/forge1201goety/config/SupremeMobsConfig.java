@@ -126,6 +126,7 @@ public final class SupremeMobsConfig {
 
     static {
         ForgeConfigSpec.Builder builder = new BilingualBuilder();
+        PrisonGuardConfig.build(builder);
         builder.push("corpse_dark_general");
         ENABLE_ROAR_SOUND = builder.define("enable_roar_sound", true);
         builder.pop();

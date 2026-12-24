@@ -252,6 +252,7 @@ final class PlayerMobWandCastFinish {
     }
 
     static void resetCast(PlayerMobWandSpellGoal goal) {
+        goal.mob.setHealingCast(false);
         goal.castingSpell = null;
         goal.castingStats = null;
         goal.castingFocus = ItemStack.EMPTY;

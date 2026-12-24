@@ -32,7 +32,7 @@ public final class MobilePrisonBindingEvents {
         if (stack.isEmpty() || !(stack.getItem() instanceof WaystoneItem)) {
             return;
         }
-        if (!(event.getTarget() instanceof PrisonGolem golem)) {
+        if (!(event.getTarget() instanceof PrisonGolem) && !(event.getTarget() instanceof cn.blockforge.generated.goetysupreme.entity.PrisonGuard)) {
             return;
         }
         Player player = event.getEntity();
@@ -40,7 +40,7 @@ public final class MobilePrisonBindingEvents {
         if (stored == null || !stored.dimension().equals(player.level().dimension())) {
             return; // 没记录坐标 / 跨维度：Goety 默认本来也不会绑，不用管
         }
-        LivingEntity owner = golem.getTrueOwner();
+        LivingEntity owner = ((com.Polarice3.Goety.api.entities.IOwned)event.getTarget()).getTrueOwner();
         if (owner != player) {
             return; // 只处理"给自己的傀儡绑定"，别人的傀儡 Goety 默认直接 PASS
         }
@@ -52,9 +52,11 @@ public final class MobilePrisonBindingEvents {
         if (anchor == null) {
             return;
         }
-        golem.bindMobilePrison(anchor);
-        golem.setWandering(false);
-        golem.setStaying(false);
+        if(event.getTarget() instanceof PrisonGolem golem){
+            golem.bindMobilePrison(anchor);
+            golem.setWandering(false);
+            golem.setStaying(false);
+        } else ((cn.blockforge.generated.goetysupreme.entity.PrisonGuard)event.getTarget()).bindMobilePrison(anchor);
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.ARROW_HIT_PLAYER, SoundSource.PLAYERS, 1.0F, 0.45F);
         player.swing(event.getHand(), true);

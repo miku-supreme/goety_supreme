@@ -83,6 +83,7 @@ final class PlayerMobWeapons {
     boolean isTridentRangedEngagement() {
         LivingEntity target = this.mob.getTarget();
         return isTridentLike(this.mob.getMainHandItem())
+                && !mob.tactics.kiting()
                 && target != null && this.mob.isValidCombatTargetForGoal(target)
                 && (!mob.tactics.front() && this.mob.distanceToSqr(target) > tridentMeleeRangeSqr()
                     || mob.getNavigation() instanceof cn.blockforge.generated.goetysupreme.ai.PlayerMobHazards hazards
@@ -149,7 +150,7 @@ final class PlayerMobWeapons {
 
     boolean isThrowEngagement() {
         LivingEntity target = this.mob.getTarget();
-        if (target == null || !target.isAlive() || mob.isWandCasterSetup()) return false;
+        if (target == null || !target.isAlive() || mob.isWandCasterSetup() || mob.tactics.kiting()) return false;
         boolean melee = isThrowMeleeWeapon(mob.getMainHandItem());
         if (melee && PlayerMobMeleeAttackGoal.gapDistanceSqr(mob,target) <= mob.meleeAttackReachSqr()) return false;
         return mob.hasThrowSolution(target) || (!melee && mob.approachForPotion(target));
