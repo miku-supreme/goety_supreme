@@ -122,9 +122,13 @@ public final class SupremeMobsConfig {
     public static final ForgeConfigSpec.DoubleValue COAL_GOLEM_SMASH_BONUS;
     /** 重击：击退强度。 */
     public static final ForgeConfigSpec.DoubleValue COAL_GOLEM_SMASH_KNOCKBACK;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_ROAR_SOUND;
 
     static {
         ForgeConfigSpec.Builder builder = new BilingualBuilder();
+        builder.push("corpse_dark_general");
+        ENABLE_ROAR_SOUND = builder.define("enable_roar_sound", true);
+        builder.pop();
         builder.comment("Hostile mob configs.");
 
         builder.comment("Wither Warlord.").push("wither_warlord");

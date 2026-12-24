@@ -225,6 +225,8 @@ public final class PlayerMobHazards extends GroundPathNavigation {
 
     void obstructed() { stance.obstructed(); }
 
+    boolean approachingEdge() { return stance.approachingEdge(); }
+
     boolean safeStep(Vec3 step) {
         if (crosses(step)) return false;
         var body = mob.getBoundingBox();
@@ -251,6 +253,28 @@ public final class PlayerMobHazards extends GroundPathNavigation {
             if(cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper.isDangerousBlockLanding(level,mob,point.x,point.y,point.z))return true;
         }
         return false;
+    }
+
+    Vec3 contour(LivingEntity target,Vec3 previous,int side,double step) {
+        refresh();
+        Vec3 delta=target.position().subtract(mob.position());
+        List<AABB> edges=zones;
+        if(Math.abs(delta.y)<=mob.getBbHeight()) {
+            int count=(int)Math.ceil(delta.horizontalDistance()/mob.getBbWidth());
+            for(int i=1;i<=count;i++) {
+                Vec3 p=mob.position().add(delta.scale((double)i/count));
+                if(!cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper.isDangerousBlockLanding(level,mob,p.x,p.y,p.z))continue;
+                edges=new ArrayList<>(zones);
+                BlockPos center=BlockPos.containing(p);
+                int radius=(int)Math.ceil(ServantMineAvoidance.DESTINATION_CLEARANCE);
+                for(BlockPos pos:BlockPos.betweenClosed(center.offset(-radius,0,-radius),center.offset(radius,0,radius))) {
+                    if(cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper.isDangerousBlockLanding(level,mob,pos.getX()+0.5,p.y,pos.getZ()+0.5))
+                        edges.add(new AABB(pos).inflate(0,mob.getBbHeight(),0));
+                }
+                break;
+            }
+        }
+        return HazardContour.steer(edges,mob.getBoundingBox(),target.position(),previous,side,step,this::safeStep);
     }
 
     @Override public void tick() {

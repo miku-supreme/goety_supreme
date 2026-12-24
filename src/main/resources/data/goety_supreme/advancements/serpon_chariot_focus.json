@@ -1,0 +1,45 @@
+{
+  "advancements": [
+    {
+      "advancement": {
+        "criteria": {
+          "serpon_chariot_servant": {
+            "trigger": "minecraft:summoned_entity",
+            "conditions": {
+              "entity": {
+                "type": "goety_supreme:serpon_chariot_servant"
+              }
+            }
+          }
+        },
+        "display": {
+          "announce_to_chat": true,
+          "description": {
+            "translate": "advancements.goety_supreme.serpon_chariot_focus.description"
+          },
+          "frame": "task",
+          "hidden": false,
+          "icon": {
+            "item": "goety_supreme:serpon_chariot_focus"
+          },
+          "show_toast": true,
+          "title": {
+            "translate": "advancements.goety_supreme.serpon_chariot_focus.title"
+          }
+        },
+        "parent": "goety_supreme:serpon_head_focus",
+        "requirements": [
+          [
+            "serpon_chariot_servant"
+          ]
+        ]
+      },
+      "conditions": [
+        {
+          "modid": "jerotesvillage",
+          "type": "forge:mod_loaded"
+        }
+      ]
+    }
+  ]
+}

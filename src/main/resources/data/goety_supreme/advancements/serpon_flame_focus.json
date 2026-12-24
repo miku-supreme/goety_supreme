@@ -1,0 +1,45 @@
+{
+  "advancements": [
+    {
+      "advancement": {
+        "criteria": {
+          "serpon_flame_wizard": {
+            "trigger": "minecraft:summoned_entity",
+            "conditions": {
+              "entity": {
+                "type": "goety_supreme:serpon_flame_wizard"
+              }
+            }
+          }
+        },
+        "display": {
+          "announce_to_chat": true,
+          "description": {
+            "translate": "advancements.goety_supreme.serpon_flame_focus.description"
+          },
+          "frame": "task",
+          "hidden": false,
+          "icon": {
+            "item": "goety_supreme:serpon_flame_focus"
+          },
+          "show_toast": true,
+          "title": {
+            "translate": "advancements.goety_supreme.serpon_flame_focus.title"
+          }
+        },
+        "parent": "goety_supreme:serpon_head_focus",
+        "requirements": [
+          [
+            "serpon_flame_wizard"
+          ]
+        ]
+      },
+      "conditions": [
+        {
+          "modid": "jerotesvillage",
+          "type": "forge:mod_loaded"
+        }
+      ]
+    }
+  ]
+}

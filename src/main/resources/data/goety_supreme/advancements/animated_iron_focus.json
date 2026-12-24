@@ -1,0 +1,45 @@
+{
+  "advancements": [
+    {
+      "advancement": {
+        "criteria": {
+          "second_rounder_animated_armor_servant": {
+            "trigger": "minecraft:summoned_entity",
+            "conditions": {
+              "entity": {
+                "type": "goety_supreme:second_rounder_animated_armor_servant"
+              }
+            }
+          }
+        },
+        "display": {
+          "announce_to_chat": true,
+          "description": {
+            "translate": "advancements.goety_supreme.animated_iron_focus.description"
+          },
+          "frame": "task",
+          "hidden": false,
+          "icon": {
+            "item": "goety_supreme:animated_iron_focus"
+          },
+          "show_toast": true,
+          "title": {
+            "translate": "advancements.goety_supreme.animated_iron_focus.title"
+          }
+        },
+        "parent": "goety_supreme:root",
+        "requirements": [
+          [
+            "second_rounder_animated_armor_servant"
+          ]
+        ]
+      },
+      "conditions": [
+        {
+          "modid": "jerotesvillage",
+          "type": "forge:mod_loaded"
+        }
+      ]
+    }
+  ]
+}

@@ -30,7 +30,19 @@ final class PlayerMobCombatMovement {
                 && mob.isFocusFireEscapeReady() && mob.hasLineOfSight(target) && (locked || peripheral);
         double step=mob.getBbWidth()+mob.getDeltaMovement().horizontalDistance()+mob.getAttributeValue(Attributes.MOVEMENT_SPEED);
         Vec3 desired=Vec3.ZERO;
-        if(orbit){
+        boolean boundary=orbit && nav.needsStance(target);
+        // 已经选到可达的安全攻击位时，优先把这条路线走完。
+        if(boundary && nav.approachingEdge()) orbit=boundary=false;
+        if(boundary) {
+            if(side==0)side=(mob.getId()&1)==0?1:-1;
+            desired=nav.contour(target,previous,side,step);
+            if(desired.lengthSqr()==0 && mob.tickCount>=turnAfter){
+                desired=nav.contour(target,Vec3.ZERO,-side,step);
+                if(desired.lengthSqr()>0){side=-side;turnAfter=mob.tickCount+PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL;}
+            }
+            mob.setCombatChaseSprint(locked && !mob.isUsingItem() && !mob.eatingBite);
+            nav.trace("沿危险区外缘机动");
+        } else if(orbit){
             if(side==0)side=(mob.getId()&1)==0?1:-1;
             Vec3 forward=target.position().subtract(mob.position()).multiply(1,0,1).normalize();
             Vec3 tangent=new Vec3(-forward.z,0,forward.x).scale(side);
@@ -63,10 +75,11 @@ final class PlayerMobCombatMovement {
         }
         Vec3 correction=dodge.movement(mob,nav);
         if(correction.lengthSqr()>0)desired=correction;
+        desired=PlayerMobSpellWarnings.steer(mob,nav,desired,previous,step);
         if(desired.lengthSqr()==0){previous=Vec3.ZERO;return Vec3.ZERO;}
         Vec3 old=previous.lengthSqr()>0?previous:mob.getDeltaMovement().multiply(1,0,1);
         Vec3 result=blend(old,desired,30F);
-        if(!nav.safeStep(result.scale(step)))result=Vec3.ZERO;
+        if(!nav.safeStep(result.scale(step)))result=boundary && nav.safeStep(desired.scale(step)) ? desired : Vec3.ZERO;
         previous=result;
         return result;
     }

@@ -1,0 +1,45 @@
+{
+  "advancements": [
+    {
+      "advancement": {
+        "criteria": {
+          "flying_fireball_servant": {
+            "trigger": "minecraft:summoned_entity",
+            "conditions": {
+              "entity": {
+                "type": "goety_supreme:flying_fireball_servant"
+              }
+            }
+          }
+        },
+        "display": {
+          "announce_to_chat": true,
+          "description": {
+            "translate": "advancements.goety_supreme.flying_fireball_focus.description"
+          },
+          "frame": "task",
+          "hidden": false,
+          "icon": {
+            "item": "goety_supreme:flying_fireball_focus"
+          },
+          "show_toast": true,
+          "title": {
+            "translate": "advancements.goety_supreme.flying_fireball_focus.title"
+          }
+        },
+        "parent": "goety_supreme:root",
+        "requirements": [
+          [
+            "flying_fireball_servant"
+          ]
+        ]
+      },
+      "conditions": [
+        {
+          "modid": "jerotesvillage",
+          "type": "forge:mod_loaded"
+        }
+      ]
+    }
+  ]
+}

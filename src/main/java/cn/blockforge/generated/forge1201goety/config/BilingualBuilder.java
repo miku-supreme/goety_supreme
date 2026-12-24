@@ -285,6 +285,8 @@ final class BilingualBuilder extends ForgeConfigSpec.Builder {
             case "giant_snow_golem" -> new String[]{"巨型雪傀儡","Giant snow golem"};
             case "goety_skeleton_servant" -> new String[]{"诡厄巫法骷髅仆从","Goety skeleton servant"};
             case "goety_zombie_servant" -> new String[]{"诡厄巫法僵尸仆从","Goety zombie servant"};
+            case "corpse_dark_general" -> new String[]{"腐尸暗将","Corpse Dark General"};
+            case "enable_roar_sound" -> new String[]{"播放腐尸暗将的咆哮音效，不影响技能效果。","Play the Corpse Dark General's roar without changing skill effects."};
             case "golem" -> new String[]{"傀儡","Golem"};
             case "grave_soul_necromancer_servant" -> new String[]{"墓灵灵魂死灵法师仆从","Grave soul necromancer servant"};
             case "green_smith" -> new String[]{"青苹果-绿豆死灵法师","green smith"};

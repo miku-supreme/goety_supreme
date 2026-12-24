@@ -216,7 +216,9 @@ public class GoetyZombieServant extends ZombieServant implements RagingStarServa
                 roarYellDamage();
             }
             if (roarTicks == ROAR_SUMMON_TICK) {
-                playSound(GeneratedMod.ENGENDER_ZOMBIE_SPECIAL.get(), 4.0F, isBaby() ? 1.5F : 1.0F);
+                if (cn.blockforge.generated.goetysupreme.config.SupremeMobsConfig.ENABLE_ROAR_SOUND.get()) {
+                    playSound(GeneratedMod.ENGENDER_ZOMBIE_SPECIAL.get(), 4.0F, isBaby() ? 1.5F : 1.0F);
+                }
                 summonRoarAllies();
             }
             if (roarTicks == ROAR_BUFF_TICK) {

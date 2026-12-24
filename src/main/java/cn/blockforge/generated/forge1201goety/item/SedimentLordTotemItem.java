@@ -21,7 +21,6 @@ import cn.blockforge.generated.goetysupreme.util.ReviveCooldown;
 import cn.blockforge.generated.goetysupreme.entity.SedimentLordServant;
 import cn.blockforge.generated.goetysupreme.item.SedimentLordTotemItem;
 import cn.blockforge.generated.goetysupreme.util.ServantLimits;
-import cn.blockforge.generated.goetysupreme.event.SupremeAdvancementEvents;
 
 public class SedimentLordTotemItem extends ReviveServantItem {
 
@@ -68,9 +67,6 @@ public class SedimentLordTotemItem extends ReviveServantItem {
             return InteractionResult.FAIL;
         }
         ReviveCooldown.grantAfterRevive(player, stack);
-        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
-            SupremeAdvancementEvents.onSedimentLordRevived(serverPlayer);
-        }
         if (!player.getAbilities().instabuild) {
             stack.shrink(1);
         }

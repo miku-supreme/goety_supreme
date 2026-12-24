@@ -75,6 +75,9 @@ public class OrnateSedimentLordCoffinBlock extends Block {
         if (!server.addFreshEntity(lord)) {
             return InteractionResult.FAIL;
         }
+        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+            cn.blockforge.generated.goetysupreme.event.SupremeAdvancementEvents.onSedimentLordSummoned(serverPlayer);
+        }
         if (!player.getAbilities().instabuild) {
             stack.shrink(1);
         }

@@ -43,6 +43,7 @@ public final class SupremeAdvancementEvents {
     private static final ResourceLocation WHY_RISK_YOUR_LIFE = id("why_risk_your_life");
 
     private static final ResourceLocation ZOMBIE_LORD = id("zombie_lord");
+    private static final ResourceLocation METEOR_FOCUS = id("meteor_focus");
 
     private static final ResourceLocation BACK_FROM_EXTINCTION = id("back_from_extinction");
 
@@ -265,8 +266,13 @@ public final class SupremeAdvancementEvents {
         return servant instanceof IOwned owned && owned.getTrueOwner() == player;
     }
 
-    public static void onSedimentLordRevived(ServerPlayer player) {
+    public static void onSedimentLordSummoned(ServerPlayer player) {
+        // 保留原判据名，避免旧存档中已完成的进度被重置。
         ServantAdvancementEvents.award(player, ZOMBIE_LORD, "revive_from_coffin");
+    }
+
+    public static void onMeteorCast(ServerPlayer player) {
+        ServantAdvancementEvents.award(player, METEOR_FOCUS, "cast_meteor");
     }
 
     public static void onScorchbackEggHatched(@Nullable net.minecraft.world.entity.Entity owner) {

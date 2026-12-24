@@ -1,0 +1,40 @@
+{
+  "advancements": [
+    {
+      "advancement": {
+        "criteria": {
+          "cast_meteor": {
+            "trigger": "minecraft:impossible"
+          }
+        },
+        "display": {
+          "announce_to_chat": true,
+          "description": {
+            "translate": "advancements.goety_supreme.meteor_focus.description"
+          },
+          "frame": "task",
+          "hidden": false,
+          "icon": {
+            "item": "goety_supreme:meteor_focus"
+          },
+          "show_toast": true,
+          "title": {
+            "translate": "advancements.goety_supreme.meteor_focus.title"
+          }
+        },
+        "parent": "goety_supreme:serpon_flame_focus",
+        "requirements": [
+          [
+            "cast_meteor"
+          ]
+        ]
+      },
+      "conditions": [
+        {
+          "modid": "jerotesvillage",
+          "type": "forge:mod_loaded"
+        }
+      ]
+    }
+  ]
+}

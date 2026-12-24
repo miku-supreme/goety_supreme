@@ -1,0 +1,45 @@
+{
+  "advancements": [
+    {
+      "advancement": {
+        "criteria": {
+          "heavy_armored_sediment_guard_servant": {
+            "trigger": "minecraft:summoned_entity",
+            "conditions": {
+              "entity": {
+                "type": "goety_supreme:heavy_armored_sediment_guard_servant"
+              }
+            }
+          }
+        },
+        "display": {
+          "announce_to_chat": true,
+          "description": {
+            "translate": "advancements.goety_supreme.heavy_armored_sediment_guard_focus.description"
+          },
+          "frame": "task",
+          "hidden": false,
+          "icon": {
+            "item": "goety_supreme:heavy_armored_sediment_guard_focus"
+          },
+          "show_toast": true,
+          "title": {
+            "translate": "advancements.goety_supreme.heavy_armored_sediment_guard_focus.title"
+          }
+        },
+        "parent": "goety_supreme:sediment_guard_focus",
+        "requirements": [
+          [
+            "heavy_armored_sediment_guard_servant"
+          ]
+        ]
+      },
+      "conditions": [
+        {
+          "modid": "jerotesvillage",
+          "type": "forge:mod_loaded"
+        }
+      ]
+    }
+  ]
+}

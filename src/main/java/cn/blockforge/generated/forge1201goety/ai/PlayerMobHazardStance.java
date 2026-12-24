@@ -27,6 +27,11 @@ final class PlayerMobHazardStance {
 
     void obstructed() { if (mode == Mode.APPROACH) blocked = true; }
 
+    boolean approachingEdge() {
+        return mode == Mode.APPROACH && !blocked && destination!=null && !nav.isDone()
+                && destination.equals(nav.getPath().getTarget());
+    }
+
     void circle(PlayerMobServant mob, LivingEntity target) {
         if (mob.getMoveControl() instanceof PlayerMobStrafeMoveControl control) control.perimeter();
     }

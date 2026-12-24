@@ -75,6 +75,7 @@ public final class MeteorFocusSpell extends Spell {
         int summonDistance = Math.max(1, (int) Math.round(spread));
         float summonHeight = caster.getBbHeight() + 15.0F;
         BlockPos basePos = BlockPos.containing(aim);
+        boolean spawned = false;
         for (int i = 0; i < count; ++i) {
             BlockPos shootPos = findSpawnPositionNear(level, basePos, Math.max(1, summonDistance / 3));
             Vec3 startPos = new Vec3(shootPos.getX() + 0.5D, shootPos.getY() + summonHeight,
@@ -89,7 +90,10 @@ public final class MeteorFocusSpell extends Spell {
             cloud.setOwner(caster);
             cloud.setOrder(i);
             cloud.setNoBlockFire(caster.isShiftKeyDown());
-            level.addFreshEntity(cloud);
+            if (level.addFreshEntity(cloud)) spawned = true;
+        }
+        if (spawned && caster instanceof net.minecraft.server.level.ServerPlayer player) {
+            cn.blockforge.generated.goetysupreme.event.SupremeAdvancementEvents.onMeteorCast(player);
         }
     }
 

@@ -1,0 +1,54 @@
+{
+  "advancements": [
+    {
+      "advancement": {
+        "criteria": {
+          "serpon_rioter": {
+            "trigger": "minecraft:summoned_entity",
+            "conditions": {
+              "entity": {
+                "type": "goety_supreme:serpon_rioter"
+              }
+            }
+          },
+          "serpon_intruder": {
+            "trigger": "minecraft:summoned_entity",
+            "conditions": {
+              "entity": {
+                "type": "goety_supreme:serpon_intruder"
+              }
+            }
+          }
+        },
+        "display": {
+          "announce_to_chat": true,
+          "description": {
+            "translate": "advancements.goety_supreme.serpon_crown_focus.description"
+          },
+          "frame": "task",
+          "hidden": false,
+          "icon": {
+            "item": "goety_supreme:serpon_crown_focus"
+          },
+          "show_toast": true,
+          "title": {
+            "translate": "advancements.goety_supreme.serpon_crown_focus.title"
+          }
+        },
+        "parent": "goety_supreme:serpon_head_focus",
+        "requirements": [
+          [
+            "serpon_rioter",
+            "serpon_intruder"
+          ]
+        ]
+      },
+      "conditions": [
+        {
+          "modid": "jerotesvillage",
+          "type": "forge:mod_loaded"
+        }
+      ]
+    }
+  ]
+}

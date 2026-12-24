@@ -1,0 +1,67 @@
+{
+  "advancements": [
+    {
+      "advancement": {
+        "criteria": {
+          "sediment_guard_servant": {
+            "trigger": "minecraft:summoned_entity",
+            "conditions": {
+              "entity": {
+                "type": "goety_supreme:sediment_guard_servant"
+              }
+            }
+          },
+          "heavy_armored_sediment_guard_servant": {
+            "trigger": "minecraft:summoned_entity",
+            "conditions": {
+              "entity": {
+                "type": "goety_supreme:heavy_armored_sediment_guard_servant"
+              }
+            }
+          },
+          "sediment_soul_stabilizer_servant": {
+            "trigger": "minecraft:summoned_entity",
+            "conditions": {
+              "entity": {
+                "type": "goety_supreme:sediment_soul_stabilizer_servant"
+              }
+            }
+          }
+        },
+        "display": {
+          "announce_to_chat": true,
+          "description": {
+            "translate": "advancements.goety_supreme.sediment_command.description"
+          },
+          "frame": "challenge",
+          "hidden": false,
+          "icon": {
+            "item": "jerotesvillage:ancient_second_rounder_greatsword"
+          },
+          "show_toast": true,
+          "title": {
+            "translate": "advancements.goety_supreme.sediment_command.title"
+          }
+        },
+        "parent": "goety_supreme:heavy_armored_sediment_guard_focus",
+        "requirements": [
+          [
+            "sediment_guard_servant"
+          ],
+          [
+            "heavy_armored_sediment_guard_servant"
+          ],
+          [
+            "sediment_soul_stabilizer_servant"
+          ]
+        ]
+      },
+      "conditions": [
+        {
+          "modid": "jerotesvillage",
+          "type": "forge:mod_loaded"
+        }
+      ]
+    }
+  ]
+}
