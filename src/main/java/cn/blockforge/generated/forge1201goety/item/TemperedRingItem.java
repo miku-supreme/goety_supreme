@@ -23,6 +23,18 @@ public class TemperedRingItem extends SingleStackItem {
         super(properties);
     }
 
+    @Override public void onCraftedBy(ItemStack stack, Level level, net.minecraft.world.entity.player.Player player) {
+        super.onCraftedBy(stack, level, player);
+        awardCraft(player, "tempered_ring");
+    }
+
+    static void awardCraft(net.minecraft.world.entity.player.Player player, String id) {
+        if (!(player instanceof net.minecraft.server.level.ServerPlayer serverPlayer)) return;
+        var advancement = serverPlayer.server.getAdvancements().getAdvancement(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("goety_supreme", id));
+        if (advancement != null) serverPlayer.getAdvancements().award(advancement, "crafted");
+    }
+
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip,
             TooltipFlag flag) {

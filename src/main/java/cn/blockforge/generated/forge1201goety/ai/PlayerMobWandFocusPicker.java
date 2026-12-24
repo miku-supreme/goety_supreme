@@ -99,6 +99,8 @@ final class PlayerMobWandFocusPicker {
         if (surrenderedCleanup != null) {
             return probePick("投降清理", surrenderedCleanup);
         }
+        // 急救、间奏、亡灵转化和投降清理在前面处理，不被普通战斗轮换拖延。
+        usable = goal.rotation.next(usable, FocusEntry::itemId);
         FocusEntry summon = goal.pickRandomMatching(usable, FocusEntry::isSummon);
         if (summon != null) {
             return probePick("召唤", summon);
@@ -234,6 +236,7 @@ final class PlayerMobWandFocusPicker {
     }
 
     static boolean isUsable(PlayerMobWandSpellGoal goal, FocusEntry entry, LivingEntity target) {
+        if (!goal.rotation.ready(entry.itemId(), goal.mob.tickCount)) return false;
         if (entry.isDisplacement() || entry.isUtility() || goal.mob.isWandFocusOnCooldown(entry.itemId())) {
             return false;
         }

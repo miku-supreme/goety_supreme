@@ -549,6 +549,8 @@ public final class PlayerMobServantGoals {
                     strafingTime = 0;
                 }
             }
+            if (servant.getNavigation() instanceof cn.blockforge.generated.goetysupreme.ai.PlayerMobHazards hazards
+                    && hazards.holdRanged(target)) strafingTime = -1;
             if (strafingTime >= 0) {
                 double meleeSqr = servant.tridentMeleeRangeSqr();
                 if (distanceSqr < meleeSqr * 1.44D) {

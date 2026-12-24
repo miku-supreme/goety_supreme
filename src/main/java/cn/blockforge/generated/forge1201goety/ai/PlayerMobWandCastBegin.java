@@ -69,7 +69,12 @@ final class PlayerMobWandCastBegin {
         ItemStack wand = goal.wandOf(layout);
         try (cn.blockforge.generated.goetysupreme.util.PlayerMobWandFocusContext.Scope ignored =
                 cn.blockforge.generated.goetysupreme.util.PlayerMobWandFocusContext.use(goal.mob, wand, entry.stack())) {
-            return beginCastWithFocus(goal, entry, layout);
+            if (!entry.isDisplacement()) goal.rotation.attempted(entry.itemId());
+            boolean started = beginCastWithFocus(goal, entry, layout);
+            if (!started && !entry.isDisplacement()) {
+                goal.rotation.failed(entry.itemId(), goal.mob.tickCount + PlayerMobWandSpellGoal.MIN_GAP_TICKS);
+            }
+            return started;
         }
     }
 

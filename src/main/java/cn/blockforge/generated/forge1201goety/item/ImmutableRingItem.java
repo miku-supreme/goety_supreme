@@ -23,6 +23,11 @@ public class ImmutableRingItem extends SingleStackItem {
         super(properties);
     }
 
+    @Override public void onCraftedBy(ItemStack stack, Level level, net.minecraft.world.entity.player.Player player) {
+        super.onCraftedBy(stack, level, player);
+        TemperedRingItem.awardCraft(player, "immutable_ring");
+    }
+
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip,
             TooltipFlag flag) {

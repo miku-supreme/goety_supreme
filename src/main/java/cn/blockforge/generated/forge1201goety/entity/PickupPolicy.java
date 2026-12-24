@@ -61,6 +61,7 @@ public final class PickupPolicy {
     }
     private static int type(PlayerMobServant mob,ItemStack s){
         var item=s.getItem();
+        if (PlayerMobTotems.recognizes(s)) return 9;
         if(s.isEdible())return safeFood(mob,s)?0:-1;
         if(item instanceof ArmorItem)return 1;
         if(item instanceof SoulHealer)return 10;
@@ -70,7 +71,6 @@ public final class PickupPolicy {
         if(s.is(ItemTags.ARROWS))return 5;
         if(item instanceof PotionItem)return 6;
         if(s.is(Items.ENDER_PEARL))return 7;
-        if(s.is(Items.TOTEM_OF_UNDYING))return 9;
         if(item instanceof ProjectileWeaponItem)return 3;
         if(PlayerMobServant.isTridentLike(s)||mob.isThrowableStack(s))return 11;
         if(PlayerMobServant.isMeleeWeapon(s))return 2;

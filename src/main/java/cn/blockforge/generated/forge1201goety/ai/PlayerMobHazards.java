@@ -5,6 +5,8 @@ import cn.blockforge.generated.goetysupreme.util.ServantMineAvoidance;
 import com.Polarice3.Goety.common.entities.projectiles.GroundProjectile;
 import com.Polarice3.Goety.common.entities.projectiles.Hellfire;
 import com.Polarice3.Goety.common.entities.projectiles.ScatterMine;
+import com.Polarice3.Goety.common.entities.util.CastSpellTrap;
+import com.Polarice3.Goety.common.entities.util.FirePillar;
 import com.Polarice3.Goety.utils.MobUtil;
 import java.util.*;
 import net.minecraft.core.BlockPos;
@@ -26,7 +28,18 @@ public final class PlayerMobHazards extends GroundPathNavigation {
     private static final Map<Level, List<Warning>> WARNINGS = new WeakHashMap<>();
     private List<AABB> zones = List.of();
     private long sampled = Long.MIN_VALUE;
-    private boolean detouring;
+    private final PlayerMobHazardStance stance = new PlayerMobHazardStance(this);
+    private static final boolean DEBUG = Boolean.getBoolean("goety_supreme.hazardDebug");
+    private static final double WATCH_RANGE_SQR = cn.blockforge.generated.goetysupreme.util.PlayerMobServantGoals.PlayerMobTridentAttackGoal.MAX_THROW_RANGE_SQR;
+    private String lastAction = "";
+
+    void trace(String action) {
+        if (DEBUG && !action.equals(lastAction)) {
+            lastAction = action;
+            com.mojang.logging.LogUtils.getLogger().info("[仆从避险] id={} pos={} zones={} action={}",
+                    mob.getId(), mob.blockPosition(), zones.size(), action);
+        }
+    }
 
     public PlayerMobHazards(PlayerMobServant servant, Level level) {
         super(servant, level);
@@ -39,6 +52,11 @@ public final class PlayerMobHazards extends GroundPathNavigation {
 
     private static AABB danger(PlayerMobServant self, Entity e) {
         if (!e.isAlive()) return null;
+        // 凋灵死灵法师生成的是 FirePillar，使用狱火伤害，但并非 Hellfire 实体。
+        if (e instanceof CastSpellTrap trap) {
+            if (friendly(self, trap.getOwner())) return null;
+            return trap instanceof FirePillar ? trap.getBoundingBox().inflate(0, 8, 0) : trap.getBoundingBox();
+        }
         if (e instanceof ScatterMine mine) {
             if (friendly(self, mine.getOwner())) return null;
             // Goety ScatterMine.trigger 使用的实际触发箱。
@@ -93,10 +111,10 @@ public final class PlayerMobHazards extends GroundPathNavigation {
 
     private static List<AABB> scan(Level level, PlayerMobServant self, AABB box) {
         List<AABB> areas = new ArrayList<>();
-        for (Entity e : level.getEntities(self, box, e -> e instanceof ScatterMine || e instanceof GroundProjectile
+        for (Entity e : level.getEntities(self, box.inflate(0, 8, 0), e -> e instanceof ScatterMine || e instanceof GroundProjectile || e instanceof CastSpellTrap
                 || e instanceof AreaEffectCloud || e instanceof Projectile)) {
             AABB area = danger(self, e);
-            if (area != null) areas.add(area);
+            if (area != null && area.intersects(box)) areas.add(area);
         }
         var warnings = WARNINGS.get(level);
         if (warnings != null && level instanceof net.minecraft.server.level.ServerLevel server) {
@@ -115,10 +133,18 @@ public final class PlayerMobHazards extends GroundPathNavigation {
     private void refresh() {
         if (sampled == mob.tickCount || level.isClientSide) return;
         sampled = mob.tickCount;
-        zones = scan(level, (PlayerMobServant)mob, mob.getBoundingBox().inflate(ServantMineAvoidance.SCAN_RADIUS));
+        boolean empty = zones.isEmpty();
+        AABB search = mob.getBoundingBox().inflate(ServantMineAvoidance.SCAN_RADIUS);
+        LivingEntity enemy = mob.getTarget();
+        // 后撤时仍追踪目标脚下的柱子，避免刚离开扫描半径就误判为安全。
+        if (enemy != null && enemy.isAlive() && mob.distanceToSqr(enemy) <= WATCH_RANGE_SQR) {
+            search = search.minmax(enemy.getBoundingBox().inflate(ServantMineAvoidance.DESTINATION_CLEARANCE));
+        }
+        zones = scan(level, (PlayerMobServant)mob, search);
+        if (sampled == 1 || empty != zones.isEmpty()) trace(zones.isEmpty() ? "导航启用/解除警戒" : "发现危险区域");
     }
 
-    private boolean unsafe(AABB box) {
+    boolean unsafe(AABB box) {
         for (AABB zone : zones) if (zone.intersects(box)) return true;
         return false;
     }
@@ -138,14 +164,67 @@ public final class PlayerMobHazards extends GroundPathNavigation {
 
     public boolean crosses(Vec3 step) {
         refresh();
-        return !unsafe(mob.getBoundingBox()) && unsafe(mob.getBoundingBox().expandTowards(step));
+        return blocked(mob.getBoundingBox(), step);
+    }
+
+    // 以仆从整个身体扫过的线段为准，避免只检查终点而跨过地雷，也避免斜走误判整个矩形。
+    private boolean blocked(AABB body, Vec3 step) {
+        if (zones.isEmpty()) return false;
+        Vec3 start = body.getCenter();
+        Vec3 end = start.add(step);
+        for (AABB area : zones) {
+            AABB expanded = area.inflate(body.getXsize()/2, body.getYsize()/2, body.getZsize()/2);
+            if (body.intersects(area)) {
+                // 已在危险内部时允许横向退出，不允许向中心钻得更深。
+                if (body.move(step).intersects(area) && depth(expanded, end) > depth(expanded, start)) return true;
+            } else if (body.move(step).intersects(area) || expanded.clip(start, end).isPresent()) return true;
+        }
+        return false;
+    }
+
+    private static double depth(AABB zone, Vec3 pos) {
+        return Math.min(Math.min(pos.x-zone.minX, zone.maxX-pos.x), Math.min(pos.z-zone.minZ, zone.maxZ-pos.z));
+    }
+
+    public boolean preferRange(LivingEntity target) {
+        refresh();
+        return target != null && mob.distanceToSqr(target) <= WATCH_RANGE_SQR
+                && stance.plan((PlayerMobServant)mob, target, zones) == PlayerMobHazardStance.Mode.RANGED;
+    }
+
+    public boolean holdRanged(LivingEntity target) {
+        if (!mob.getSensing().hasLineOfSight(target) || !preferRange(target)) return false;
+        stop();
+        mob.getMoveControl().strafe(0, 0);
+        ((PlayerMobServant)mob).setCombatChaseSprint(false);
+        trace("危险区域外远攻");
+        return true;
+    }
+
+    public boolean positionForAttack(LivingEntity target, double speed) {
+        refresh();
+        return mob.distanceToSqr(target) <= WATCH_RANGE_SQR && stance.position((PlayerMobServant)mob, target, zones, speed);
+    }
+
+    boolean needsStance(LivingEntity target) {
+        refresh();
+        return mob.distanceToSqr(target) <= WATCH_RANGE_SQR && (unsafe(target.getBoundingBox())
+                || crosses(target.position().subtract(mob.position())));
     }
 
     @Override public void tick() {
         refresh();
-        boolean blocked = !isDone() && crosses(getPath().getNextEntityPos(mob).subtract(mob.position()));
-        if (blocked && !detouring) recomputePath();
-        detouring = blocked;
+        if (!isDone() && crosses(getPath().getNextEntityPos(mob).subtract(mob.position()))) {
+            // 先抛弃危险路径，不能在原版重算延迟期间继续前进。
+            BlockPos destination = getPath().getTarget();
+            stop();
+            Path replacement = createPath(destination, 0);
+            if (replacement != null && !replacement.isDone()
+                    && !crosses(replacement.getNextEntityPos(mob).subtract(mob.position()))) {
+                moveTo(replacement, speedModifier);
+                trace("绕行重算");
+            } else trace("停止危险路径");
+        }
         super.tick();
     }
 
@@ -155,12 +234,13 @@ public final class PlayerMobHazards extends GroundPathNavigation {
                 int count = super.getNeighbors(nodes, current);
                 refresh();
                 if (zones.isEmpty()) return count;
+                int accepted = 0;
+                AABB start = mob.getDimensions(mob.getPose()).makeBoundingBox(current.x + 0.5, current.y, current.z + 0.5);
                 for (int i = 0; i < count; i++) {
                     Node n = nodes[i];
-                    AABB body = mob.getDimensions(mob.getPose()).makeBoundingBox(n.x + 0.5, n.y, n.z + 0.5);
-                    if (unsafe(body)) n.costMalus = Math.max(n.costMalus, BlockPathTypes.DANGER_OTHER.getMalus());
+                    if (!blocked(start, new Vec3(n.x-current.x, n.y-current.y, n.z-current.z))) nodes[accepted++] = n;
                 }
-                return count;
+                return accepted;
             }
         };
         nodeEvaluator.setCanPassDoors(true);

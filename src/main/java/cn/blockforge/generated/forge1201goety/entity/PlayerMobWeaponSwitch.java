@@ -32,14 +32,16 @@ final class PlayerMobWeaponSwitch {
         LivingEntity target = mob.getTarget();
         boolean valid = target != null && target.isAlive() && mob.isValidCombatTargetForGoal(target);
         ItemStack held = mob.getMainHandItem();
-        boolean close = valid && mob.distanceToSqr(target) <= ENGAGE_RANGE * ENGAGE_RANGE
+        boolean cover = valid && mob.getNavigation() instanceof cn.blockforge.generated.goetysupreme.ai.PlayerMobHazards hazards
+                && hazards.preferRange(target);
+        boolean close = valid && !cover && mob.distanceToSqr(target) <= ENGAGE_RANGE * ENGAGE_RANGE
                 && mob.getSensing().hasLineOfSight(target);
         boolean crowd = close && !held.is(ItemTags.SWORDS) && (held.is(ItemTags.AXES) || ranged(held))
                 && bestSword() >= 0 && surrounded(target);
         if (stowedSlot >= 0) {
             boolean crowdSword = borrowed.is(ItemTags.SWORDS) && (stowed.is(ItemTags.AXES) || PlayerMobServant.isTridentLike(stowed));
             boolean change = !valid || (crowdSword ? !close || !surrounded(target)
-                    : PlayerMobServant.isMeleeWeapon(stowed) ? close : mob.distanceToSqr(target) > LEASH_RANGE * LEASH_RANGE);
+                    : PlayerMobServant.isMeleeWeapon(stowed) ? close : cover || mob.distanceToSqr(target) > LEASH_RANGE * LEASH_RANGE);
             if (!mob.isAlive() || mob.isNoAi() || change || held != borrowed || held.isEmpty()) {
                 restore();
             } else if (crowd && held.is(ItemTags.AXES)) {
@@ -65,7 +67,7 @@ final class PlayerMobWeaponSwitch {
 
         // 不依赖仅在脱战时运行的装备升级扫描。
         if (PlayerMobServant.isMeleeWeapon(held)
-                && mob.distanceToSqr(target) > LEASH_RANGE * LEASH_RANGE
+                && (cover || mob.distanceToSqr(target) > LEASH_RANGE * LEASH_RANGE)
                 && mob.getSensing().hasLineOfSight(target)) {
             int slot = findBestRangedSlot(storage, size);
             if (slot >= 0) borrow(storage, slot, held);

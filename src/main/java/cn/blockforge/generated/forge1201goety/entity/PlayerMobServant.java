@@ -248,10 +248,7 @@ public class PlayerMobServant extends Summoned
     private static final int EXTERNAL_SLOTS = (1 << 6)-1;
     private int playerExternalEquipmentMask;
     private int servantXpPickupDelay;
-    private int emergencyTotemSlot = -1;
-    private ItemStack emergencyTotem = ItemStack.EMPTY;
-    private ItemStack emergencyOffhand = ItemStack.EMPTY;
-    private boolean emergencyOffhandExternal;
+    public final PlayerMobTotems totems = new PlayerMobTotems(this);
     private int borrowedSlot=-1;
     private ItemStack borrowedWand=ItemStack.EMPTY, parkedHand=ItemStack.EMPTY;
     private boolean parkedExternal;
@@ -1567,44 +1564,6 @@ public class PlayerMobServant extends Summoned
             }
         }
         return hurt;
-    }
-
-    public boolean tryEquipEmergencyTotem(DamageSource source) {
-        if (level().isClientSide || emergencyTotemSlot >= 0
-                || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
-                || getOffhandItem().is(Items.TOTEM_OF_UNDYING)
-                || getMainHandItem().is(Items.TOTEM_OF_UNDYING)) {
-            return false;
-        }
-        int size = Math.min(getActiveStorageSize(), servantStorage.getContainerSize());
-        for (int slot = 0; slot < size; slot++) {
-            ItemStack stack = servantStorage.getItem(slot);
-            if (!stack.is(Items.TOTEM_OF_UNDYING)) continue;
-            emergencyTotemSlot = slot;
-            emergencyTotem = stack;
-            emergencyOffhand = getOffhandItem();
-            emergencyOffhandExternal = wasExternalEquipment(EquipmentSlot.OFFHAND);
-            servantStorage.setItem(slot, emergencyOffhand);
-            setItemSlot(EquipmentSlot.OFFHAND, stack);
-            return true;
-        }
-        return false;
-    }
-
-    public void restoreEmergencyTotem() {
-        if (emergencyTotemSlot < 0) return;
-        ItemStack held = getOffhandItem();
-        ItemStack stored = servantStorage.getItem(emergencyTotemSlot);
-        // 原版直接 shrink 临时图腾；只在两个槽位仍属于本次交换时归还，避免覆盖外部编辑。
-        if (stored == emergencyOffhand && (held == emergencyTotem || held.isEmpty())) {
-            setItemSlot(EquipmentSlot.OFFHAND, emergencyOffhand);
-            if (emergencyOffhandExternal) markExternalEquipment(EquipmentSlot.OFFHAND);
-            servantStorage.setItem(emergencyTotemSlot, held.isEmpty() ? ItemStack.EMPTY : held);
-        }
-        emergencyTotemSlot = -1;
-        emergencyTotem = ItemStack.EMPTY;
-        emergencyOffhand = ItemStack.EMPTY;
-        emergencyOffhandExternal = false;
     }
 
     @Override

@@ -1,0 +1,13 @@
+{
+  "parent": "goety_supreme:root",
+  "criteria": {"crafted": {"trigger": "minecraft:impossible"}},
+  "display": {
+    "icon": {"item": "goety_supreme:tempered_ring"},
+    "title": {"translate": "advancements.goety_supreme.tempered_ring.title"},
+    "description": {"translate": "advancements.goety_supreme.tempered_ring.description"},
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  }
+}

@@ -177,6 +177,7 @@ public final class PlayerMobWandSpellGoal extends Goal {
     int ownedCacheTick = -1000;
 
     String lastFocusId = "";
+    final PlayerMobFocusRotation rotation = new PlayerMobFocusRotation();
 
     boolean strafeClockwise;
     int strafeTime = -1;
@@ -511,7 +512,7 @@ public final class PlayerMobWandSpellGoal extends Goal {
                 }
             }
             if(entry.isHeal())return candidate;
-            if(fallback==null)fallback=candidate;
+            if(fallback==null || rotation.order(entry.itemId()) < rotation.order(fallback.entry().itemId())) fallback=candidate;
         }
         return fallback;
     }

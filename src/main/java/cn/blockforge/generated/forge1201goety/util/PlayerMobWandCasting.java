@@ -529,6 +529,15 @@ public final class PlayerMobWandCasting {
     }
 
     public static boolean buffNeeded(PlayerMobServant mob, FocusEntry entry) {
+        // Goety 的 WardingSpell 只为 Player 增加护卫值，生物施放不会产生效果。
+        if (entry.spell().getClass() == com.Polarice3.Goety.common.magic.spells.WardingSpell.class) return false;
+        if (entry.spell() instanceof com.Polarice3.Goety.common.magic.spells.IronHideSpell iron) {
+            return mob.level() instanceof net.minecraft.server.level.ServerLevel server && iron.conditionsMet(server, mob);
+        }
+        // 壁垒的盾层由 Goety 的能力系统维护，不在药水效果列表中。
+        if (entry.spell() instanceof com.Polarice3.Goety.common.magic.spells.BulwarkSpell bulwark) {
+            return mob.level() instanceof net.minecraft.server.level.ServerLevel server && bulwark.conditionsMet(server, mob);
+        }
         List<String> tracked = mob.getWandBuffEffects(entry.itemId());
         if (tracked.isEmpty()) {
             return true;

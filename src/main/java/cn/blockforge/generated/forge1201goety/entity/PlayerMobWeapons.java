@@ -84,7 +84,9 @@ final class PlayerMobWeapons {
         LivingEntity target = this.mob.getTarget();
         return isTridentLike(this.mob.getMainHandItem())
                 && target != null && this.mob.isValidCombatTargetForGoal(target)
-                && this.mob.distanceToSqr(target) > tridentMeleeRangeSqr();
+                && (this.mob.distanceToSqr(target) > tridentMeleeRangeSqr()
+                    || mob.getNavigation() instanceof cn.blockforge.generated.goetysupreme.ai.PlayerMobHazards hazards
+                    && hazards.preferRange(target));
     }
 
     void throwTridentCopy(LivingEntity target) {

@@ -83,10 +83,18 @@ final class PlayerMobWandCastFinish {
             return;
         }
         ISpell spell = goal.castingSpell;
+        if (fireResult && (spell instanceof com.Polarice3.Goety.common.magic.spells.BulwarkSpell
+                || spell instanceof com.Polarice3.Goety.common.magic.spells.IronHideSpell)
+                && !spell.conditionsMet(level, goal.mob)) {
+            goal.interruptCast();
+            goal.state = State.IDLE;
+            return;
+        }
         if(fireResult && cn.blockforge.generated.goetysupreme.util.SpellArc.supports(spell)) {
             var target=goal.mob.getTarget();
             var arc=cn.blockforge.generated.goetysupreme.util.SpellArc.find(goal.mob,target,spell,goal.castingStats);
             if(arc==null) {
+                goal.rotation.failed(goal.castingFocusId, goal.mob.tickCount + PlayerMobWandSpellGoal.MIN_GAP_TICKS);
                 goal.interruptCast();goal.state=State.IDLE;
                 if(target!=null && target.isAlive())goal.mob.getNavigation().moveTo(target,1.2D);
                 return;
@@ -171,6 +179,10 @@ final class PlayerMobWandCastFinish {
             if (!gained.isEmpty() && !goal.castingFocusId.isEmpty()) {
                 goal.mob.rememberWandBuffEffects(goal.castingFocusId, gained);
             }
+        }
+        if (!paid || fireResult && spell instanceof com.Polarice3.Goety.common.magic.spells.BulwarkSpell bulwark
+                && bulwark.conditionsMet(level, goal.mob)) {
+            goal.rotation.failed(goal.castingFocusId, goal.mob.tickCount + PlayerMobWandSpellGoal.MAX_GAP_TICKS);
         }
         boolean wasDisplacement = goal.castingDisplacement;
         boolean wasReposition = goal.castingReposition;

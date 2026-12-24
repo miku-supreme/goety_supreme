@@ -94,10 +94,11 @@ public final class PlayerMobCrossbowAttackGoal extends Goal {
 
         double distance = Math.sqrt(mob.distanceToSqr(target));
         boolean tooFar = distance > attackRadius;
-        if (!tooFar && standingOnSolidGround()) {
+        boolean hold = !tooFar && mob.getNavigation() instanceof PlayerMobHazards hazards && hazards.holdRanged(target);
+        if (!hold && !tooFar && standingOnSolidGround()) {
             mob.getMoveControl().strafe(mob.isInWater() ? BACK_UP_IN_WATER : BACK_UP_ON_LAND, 0.0F);
         }
-        boolean positioning = tooFar || seeTime < 5;
+        boolean positioning = !hold && (tooFar || seeTime < 5);
         if (positioning && state != State.CHARGED) {
             if (--updatePathDelay <= 0) {
                 double speed = state == State.UNCHARGED ? speedModifier : speedModifier * 0.5D;

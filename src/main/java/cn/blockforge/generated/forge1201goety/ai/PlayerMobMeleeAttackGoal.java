@@ -59,7 +59,8 @@ public class PlayerMobMeleeAttackGoal extends Goal {
         if (this.path != null) {
             return true;
         }
-        return this.getAttackReachSqr(target) >= gapDistanceSqr(this.mob, target);
+        return this.getAttackReachSqr(target) >= gapDistanceSqr(this.mob, target)
+                || mob.getNavigation() instanceof PlayerMobHazards hazards && hazards.needsStance(target);
     }
 
     @Override
@@ -105,10 +106,11 @@ public class PlayerMobMeleeAttackGoal extends Goal {
         this.mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
         double distance = gapDistanceSqr(this.mob, target);
         this.ticksUntilNextPathRecalculation = Math.max(this.ticksUntilNextPathRecalculation - 1, 0);
-        if (!tickSpacingHold(target, distance)) {
+        boolean guarded = mob.getNavigation() instanceof PlayerMobHazards hazards && hazards.positionForAttack(target, speedModifier);
+        if (!guarded && !tickSpacingHold(target, distance)) {
             tickChase(target, distance);
         }
-        this.checkAndPerformAttack(target, distance);
+        if (!guarded || mob.getSensing().hasLineOfSight(target)) this.checkAndPerformAttack(target, distance);
     }
 
     private void tickChase(LivingEntity target, double distanceSqr) {
@@ -116,7 +118,9 @@ public class PlayerMobMeleeAttackGoal extends Goal {
         if (!this.followingTargetEvenIfNotSeen && !canSee) {
             return;
         }
-        Vec3 detour = ServantMineAvoidance.chaseWaypoint(this.mob, target.position(), CHASE_DETOUR_STEP);
+        // 新导航已经检查整段路径；旧的左右推力会把安全站位重新推回雷区。
+        Vec3 detour = mob.getNavigation() instanceof PlayerMobHazards ? null
+                : ServantMineAvoidance.chaseWaypoint(this.mob, target.position(), CHASE_DETOUR_STEP);
         if (this.ticksUntilNextPathRecalculation <= 0
                 && (this.pathedTargetX == 0.0D && this.pathedTargetY == 0.0D && this.pathedTargetZ == 0.0D
                         || target.distanceToSqr(this.pathedTargetX, this.pathedTargetY, this.pathedTargetZ) >= 1.0D

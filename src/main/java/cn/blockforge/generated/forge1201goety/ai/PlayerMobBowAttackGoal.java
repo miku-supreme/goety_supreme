@@ -93,7 +93,9 @@ public final class PlayerMobBowAttackGoal extends Goal {
         }
         seeTime += canSee ? 1 : -1;
 
-        if (distance <= attackRadiusSqr && seeTime >= 20) {
+        if (distance <= attackRadiusSqr && mob.getNavigation() instanceof PlayerMobHazards hazards && hazards.holdRanged(target)) {
+            strafingTime = -1;
+        } else if (distance <= attackRadiusSqr && seeTime >= 20) {
             mob.getNavigation().stop();
             strafingTime++;
             mob.setCombatChaseSprint(false);
