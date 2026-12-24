@@ -101,6 +101,11 @@ public final class ServantTeleportHelper {
         AABB box = mob.getDimensions(mob.getPose()).makeBoundingBox(x, y, z);
         if (mob instanceof cn.blockforge.generated.goetysupreme.entity.PlayerMobServant servant
                 && cn.blockforge.generated.goetysupreme.ai.PlayerMobHazards.landing(level, servant, box)) return true;
+        return isDangerousBlockLanding(level, mob, x, y, z);
+    }
+
+    public static boolean isDangerousBlockLanding(Level level, Mob mob, double x, double y, double z) {
+        AABB box = mob.getDimensions(mob.getPose()).makeBoundingBox(x, y, z);
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int bx = Mth.floor(box.minX); bx <= Mth.floor(box.maxX); bx++) {
             for (int by = Mth.floor(box.minY); by <= Mth.floor(box.maxY); by++) {

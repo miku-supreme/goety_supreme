@@ -15,7 +15,7 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 
 /** 只计算换装后的防护，不实际穿脱装备或发出伤害事件。 */
-final class PlayerMobArmor {
+public final class PlayerMobArmor {
     private PlayerMobArmor() {}
 
     static boolean better(PlayerMobServant mob, EquipmentSlot slot, ItemStack next, ItemStack current) {
@@ -56,6 +56,26 @@ final class PlayerMobArmor {
 
     private record Defense(double loss, double knockback) {}
 
+    public static double estimate(PlayerMobServant mob, DamageSource source, float raw) {
+        int dark = 0;
+        for (ItemStack stack : mob.getArmorSlots()) {
+            if (!broken(stack) && stack.getItem() instanceof ArmorItem item
+                    && (item.getMaterial() == ModArmorMaterials.BLACK_IRON || item.getMaterial() == ModArmorMaterials.DARK))
+                dark += item.getDefense();
+        }
+        return remaining(raw, source, mob.getArmorSlots(), mob.getArmorValue(), mob.getAttributeValue(Attributes.ARMOR_TOUGHNESS), dark);
+    }
+
+    private static double remaining(float damage, DamageSource source, Iterable<ItemStack> gear, double armor, double tough, int dark) {
+        if (!source.is(DamageTypeTags.BYPASSES_ARMOR))
+            damage = CombatRules.getDamageAfterAbsorb(damage, (float)armor, (float)tough);
+        if (!source.is(DamageTypeTags.BYPASSES_ENCHANTMENTS))
+            damage = CombatRules.getDamageAfterMagicAbsorb(damage, EnchantmentHelper.getDamageProtection(gear, source));
+        float resist = source.is(DamageTypeTags.WITCH_RESISTANT_TO) ? dark / 25F
+                : source.is(DamageTypeTags.IS_FIRE) || source.is(DamageTypeTags.IS_EXPLOSION) ? dark / 10F : 0;
+        return damage * Math.max(0, 1 - resist);
+    }
+
     private static Defense evaluate(PlayerMobServant mob, EquipmentSlot changed, ItemStack candidate, DamageSource[] tests) {
         var gear = new ArrayList<ItemStack>();
         double armor = mob.getAttributeBaseValue(Attributes.ARMOR);
@@ -81,15 +101,7 @@ final class PlayerMobArmor {
         // 用仆从自身最大生命作同一基准，比较六类伤害的实际剩余量，避免重复计算已封顶的抗性。
         double loss = 0;
         for (DamageSource source : tests) {
-            float damage = mob.getMaxHealth();
-            if (!source.is(DamageTypeTags.BYPASSES_ARMOR))
-                damage = CombatRules.getDamageAfterAbsorb(damage, (float)armor, (float)tough);
-            if (!source.is(DamageTypeTags.BYPASSES_ENCHANTMENTS))
-                damage = CombatRules.getDamageAfterMagicAbsorb(damage, EnchantmentHelper.getDamageProtection(gear, source));
-            // Goety ModEvents.getReducedDamage：各件累加，按伤害标签互斥处理。
-            float resist = source.is(DamageTypeTags.WITCH_RESISTANT_TO) ? dark / 25F
-                    : source.is(DamageTypeTags.IS_FIRE) || source.is(DamageTypeTags.IS_EXPLOSION) ? dark / 10F : 0;
-            loss += damage * Math.max(0, 1 - resist);
+            loss += remaining(mob.getMaxHealth(), source, gear, armor, tough, dark);
         }
         return new Defense(loss, knockback);
     }

@@ -21,6 +21,27 @@ final class PlayerMobHazardStance {
     private BlockPos destination;
     private Path approach;
     private Mode mode = Mode.NORMAL;
+    private int side;
+    private int retryAt;
+    private int approachUntil;
+    private boolean blocked;
+
+    void obstructed() { if (mode == Mode.APPROACH) blocked = true; }
+
+    void circle(PlayerMobServant mob, LivingEntity target) {
+        if (side == 0) side = mob.getId() % 2 == 0 ? 1 : -1;
+        Vec3 away = mob.position().subtract(target.position()).multiply(1,0,1).normalize();
+        Vec3 lateral = new Vec3(-away.z, 0, away.x).scale(side);
+        double step = mob.getBbWidth() + mob.getDeltaMovement().horizontalDistance()
+                + mob.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+        if (!nav.safeStep(lateral.scale(step))) {
+            if (nav.safeStep(lateral.reverse().scale(step))) { side = -side; lateral = lateral.reverse(); }
+            else if (nav.safeStep(away.scale(step))) lateral = away;
+            else { mob.getMoveControl().strafe(0,0); return; }
+        }
+        Vec3 local = lateral.yRot(mob.getYRot()*net.minecraft.util.Mth.DEG_TO_RAD);
+        mob.getMoveControl().strafe((float)local.z,(float)local.x);
+    }
 
     PlayerMobHazardStance(PlayerMobHazards nav) { this.nav = nav; }
 
@@ -35,12 +56,18 @@ final class PlayerMobHazardStance {
             remember(target, zones, Mode.HOLD);
             return mode;
         }
+        if (same && mode == Mode.APPROACH && (blocked || mob.tickCount >= approachUntil)) {
+            remember(target, zones, Mode.RANGED);
+            retryAt = mob.tickCount + PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL;
+            return mode;
+        }
         if (same && barriers.equals(zones)) {
-            if (mode == Mode.RANGED) return mode;
+            if (mode == Mode.RANGED && mob.tickCount < retryAt) return mode;
             if (mode == Mode.APPROACH && destination != null && !mob.blockPosition().equals(destination)
                     && (approach != null || !nav.isDone() && destination.equals(nav.getPath().getTarget()))) return mode;
         }
         remember(target, zones, Mode.RANGED);
+        retryAt = mob.tickCount + PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL;
         // 从敌人碰撞箱向外扩展真实近战距离，搜索能站立、有视线且避开伤害的格子。
         double reach = Math.min(ServantMineAvoidance.SCAN_RADIUS, Math.sqrt(mob.meleeAttackReachSqr()));
         AABB ring = target.getBoundingBox().inflate(reach + mob.getBbWidth()/2, reach, reach + mob.getBbWidth()/2);
@@ -61,6 +88,7 @@ final class PlayerMobHazardStance {
             if (path != null && path.canReach() && !path.isDone() && goals.contains(path.getTarget())) {
                 approach = path;
                 destination = path.getTarget();
+                approachUntil = mob.tickCount + PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL;
                 mode = Mode.APPROACH;
             }
         }
@@ -78,15 +106,17 @@ final class PlayerMobHazardStance {
             nav.trace("绕到安全攻击位");
         } else {
             nav.stop();
-            mob.getMoveControl().strafe(0, 0);
+            if (current == Mode.HOLD) mob.getMoveControl().strafe(0, 0);
+            else circle(mob, target);
             mob.setCombatChaseSprint(false);
-            nav.trace(current == Mode.HOLD ? "柱外攻击" : "无安全近战位，等待或远攻");
+            nav.trace(current == Mode.HOLD ? "柱外攻击" : "柱外防御机动");
         }
         return true;
     }
 
     private void remember(LivingEntity target, List<AABB> zones, Mode next) {
         enemy = target.getId();
+        blocked = false;
         enemyBlock = target.blockPosition();
         barriers = zones;
         destination = null;

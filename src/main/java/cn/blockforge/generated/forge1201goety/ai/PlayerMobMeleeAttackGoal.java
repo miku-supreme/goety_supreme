@@ -16,7 +16,7 @@ import cn.blockforge.generated.goetysupreme.util.ServantMineAvoidance;
 
 public class PlayerMobMeleeAttackGoal extends Goal {
 
-    private static final long CAN_USE_CHECK_INTERVAL = 20L;
+    static final int CAN_USE_CHECK_INTERVAL = 20;
 
     private static final float SPACING_BACKSTEP = -0.6F;
 

@@ -141,6 +141,8 @@ public final class PlayerMobServantConfig {
 
     public static ForgeConfigSpec.DoubleValue PREBUFF_EAT_RANGE;
     public static ForgeConfigSpec.BooleanValue AUTO_PICKUP_ENABLED;
+    public static ForgeConfigSpec.IntValue DODGE_RADIUS, DODGE_LOOKAHEAD, DODGE_DURATION, DODGE_COOLDOWN, DODGE_BARRAGE;
+    public static ForgeConfigSpec.BooleanValue DODGE_EMERGENCY;
     public static ForgeConfigSpec.BooleanValue SEEK_SUPPLIES,OWNER_GIFTS,ALLOW_LIST;
     public static ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> PICKUP_TYPES,PICKUP_ITEMS;
     public static ForgeConfigSpec.IntValue STARTER_BREAD_COUNT;
@@ -245,6 +247,12 @@ public final class PlayerMobServantConfig {
                 .defineInRange("eat_range", 18.0D, 1.0D, Double.MAX_VALUE);
         PREBUFF_EAT_RANGE = builder
                 .defineInRange("prebuff_eat_range", 16.0D, 1.0D, Double.MAX_VALUE);
+        DODGE_RADIUS = builder.comment("弹射物感知范围（格），0 关闭主动闪避").defineInRange("dodge_radius",12,0,64);
+        DODGE_LOOKAHEAD = builder.comment("预判飞行刻数").defineInRange("dodge_lookahead",10,1,40);
+        DODGE_DURATION = builder.comment("一次侧闪持续刻数").defineInRange("dodge_duration",5,1,40);
+        DODGE_COOLDOWN = builder.comment("侧闪结束后的冷却刻数").defineInRange("dodge_cooldown",20,1,Integer.MAX_VALUE);
+        DODGE_BARRAGE = builder.comment("预计同时命中的弹射物达到此数时斜向推进").defineInRange("dodge_barrage",3,1,Integer.MAX_VALUE);
+        DODGE_EMERGENCY = builder.comment("冷却期间允许一次预计致死的紧急侧闪").define("dodge_emergency",true);
         AUTO_PICKUP_ENABLED = builder
                 .comment("玩家生物自动拾取总开关；关闭后所有个人设置均暂停。")
                 .define("auto_pickup_enabled", true);

@@ -71,11 +71,7 @@ public final class PlayerMobHazards extends GroundPathNavigation {
                 && cloud.getPotion().getEffects().stream().anyMatch(effect -> effect.getEffect().getCategory() == MobEffectCategory.HARMFUL)) {
             return cloud.getBoundingBox();
         }
-        if (e instanceof Projectile p && !(p instanceof AbstractArrow) && !p.onGround()
-                && p.getOwner() instanceof LivingEntity caster && !friendly(self, caster)
-                && self.isHostileTowardServant(caster) && p.getDeltaMovement().lengthSqr() < self.getSpeed() * self.getSpeed()) {
-            return p.getBoundingBox().expandTowards(p.getDeltaMovement());
-        }
+        // 飞行中的弹体由限频侧闪处理，不能把整片弹幕当成不可通行的地面障碍。
         return null;
     }
 
@@ -112,7 +108,7 @@ public final class PlayerMobHazards extends GroundPathNavigation {
     private static List<AABB> scan(Level level, PlayerMobServant self, AABB box) {
         List<AABB> areas = new ArrayList<>();
         for (Entity e : level.getEntities(self, box.inflate(0, 8, 0), e -> e instanceof ScatterMine || e instanceof GroundProjectile || e instanceof CastSpellTrap
-                || e instanceof AreaEffectCloud || e instanceof Projectile)) {
+                || e instanceof AreaEffectCloud)) {
             AABB area = danger(self, e);
             if (area != null && area.intersects(box)) areas.add(area);
         }
@@ -187,15 +183,15 @@ public final class PlayerMobHazards extends GroundPathNavigation {
     }
 
     public boolean preferRange(LivingEntity target) {
-        refresh();
-        return target != null && mob.distanceToSqr(target) <= WATCH_RANGE_SQR
-                && stance.plan((PlayerMobServant)mob, target, zones) == PlayerMobHazardStance.Mode.RANGED;
+        // 先决定武器，不依赖寻路器声称某个理论近战点可达。
+        return target != null && needsStance(target) && !trapped()
+                && PlayerMobMeleeAttackGoal.gapDistanceSqr(mob,target) > ((PlayerMobServant)mob).meleeAttackReachSqr();
     }
 
     public boolean holdRanged(LivingEntity target) {
         if (!mob.getSensing().hasLineOfSight(target) || !preferRange(target)) return false;
         stop();
-        mob.getMoveControl().strafe(0, 0);
+        stance.circle((PlayerMobServant)mob, target);
         ((PlayerMobServant)mob).setCombatChaseSprint(false);
         trace("危险区域外远攻");
         return true;
@@ -204,6 +200,22 @@ public final class PlayerMobHazards extends GroundPathNavigation {
     public boolean positionForAttack(LivingEntity target, double speed) {
         refresh();
         return mob.distanceToSqr(target) <= WATCH_RANGE_SQR && stance.position((PlayerMobServant)mob, target, zones, speed);
+    }
+
+    void obstructed() { stance.obstructed(); }
+
+    boolean safeStep(Vec3 step) {
+        if (crosses(step)) return false;
+        var body = mob.getBoundingBox();
+        int parts = Math.max(1, (int)Math.ceil(step.length()/mob.getBbWidth()));
+        for (int i=1; i<=parts; i++) {
+            Vec3 offset = step.scale((double)i/parts);
+            Vec3 pos = mob.position().add(offset);
+            if (!level.noCollision(mob, body.move(offset)) || !level.getWorldBorder().isWithinBounds(body.move(offset))
+                    || !level.loadedAndEntityCanStandOn(BlockPos.containing(pos.x,pos.y - 0.5D,pos.z),mob)
+                    || cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper.isDangerousBlockLanding(level,mob,pos.x,pos.y,pos.z)) return false;
+        }
+        return true;
     }
 
     boolean needsStance(LivingEntity target) {
@@ -223,7 +235,10 @@ public final class PlayerMobHazards extends GroundPathNavigation {
                     && !crosses(replacement.getNextEntityPos(mob).subtract(mob.position()))) {
                 moveTo(replacement, speedModifier);
                 trace("绕行重算");
-            } else trace("停止危险路径");
+            } else {
+                obstructed();
+                trace("停止危险路径");
+            }
         }
         super.tick();
     }
