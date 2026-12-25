@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.inventory.ClickType;
 import cn.blockforge.generated.goetysupreme.entity.PickupPolicy;
+import cn.blockforge.generated.goetysupreme.entity.ServantExperience;
 import cn.blockforge.generated.goetysupreme.data.SquadBook;
 import cn.blockforge.generated.goetysupreme.data.Squads;
 import cn.blockforge.generated.goetysupreme.network.ServantPanel;
@@ -49,6 +50,10 @@ public final class PlayerMobServantInventoryMenu extends AbstractContainerMenu {
     private final int slotHandFirst;
     private final int slotPlayerFirst;
     public int page;
+    private int amount=1;
+    private boolean all,replaceAmount=true;
+    private static final int[] PRESETS={1,10,100,1000};
+    private int transferResult;
     public CompoundTag panel=new CompoundTag();
     private boolean global,confirm;
     private int offset;
@@ -176,7 +181,26 @@ public final class PlayerMobServantInventoryMenu extends AbstractContainerMenu {
 
     @Override public boolean clickMenuButton(Player player,int id){
         if(!(player instanceof ServerPlayer p) || p.containerMenu!=this || !stillValid(p) || p.isSpectator())return false;
-        if(id>=0 && id<4){page=id;confirm=false;selected=null;offset=0;}
+        if(id>=0 && id<4 || id==45){
+            if(page==4 && id==2)global=false;
+            page=id==45?4:id;confirm=false;selected=null;offset=0;transferResult=0;replaceAmount=true;
+        }
+        else if(page==4){
+            transferResult=0;
+            if(id>=90 && id<=99){
+                long value=(replaceAmount?0:amount)*10L+id-90;
+                if(value>Integer.MAX_VALUE)return false;
+                amount=(int)value;replaceAmount=false;all=false;
+            }else if(id==100){amount=all?0:amount/10;all=false;replaceAmount=false;}
+            else if(id>=101 && id<=105){all=id==105;amount=all?0:PRESETS[id-101];replaceAmount=true;}
+            else if(id==106 || id==107){
+                transferResult=servant.experience.transfer(p,amount,id==106,all)?1:-1;
+                replaceAmount=true;
+            }else if(id==108 || id==109){
+                amount=(int)Math.max(0L,Math.min(Integer.MAX_VALUE,(long)amount+(id==108?-1:1)));
+                all=false;replaceAmount=true;
+            }else return false;
+        }
         else if(page==1){
             var book=SquadBook.get(p.serverLevel());var team=book.leading(servant.getUUID());
             if(team==null || !team.owner.equals(p.getUUID()))return false;
@@ -199,10 +223,11 @@ public final class PlayerMobServantInventoryMenu extends AbstractContainerMenu {
         }else if(page==2){
             var storage=global?PickupPolicy.personal(p):servant.getPersistentData();
             if(id==20)global=!global;
-            else if(id==21)storage.remove(PickupPolicy.KEY);
+            else if(id==21){storage.remove(PickupPolicy.KEY);if(!global)storage.remove(ServantExperience.LOCAL_RETAIN);}
+            else if(id==44 && !global)storage.putBoolean(ServantExperience.LOCAL_RETAIN,!servant.experience.retain(p));
             else{
                 CompoundTag policy=PickupPolicy.effective(servant,p,global).copy();
-                if(id>=24 && id<=24+PickupPolicy.ALLOW)policy.putInt("Mask",policy.getInt("Mask")^(1<<(id-24)));
+                if(id>=24 && id<=24+PickupPolicy.RETAIN)policy.putInt("Mask",policy.getInt("Mask")^(1<<(id-24)));
                 else if(id>=50 && id<50+PickupPolicy.SIZE && !getCarried().isEmpty()){
                     String key=net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(getCarried().getItem()).toString();
                     for(int i=0;i<PickupPolicy.SIZE;i++)if(key.equals(policy.getString("i"+i)))policy.remove("i"+i);
@@ -223,9 +248,15 @@ public final class PlayerMobServantInventoryMenu extends AbstractContainerMenu {
     private long rosterRevision=-1;
     private void sync(ServerPlayer p){
         CompoundTag now=new CompoundTag();now.putInt("page",page);
-        if(page==2){
+        if(page==4){
+            now.putInt("balance",servant.experience.balance());now.putInt("wallet",ServantExperience.available(p));
+            now.putInt("amount",amount);now.putBoolean("all",all);now.putInt("result",transferResult);
+            now.putBoolean("retain",servant.experience.retain(p));
+        }else if(page==2){
             now.putBoolean("global",global);
-            now.putBoolean("custom",(global?PickupPolicy.personal(p):servant.getPersistentData()).contains(PickupPolicy.KEY,10));
+            now.putBoolean("custom",(global?PickupPolicy.personal(p):servant.getPersistentData()).contains(PickupPolicy.KEY,10)
+                    || !global && servant.getPersistentData().contains(ServantExperience.LOCAL_RETAIN));
+            now.putBoolean("keep",global?PickupPolicy.bit(PickupPolicy.effective(servant,p,true),PickupPolicy.RETAIN):servant.experience.retain(p));
             now.putBoolean("master",cn.blockforge.generated.goetysupreme.config.PlayerMobServantConfig.AUTO_PICKUP_ENABLED.get());
             now.put("filter",PickupPolicy.effective(servant,p,global).copy());
         }else{
@@ -264,7 +295,7 @@ public final class PlayerMobServantInventoryMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        if (servant == null) {
+        if (servant == null || cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(servant)) {
             return false;
         }
         return servant.isAlive() && !servant.isRemoved() && servant.level()==player.level() && player.getUUID().equals(servant.getOwnerId())
@@ -274,7 +305,7 @@ public final class PlayerMobServantInventoryMenu extends AbstractContainerMenu {
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        if(page!=0 || index<0 || index>=slots.size())return ItemStack.EMPTY;
+        if(!stillValid(player) || page!=0 || index<0 || index>=slots.size())return ItemStack.EMPTY;
         ItemStack result = ItemStack.EMPTY;
         Slot slot = slots.get(index);
         if (!slot.hasItem() || !slot.mayPickup(player) || !player.isCreative() && cn.blockforge.generated.goetysupreme.util.FocusIssued.locked(slot.getItem())) {

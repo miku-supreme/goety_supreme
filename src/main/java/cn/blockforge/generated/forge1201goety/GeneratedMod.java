@@ -495,7 +495,10 @@ public final class GeneratedMod {
                     () -> SoundEvent.createVariableRangeEvent(
                             ResourceLocation.fromNamespaceAndPath(MOD_ID, "prismarine_golem_thunder_charge")));
 
-    /** 夜嚎之笛吹响音效（用户 2026-12-09 提供的笛声音效）。 */
+    public static final RegistryObject<SoundEvent> GUARD_SWING = SOUNDS.register("prison_guard_swing",
+            () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MOD_ID,"prison_guard_swing")));
+    public static final RegistryObject<SoundEvent> GUARD_HIT = SOUNDS.register("prison_guard_hit",
+            () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MOD_ID,"prison_guard_hit")));
     public static final RegistryObject<SoundEvent> GUARD_WHISTLE = SOUNDS.register("prison_guard_whistle",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MOD_ID,"prison_guard_whistle")));
     public static final RegistryObject<SoundEvent> NIGHT_HOWL_FLUTE_SOUND =

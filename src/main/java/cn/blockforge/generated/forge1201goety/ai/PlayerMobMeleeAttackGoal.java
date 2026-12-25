@@ -35,6 +35,9 @@ public class PlayerMobMeleeAttackGoal extends Goal {
     // Mob 构造期间已经注册目标，子类字段此时还没初始化，实际出手时再取。
     protected final MeleeTiming timing(){return ((PlayerMobServant)mob).meleeTiming;}
     private long lastCanUseCheck;
+    private LivingEntity lastCandidate;
+    private Vec3 rejectedAt;
+    private int retrySide;
 
     public PlayerMobMeleeAttackGoal(PathfinderMob mob, double speedModifier,
             boolean followingTargetEvenIfNotSeen) {
@@ -47,14 +50,14 @@ public class PlayerMobMeleeAttackGoal extends Goal {
     @Override
     public boolean canUse() {
         long now = this.mob.level().getGameTime();
-        if (now - this.lastCanUseCheck < CAN_USE_CHECK_INTERVAL) {
-            return false;
-        }
-        this.lastCanUseCheck = now;
         LivingEntity target = this.mob.getTarget();
-        if (target == null || !target.isAlive()) {
+        if(target==null || !target.isAlive())return false;
+        if (target==lastCandidate && now - this.lastCanUseCheck < CAN_USE_CHECK_INTERVAL) {
+            if(gapDistanceSqr(mob,target)<=getAttackReachSqr(target) && visible(mob,target)){path=null;return true;}
             return false;
         }
+        lastCandidate=target;
+        this.lastCanUseCheck = now;
         this.path = this.mob.getNavigation().createPath(target, 0);
         if (this.path != null) {
             return true;
@@ -87,6 +90,7 @@ public class PlayerMobMeleeAttackGoal extends Goal {
 
     @Override
     public void stop() {
+        accepted();
         this.mob.setAggressive(false);
         this.mob.getNavigation().stop();
         this.lastCanUseCheck = this.mob.level().getGameTime() - CAN_USE_CHECK_INTERVAL;
@@ -103,15 +107,35 @@ public class PlayerMobMeleeAttackGoal extends Goal {
         if (target == null) {
             return;
         }
-        this.mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
+        if(lastCandidate!=target){accepted();lastCandidate=target;}
+        Entity part=nearest(mob,target);
+        if(part==target && target.getBbWidth()<=mob.getBbWidth())mob.getLookControl().setLookAt(target,30,30);
+        else aim(mob,part);
         double distance = gapDistanceSqr(this.mob, target);
+        var p=(PlayerMobServant)mob;
+        boolean adjust=rejectedAt!=null && rejectedAt.distanceToSqr(mob.position())<mob.getBbWidth()*mob.getBbWidth();
+        if(!adjust)rejectedAt=null;
+        p.repositionGuard=adjust;
         this.ticksUntilNextPathRecalculation = Math.max(this.ticksUntilNextPathRecalculation - 1, 0);
         boolean guarded = mob.getNavigation() instanceof PlayerMobHazards hazards && hazards.positionForAttack(target, speedModifier);
-        if (!guarded && !tickSpacingHold(target, distance)) {
+        if(adjust && mob.onGround() && !p.isStaying() && mob.getNavigation() instanceof PlayerMobHazards nav
+                && !nav.trapped() && !nav.escapingFire()){
+            Vec3 toward=part.getBoundingBox().getCenter().subtract(mob.position()).multiply(1,0,1).normalize();
+            Vec3 side=new Vec3(-toward.z,0,toward.x).scale((retrySide&1)==0?1:-1);
+            for(Vec3 dir:new Vec3[]{distance>0?toward:side,side,side.reverse()}){
+                Vec3 step=dir.scale(mob.getBbWidth());Vec3 end=mob.position().add(step);
+                if(dir.lengthSqr()==0 || !mob.isWithinRestriction(net.minecraft.core.BlockPos.containing(end)) || !nav.safeStep(step))continue;
+                nav.stop();mob.getMoveControl().setWantedPosition(end.x,end.y,end.z,speedModifier);break;
+            }
+        }else if (!guarded && !tickSpacingHold(target, distance)) {
             tickChase(target, distance);
         }
-        if (!guarded || mob.getSensing().hasLineOfSight(target)) this.checkAndPerformAttack(target, distance);
+        if (visible(mob,target))this.checkAndPerformAttack(target, distance);
+        else if(distance<=getAttackReachSqr(target))reposition();
     }
+
+    protected void reposition(){if(rejectedAt==null){rejectedAt=mob.position();retrySide++;}}
+    protected void accepted(){rejectedAt=null;((PlayerMobServant)mob).repositionGuard=false;}
 
     private void tickChase(LivingEntity target, double distanceSqr) {
         boolean canSee = this.mob.getSensing().hasLineOfSight(target);
@@ -247,7 +271,39 @@ public class PlayerMobMeleeAttackGoal extends Goal {
     }
 
     public static double gapDistanceSqr(Entity attacker, Entity target) {
-        return gapDistanceSqr(attacker.getBoundingBox(), target.getBoundingBox());
+        return gapDistanceSqr(attacker.getBoundingBox(),nearestBox(attacker,target));
+    }
+    public static AABB nearestBox(Entity attacker,Entity target){return nearest(attacker,target).getBoundingBox();}
+    public static Vec3 contact(Vec3 eye,AABB box){
+        return new Vec3(Math.max(box.minX,Math.min(eye.x,box.maxX)),Math.max(box.minY,Math.min(eye.y,box.maxY)),Math.max(box.minZ,Math.min(eye.z,box.maxZ)));
+    }
+    private static boolean clear(Entity attacker,Entity part){
+        Vec3 eye=attacker.getEyePosition(),end=contact(eye,part.getBoundingBox());
+        return attacker.level().clip(new net.minecraft.world.level.ClipContext(eye,end,net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                net.minecraft.world.level.ClipContext.Fluid.NONE,attacker)).getType()==net.minecraft.world.phys.HitResult.Type.MISS;
+    }
+    public static Entity nearest(Entity attacker,Entity target){
+        if(!(attacker instanceof PlayerMobServant) || !target.isMultipartEntity())return target;
+        var parts=target.getParts();if(parts==null)return target;
+        Entity result=target;
+        double best=gapDistanceSqr(attacker.getBoundingBox(),target.getBoundingBox());
+        for(var part:parts){
+            if(part==null || part.getParent()!=target || part.isRemoved() || !part.isPickable() || part.level()!=attacker.level())continue;
+            double d=gapDistanceSqr(attacker.getBoundingBox(),part.getBoundingBox());
+            if(d<best && clear(attacker,part)){best=d;result=part;}
+        }
+        return result;
+    }
+    public static boolean visible(PathfinderMob attacker,LivingEntity target){
+        if(attacker.getSensing().hasLineOfSight(target))return true;
+        if(!(attacker instanceof PlayerMobServant p) || !target.isMultipartEntity() && target.getBbWidth()<=attacker.getBbWidth())return false;
+        Entity hit=nearest(attacker,target);
+        return gapDistanceSqr(attacker.getBoundingBox(),hit.getBoundingBox())<=p.meleeAttackReachSqr() && clear(attacker,hit);
+    }
+    public static void aim(PathfinderMob mob,Entity part){
+        Vec3 eye=mob.getEyePosition(),point=contact(eye,part.getBoundingBox());
+        if(point.distanceToSqr(eye)<1.0E-6)point=part.getBoundingBox().getCenter();
+        mob.getLookControl().setLookAt(point.x,point.y,point.z,30,30);
     }
 
     public static double gapDistanceSqr(AABB own, AABB other) {

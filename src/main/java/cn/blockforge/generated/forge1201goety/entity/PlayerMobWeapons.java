@@ -85,7 +85,7 @@ final class PlayerMobWeapons {
         return isTridentLike(this.mob.getMainHandItem())
                 && !mob.tactics.kiting()
                 && target != null && this.mob.isValidCombatTargetForGoal(target)
-                && (!mob.tactics.front() && this.mob.distanceToSqr(target) > tridentMeleeRangeSqr()
+                && (!mob.tactics.front() && PlayerMobMeleeAttackGoal.gapDistanceSqr(mob,target) > tridentMeleeRangeSqr()
                     || mob.getNavigation() instanceof cn.blockforge.generated.goetysupreme.ai.PlayerMobHazards hazards
                     && hazards.preferRange(target));
     }

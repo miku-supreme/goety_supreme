@@ -47,6 +47,7 @@ public final class PlayerMobAttackValue {
                 || mob.hasEffect(GoetyEffects.FREEZING.get()) || mob.hasEffect(GoetyEffects.SPASMS.get());
     }
     static boolean control(Mob enemy){
+        if(CombatObservations.controller(enemy))return true;
         var id=BuiltInRegistries.ENTITY_TYPE.getKey(enemy.getType());
         if(enemy instanceof net.minecraft.world.entity.monster.Stray)return true;
         if(id.getNamespace().equals("goety") && switch(id.getPath()){

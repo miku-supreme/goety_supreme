@@ -48,10 +48,14 @@ public final class PlayerMobTacticalTargeting {
         lastOwnerRange=distance;
         return retreatEvidence>=20 && mob.distanceToSqr(p)>16*16;
     }
+    // 只有持续追击的主目标承担牵制；副头弹道与范围波及只影响个人避险。
     private boolean targetsMe(LivingEntity e){return e instanceof Mob b && b.isAlive() && !b.isRemoved()
-            && b.level()==mob.level() && (b.getTarget()==mob || b instanceof net.minecraft.world.entity.boss.wither.WitherBoss w
-            && (w.getAlternativeTarget(1)==mob.getId() || w.getAlternativeTarget(2)==mob.getId()))
+            && b.level()==mob.level() && b.getTarget()==mob
             && PlayerMobBattlefield.leader(b) && mob.isValidCombatTargetForGoal(b);}
+    private boolean secondary(LivingEntity e){
+        return e instanceof net.minecraft.world.entity.boss.wither.WitherBoss w && w.isAlive() && w.level()==mob.level()
+                && (w.getAlternativeTarget(1)==mob.getId() || w.getAlternativeTarget(2)==mob.getId());
+    }
     public Mob pursuingBoss(){
         if(targetsMe(hunter))return hunter;
         if(targetsMe(squadBoss))return (Mob)squadBoss;
@@ -118,7 +122,7 @@ public final class PlayerMobTacticalTargeting {
     }
     public boolean spread(){return (size>=4 || size>1 && PlayerMobBattlefield.heavy(squadBoss)) && !profile().caster();}
     public double flank(){return Math.PI*2*index/size;}
-    public boolean locked(LivingEntity e){return pursuingBoss()!=null || focused(e) || primary!=e && focused(primary);}
+    public boolean locked(LivingEntity e){return pursuingBoss()!=null || secondary(e) || secondary(squadBoss) || focused(e) || primary!=e && focused(primary);}
     private boolean focused(LivingEntity e){return e instanceof Mob enemy && enemy.isAlive() && enemy.getTarget()==mob
             && (PlayerMobBattlefield.leader(e) || enemy instanceof RangedAttackMob);}
     void hit(Entity source){
@@ -181,7 +185,7 @@ public final class PlayerMobTacticalTargeting {
         }
         if(mob.isCommanded() && order==null && now==null){clear();return;}
         if(now!=primary && now!=temporary && valid(now)){
-            if(command==null && !RagingStarSupport.isBossLike(primary) && !endangered(now)){primary=now;temporary=null;}
+            if(command==null && !PlayerMobBattlefield.leader(primary) && !endangered(now)){primary=now;temporary=null;}
             else if(temporary==null && !mob.isCastingWand()) mob.setTarget(primary);
         }
         if(mob.tickCount>=assignedUntil || front && recovering() || main!=null && (!main.isAlive() || main.recoveryActive() || main.tactics.retreating())
@@ -223,7 +227,7 @@ public final class PlayerMobTacticalTargeting {
             var nearby=mob.level().getEntitiesOfClass(Mob.class,mob.getBoundingBox().inflate(16));
             var occupied=new PlayerMobAttackValue.Targets(mob,nearby);
             boolean split=free && !opening && (occupied.occupied(primary) || PlayerMobAttackValue.protection(primary)>0
-                    || temporary!=null && valid(temporary) && !RagingStarSupport.isBossLike(primary));
+                    || temporary!=null && valid(temporary) && !PlayerMobBattlefield.leader(primary));
             record Option(Mob enemy,int priority,int overlap,boolean protectedNow,int coverage,boolean current,double distance){}
             var options=new java.util.ArrayList<Option>();
             for(var e:nearby) {
@@ -245,7 +249,7 @@ public final class PlayerMobTacticalTargeting {
                         && !(e.getTarget()!=null && PlayerMobSquadTactics.sameOwner(mob,e.getTarget())) && e.distanceToSqr(primary)>36)continue;
                 boolean rescue=threat && victim instanceof PlayerMobServant p && p.recoveryActive();
                 if(occupied.occupied(e) && !rescue && !direct && (!blocked || ownerThreat))continue;
-                if(!direct && !rescue && !control && !peel && !blocked && !clearAdds && !RagingStarSupport.isBossLike(primary)
+                if(!direct && !rescue && !control && !peel && !blocked && !clearAdds && !PlayerMobBattlefield.leader(primary)
                         && mob.distanceToSqr(e)>Math.max(36,mob.distanceToSqr(primary)))continue;
                 if(!mob.hasLineOfSight(e))continue;
                 int tier=rescue || urgent?0:control && victim instanceof PlayerMobServant p && (p.tactics.pursuingBoss()!=null || p.tactics.striker())?1:

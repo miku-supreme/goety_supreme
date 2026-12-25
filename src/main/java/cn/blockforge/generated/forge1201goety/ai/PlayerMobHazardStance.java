@@ -42,7 +42,7 @@ final class PlayerMobHazardStance {
         if (target == null || !target.isAlive() || nav.unsafe(mob.getBoundingBox()) || !nav.needsStance(target)) return clear();
         boolean same = enemy == target.getId() && target.blockPosition().equals(enemyBlock);
         if (PlayerMobMeleeAttackGoal.gapDistanceSqr(mob, target) <= mob.meleeAttackReachSqr()
-                && mob.getSensing().hasLineOfSight(target)) {
+                && !mob.repositionGuard && PlayerMobMeleeAttackGoal.visible(mob,target)) {
             remember(target, zones, Mode.HOLD);
             return mode;
         }
@@ -60,7 +60,8 @@ final class PlayerMobHazardStance {
         retryAt = mob.tickCount + PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL;
         // 从敌人碰撞箱向外扩展真实近战距离，搜索能站立、有视线且避开伤害的格子。
         double reach = Math.min(ServantMineAvoidance.SCAN_RADIUS, Math.sqrt(mob.meleeAttackReachSqr()));
-        AABB ring = target.getBoundingBox().inflate(reach + mob.getBbWidth()/2, reach, reach + mob.getBbWidth()/2);
+        AABB hitBox=PlayerMobMeleeAttackGoal.nearestBox(mob,target);
+        AABB ring = hitBox.inflate(reach + mob.getBbWidth()/2, reach, reach + mob.getBbWidth()/2);
         Set<BlockPos> goals = new HashSet<>();
         for (BlockPos pos : BlockPos.betweenClosed(net.minecraft.util.Mth.floor(ring.minX), net.minecraft.util.Mth.floor(ring.minY),
                 net.minecraft.util.Mth.floor(ring.minZ), net.minecraft.util.Mth.floor(ring.maxX),
@@ -69,9 +70,10 @@ final class PlayerMobHazardStance {
             Vec3 feet = Vec3.atBottomCenterOf(pos);
             AABB body = mob.getBoundingBox().move(feet.subtract(mob.position()));
             if (nav.unsafe(body) || cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper.isDangerousBlockLanding(mob.level(),mob,feet.x,feet.y,feet.z)
-                    || PlayerMobMeleeAttackGoal.gapDistanceSqr(body, target.getBoundingBox()) > reach*reach
+                    || PlayerMobMeleeAttackGoal.gapDistanceSqr(body, hitBox) > reach*reach
                     || !mob.level().noCollision(mob, body)) continue;
-            if (mob.level().clip(new ClipContext(feet.add(0, mob.getEyeHeight(), 0), target.getEyePosition(),
+            Vec3 eye=feet.add(0,mob.getEyeHeight(),0);
+            if (mob.level().clip(new ClipContext(eye, PlayerMobMeleeAttackGoal.contact(eye,hitBox),
                     ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mob)).getType() == HitResult.Type.MISS) goals.add(pos.immutable());
         }
         if (!goals.isEmpty()) {

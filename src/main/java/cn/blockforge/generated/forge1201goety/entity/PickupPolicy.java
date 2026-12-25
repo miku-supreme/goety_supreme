@@ -21,7 +21,7 @@ import java.util.*;
 public final class PickupPolicy {
     public static final String KEY="SupremePickup63";
     public static final List<String> TYPES=List.of("食物","盔甲","近战武器","远程武器","盾牌","箭矢","药水","末影珍珠","法杖","图腾","灵魂治疗","投掷武器","聚晶","建筑方块","普通材料","其他物品");
-    public static final int ENABLE=16,SEEK=17,GIFT=18,ALLOW=19,SIZE=18;
+    public static final int ENABLE=16,SEEK=17,GIFT=18,ALLOW=19,RETAIN=20,SIZE=18;
     private PickupPolicy(){}
     public static CompoundTag defaults(){
         CompoundTag tag=new CompoundTag();int mask=1<<ENABLE;
@@ -79,6 +79,7 @@ public final class PickupPolicy {
         return s.isStackable()?14:15;
     }
     public static boolean allows(PlayerMobServant mob,ItemEntity item,boolean seeking){
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(mob) || cn.blockforge.generated.goetysupreme.util.ProjectionGuard.copy(item.getItem()))return false;
         if(!PlayerMobServantConfig.AUTO_PICKUP_ENABLED.get() || !mob.isAlive() || !mob.isEffectiveAi() || !item.isAlive() || item.hasPickUpDelay()
                 || !(mob.getTrueOwner() instanceof Player owner))return false;
         var s=item.getItem();

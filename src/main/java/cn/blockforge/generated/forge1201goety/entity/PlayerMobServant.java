@@ -252,6 +252,9 @@ public class PlayerMobServant extends Summoned
     private static final int EXTERNAL_SLOTS = (1 << 6)-1;
     private int playerExternalEquipmentMask;
     private int servantXpPickupDelay;
+    private static final EntityDataAccessor<Boolean> XP_MAGNET=SynchedEntityData.defineId(PlayerMobServant.class,EntityDataSerializers.BOOLEAN);
+    public boolean attractsExperience(){return level().isClientSide?entityData.get(XP_MAGNET):experience.eligible();}
+    public final ServantExperience experience=new ServantExperience(this);
     public final PlayerMobTotems totems = new PlayerMobTotems(this);
     private int borrowedSlot=-1;
     private ItemStack borrowedWand=ItemStack.EMPTY, parkedHand=ItemStack.EMPTY;
@@ -406,6 +409,7 @@ public class PlayerMobServant extends Summoned
     public SimpleContainer commandBannerSlot(){return commandBanner;}
     public ItemStack commandBanner(){return entityData.get(COMMAND_BANNER);}
     public void returnCommandBanner(){
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(this))return;
         var banner=commandBanner.removeItem(0,1);
         if(!banner.isEmpty())spawnAtLocation(banner);
     }
@@ -743,6 +747,8 @@ public class PlayerMobServant extends Summoned
     public void aiStep() {
         if (!level().isClientSide) {
             if (servantXpPickupDelay > 0) servantXpPickupDelay--;
+            experience.tick();
+            entityData.set(XP_MAGNET,experience.eligible());
             if(onGround())meleeTiming.landed();
             recoveringHealth=PlayerMobRisk.recovering(recoveringHealth,getHealth(),getMaxHealth());
             if(recoveringHealth && !isCastingWand() && !eatingBite && isUsingItem() && PlayerMobCombatProfile.ranged(getUseItem())
@@ -751,7 +757,7 @@ public class PlayerMobServant extends Summoned
             }
             tactics.tick();
             if(!skills.active() && !recoveringHealth && !tactics.retreating() && !(getNavigation() instanceof PlayerMobHazards nav && nav.escapingFire())) weaponSwitch.tick();
-            PlayerMobServantGoals.PlayerMobPickupGoal.passive(this);
+            if(!cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(this))PlayerMobServantGoals.PlayerMobPickupGoal.passive(this);
             if(isAlive() && level() instanceof ServerLevel server) tickHealingCharm(server);
             ensureMobName();
             if (this.hasArcaneScroll()) {
@@ -809,11 +815,19 @@ public class PlayerMobServant extends Summoned
             if (getTarget() != null && !isValidCombatTargetForGoal(getTarget())) {
                 setTarget(null);
             }
-            if (getTarget() == null && isSprinting() && !tactics.regrouping() && !(getNavigation() instanceof PlayerMobHazards nav && nav.escapingFire())) {
-                setCombatChaseSprint(false);
+            if(getTarget()==null && !tactics.regrouping() && !tactics.retreating() && !tactics.onCircuit()
+                    && !(getNavigation() instanceof PlayerMobHazards nav && nav.escapingFire())){
+                setCombatChaseSprint(catchingOwner());
             }
         }
         ServantTeleportHelper.tick(this);
+    }
+
+    public Player experienceOwner(){
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(this))return null;
+        Player owner=getTrueOwner() instanceof Player p?p:getMasterOwner() instanceof Player p?p:null;
+        return isAlive() && !isRemoved() && owner!=null && owner.level()==level() && !owner.isSpectator()
+                && !owner.isRemoved() && owner.isAlive()?owner:null;
     }
 
     public void tryPickupMendingOrb(ExperienceOrb orb) {
@@ -821,38 +835,15 @@ public class PlayerMobServant extends Summoned
                 || !orb.getBoundingBox().intersects(getPickupBounds())) {
             return;
         }
-        Player owner = getTrueOwner() instanceof Player player ? player
-                : getMasterOwner() instanceof Player player ? player : null;
-        if (owner == null || owner.level() != level() || owner.isSpectator() || owner.isRemoved()
-                || !owner.isAlive()) {
-            return;
-        }
-        java.util.Map.Entry<EquipmentSlot, ItemStack> chosen = EnchantmentHelper.getRandomItemWith(
-                Enchantments.MENDING, this, stack -> stack.isDamaged());
-        if (net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
+        if(!experience.eligible() || orb.value<=0 || orb.value>Integer.MAX_VALUE-experience.balance())return;
+        Player owner=experienceOwner();
+        if (owner!=null && net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
                 new net.minecraftforge.event.entity.player.PlayerXpEvent.PickupXp(owner, orb))) {
             return;
         }
-        this.servantXpPickupDelay = 2;
-        owner.takeXpDelay = 2;
-        owner.take(orb, 1);
-        if (chosen == null) {
-            owner.giveExperiencePoints(orb.value);
-            consumePickedExperienceOrb(orb);
-            return;
-        }
-        int remaining = orb.value;
-        while (remaining > 0) {
-            chosen = EnchantmentHelper.getRandomItemWith(
-                    Enchantments.MENDING, this, stack -> stack.isDamaged());
-            if (chosen == null) break;
-            ItemStack stack = chosen.getValue();
-            int repaired = Math.min((int) (orb.value * stack.getXpRepairRatio()), stack.getDamageValue());
-            if (repaired <= 0) break;
-            stack.setDamageValue(stack.getDamageValue() - repaired);
-            remaining -= repaired / 2;
-        }
-        if (remaining > 0) owner.giveExperiencePoints(remaining);
+        if(orb.isRemoved() || !experience.collect(orb.value))return;
+        servantXpPickupDelay=2;
+        take(orb,1);
         consumePickedExperienceOrb(orb);
     }
 
@@ -882,6 +873,7 @@ public class PlayerMobServant extends Summoned
 
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(this))return InteractionResult.CONSUME;
         ItemStack held = player.getItemInHand(hand);
         if (PlayerMobWandCasting.isNamespace(held, "goetydelight")) {
             return InteractionResult.PASS;
@@ -1191,6 +1183,7 @@ public class PlayerMobServant extends Summoned
         entityData.define(CASTING_HAND, -1);
         entityData.define(ARCANE_SCROLL, false);
         entityData.define(DATA_SNEAK_CASTING, false);
+        entityData.define(XP_MAGNET,false);
     }
 
     @Override
@@ -1224,6 +1217,14 @@ public class PlayerMobServant extends Summoned
 
     @Override
     public boolean doHurtTarget(Entity target) {
+        return strike(target,target);
+    }
+    public boolean strikeReachablePart(LivingEntity target){
+        Entity hit=PlayerMobMeleeAttackGoal.nearest(this,target);
+        return PlayerMobMeleeAttackGoal.gapDistanceSqr(getBoundingBox(),hit.getBoundingBox())<=meleeAttackReachSqr()
+                && PlayerMobMeleeAttackGoal.visible(this,target) && strike(target,hit);
+    }
+    private boolean strike(Entity target,Entity hit){
         if (!isValidCombatTargetForGoal(target) || skills.active()) {
             return false;
         }
@@ -1236,12 +1237,13 @@ public class PlayerMobServant extends Summoned
             applyCritModifiers();
         }
         if(target instanceof LivingEntity living)skills.onStrike(living);
-        boolean attacked = super.doHurtTarget(target);
+        boolean attacked = super.doHurtTarget(hit);
         if (critical) {
             removeCritModifiers();
         }
         if(target instanceof LivingEntity foe && guardApproach(foe))startShieldGuard(target);
         if (attacked) {
+            if(target==getTarget())lastGuardContact=tickCount;
             crouchGuardNoMeleeBlocks = 0;
             servantFood.addExhaustion(0.1F);
             if (target instanceof LivingEntity livingTarget) {
@@ -1473,12 +1475,22 @@ public class PlayerMobServant extends Summoned
         hasImpulse = true;
     }
 
-    public float stridePower(){return getJumpPower()+getJumpBoostPower();}
+    // Goety 跟随目标用 10 格启动、2 格停止；只为实际朝主人行进的跟随路径保留疾跑。
+    public boolean catchingOwner(){
+        if(getTarget()!=null || isStaying() || isPatrolling() || isGuardingArea() || isCommanded() || isWandering()
+                || isPassenger() || isLeashed() || isUsingItem() || isCastingWand() || eatingBite || isNoAi())return false;
+        LivingEntity owner=getTrueOwner();
+        if(owner==null || !owner.isAlive() || owner.level()!=level() || distanceToSqr(owner)<(isSprinting()?4:100))return false;
+        var path=getNavigation().getPath();
+        if(path==null || path.isDone())return isSprinting() && !onGround();
+        return owner.distanceToSqr(Vec3.atBottomCenterOf(path.getTarget()))<distanceToSqr(owner);
+    }
+    public float stridePower(){return getJumpPower();}
     @Override public void jumpFromGround(){
         super.jumpFromGround();
         if(!level().isClientSide)servantFood.addExhaustion(isSprinting()?.2F:.05F);
     }
-    public boolean canRunJump(){return servantFood.getFoodLevel()>6 && !eatingBite && !isUsingItem()
+    public boolean canRunJump(){return servantFood.getFoodLevel()>6 && !eatingBite && (!isUsingItem() || isUsingShield() && !isCrouchGuarding() && !tactics.guardingShot())
             && !isCastingWand() && !isShiftKeyDown() && !isPassenger() && !isStaying() && !meleeTiming.waiting();}
 
     public void setCombatChaseSprint(boolean wantSprint) {
@@ -1505,7 +1517,7 @@ public class PlayerMobServant extends Summoned
                 && !FellSpearItem.isSpear(main)) {
             return false;
         }
-        return this.distanceToSqr(target) > this.meleeAttackReachSqr();
+        return PlayerMobMeleeAttackGoal.gapDistanceSqr(this,target) > this.meleeAttackReachSqr();
     }
 
     @Override
@@ -1566,7 +1578,7 @@ public class PlayerMobServant extends Summoned
     public boolean hurt(DamageSource source, float amount) {
         boolean shieldUp = !level().isClientSide && amount > 0.0F && isUsingShieldAnyHand();
         boolean blocking = shieldUp && isDamageSourceBlocked(source);
-        if (blocking) potions.blocked();
+        if (blocking){potions.blocked();lastGuardContact=tickCount;}
         if (blocking && canDisableShield(source)) {
             disableShieldFor(PlayerMobServantConfig.SHIELD_BREAK_DISABLE_TICKS.get());
             float before = getHealth();
@@ -1730,6 +1742,7 @@ public class PlayerMobServant extends Summoned
             return;
         }
         boolean want = isSneakCasting() || skills.saberPose() && !tactics.onCircuit() && !tactics.retreating();
+        if(target!=guardFoe || target==null || !target.isAlive() || !facingAttack(target))guardFoe=null;
         if (!eatingBite && forcedStandTicks <= 0 && target != null && target.isAlive()) {
             if (isUsingShield() && heavyGuard(target)) {
                 want = true;
@@ -1793,27 +1806,45 @@ public class PlayerMobServant extends Summoned
         super.handleEntityEvent(id);
     }
 
+    private boolean nonMeleePhase(LivingEntity target){
+        return target instanceof net.minecraft.world.entity.monster.warden.Warden warden && (target.getPose()==Pose.ROARING
+                || warden.getBrain().hasMemoryValue(net.minecraft.world.entity.ai.memory.MemoryModuleType.SONIC_BOOM_SOUND_DELAY));
+    }
     private boolean facingAttack(LivingEntity target){
         if(!(target instanceof Mob foe) || foe.getTarget()!=this || !foe.hasLineOfSight(this))return false;
-        if(foe instanceof net.minecraft.world.entity.monster.warden.Warden warden && (foe.getPose()==Pose.ROARING
-                || warden.getBrain().hasMemoryValue(net.minecraft.world.entity.ai.memory.MemoryModuleType.SONIC_BOOM_SOUND_DELAY)))return false;
-        return foe.isWithinMeleeAttackRange(this) || isWithinCrouchRange(foe)
-                && PlayerMobMeleeAttackGoal.gapDistanceSqr(this,foe)<=meleeAttackReachSqr();
+        if(nonMeleePhase(foe))return false;
+        if(foe.isWithinMeleeAttackRange(this) || isWithinCrouchRange(foe))return true;
+        // 原版盾牌要五刻生效：沿相对速度预测接近，不能等对方已经挥到脸上再举盾。
+        Vec3 delta=PlayerMobMeleeAttackGoal.nearestBox(this,foe).getCenter().subtract(getBoundingBox().getCenter());
+        double closing=Math.max(0,getDeltaMovement().subtract(foe.getDeltaMovement()).dot(delta.normalize()));
+        double range=PlayerMobServantConfig.SHIELD_APPROACH_RANGE.get()+5*closing;
+        return PlayerMobMeleeAttackGoal.gapDistanceSqr(this,foe)<=range*range;
+    }
+    private int lastGuardContact=-1,guardHoldSince=-1;
+    private LivingEntity guardFoe;
+    public boolean repositionGuard;
+    public boolean braceForHit(LivingEntity target){
+        return canGuardWithShield(target) && facingAttack(target) && (PlayerMobBattlefield.heavy(target) || dangerLevel()>=2);
     }
     private boolean heavyGuard(LivingEntity target){
-        if(!facingAttack(target) || tactics.onCircuit() || tactics.retreating())return false;
+        if(!facingAttack(target) || tactics.onCircuit() || tactics.retreating() || repositionGuard || !onGround()
+                || PlayerMobMeleeAttackGoal.gapDistanceSqr(this,target)>meleeAttackReachSqr())return false;
+        if(guardFoe!=target){guardFoe=target;guardHoldSince=tickCount;}
+        if(tickCount-Math.max(lastGuardContact,guardHoldSince)>=PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL && !target.swinging)return false;
         var damage=target.getAttribute(Attributes.ATTACK_DAMAGE);
         return PlayerMobBattlefield.heavy(target) || dangerLevel()>=2 || damage!=null &&
                 PlayerMobArmor.estimate(this,damageSources().mobAttack(target),(float)damage.getValue())>=getMaxHealth()*.2F;
     }
     public boolean guardApproach(LivingEntity target){
-        if(skills.active())return false;
+        if(target==null || skills.active() || eatingBite || isCastingWand() || meleeTiming.waiting() || tactics.kiting()
+                || isUsingItem() && !isUsingShield() && !isUsingTwoHandedBlock())return false;
         if(!canGuardWithShield(target))return false;
         if(tactics.guardingShot())return true;
-        if(!facingAttack(target) || meleeTiming.waiting())return false;
-        if(heavyGuard(target))return true;
-        if(target.getHealth()<=getAttributeValue(Attributes.ATTACK_DAMAGE))return false;
-        return dangerLevel()>0 || target.swinging || nearbyAttackers(Math.sqrt(meleeAttackReachSqr())).size()>1;
+        if(nonMeleePhase(target))return false;
+        if(facingAttack(target))return true;
+        // 举盾不等于蹲盾。追赶背对自己的目标时保留正常导航和跳跃。
+        return !repositionGuard && (isWithinCrouchRange(target) || target.swinging || dangerLevel()>0
+                || PlayerMobMeleeAttackGoal.gapDistanceSqr(this,target)<=meleeAttackReachSqr());
     }
 
      public boolean canGuardWithShield(Entity target) {
@@ -1849,7 +1880,7 @@ public class PlayerMobServant extends Summoned
 
     private boolean isWithinCrouchRange(Entity target) {
         double range = Math.max(0.0D, PlayerMobServantConfig.SHIELD_APPROACH_RANGE.get());
-        return target.distanceToSqr(this) <= range * range;
+        return PlayerMobMeleeAttackGoal.gapDistanceSqr(this,target) <= range * range;
     }
 
      public void stopShieldGuard() {
@@ -2438,6 +2469,7 @@ public class PlayerMobServant extends Summoned
         this.storage.tickArcaneScroll();
     }
     public void tryKill(Player player) {
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.dismiss(this))return;
         if (this.hasArcaneScroll() && this.getKillChance() <= 0) {
             this.warnKill(player);
             return;
@@ -2462,6 +2494,7 @@ public class PlayerMobServant extends Summoned
 
     @Override
     public AbstractContainerMenu createMenu(int windowId, Inventory playerInventory, Player player) {
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(this))return null;
         return new PlayerMobServantInventoryMenu(windowId, playerInventory, this);
     }
     private void initServantSurvival() {
@@ -2618,9 +2651,10 @@ public class PlayerMobServant extends Summoned
 
     @Override
     public void die(DamageSource source) {
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(this)){super.die(source);return;}
         ItemStack sealedScroll = this.sealIntoArcaneScroll();
         super.die(source);
-        if (level().isClientSide || storageDropped) {
+        if (level().isClientSide || storageDropped || !dead || isRemoved()) {
             return;
         }
         storageDropped = true;
@@ -2628,6 +2662,8 @@ public class PlayerMobServant extends Summoned
             ItemStack scroll = sealedScroll != null ? sealedScroll
                     : new ItemStack(GeneratedMod.ARCANE_SCROLL.get());
             boolean sealed=scroll.hasTag() && scroll.getTag().contains("entity",10);
+            if(sealed && scroll.getTag().getCompound("entity").getInt("SupremeExperience")==experience.balance())experience.sealed();
+            else experience.release();
             OwnerBoundLoot.deliverNoCooldown(this, scroll);
             if(!sealed)returnCommandBanner();
             else commandBanner.clearContent();
@@ -2635,6 +2671,7 @@ public class PlayerMobServant extends Summoned
             eatWeaponStash = ItemStack.EMPTY;
             return;
         }
+        experience.release();
         returnCommandBanner();
         for (int i = 0; i < servantStorage.getContainerSize(); i++) {
             ItemStack stack = servantStorage.getItem(i);
@@ -2669,7 +2706,7 @@ public class PlayerMobServant extends Summoned
 
     @Override
     public void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
-        if (this.hasArcaneScroll()) {
+        if (this.hasArcaneScroll() || cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(this)) {
             return;
         }
         super.dropCustomDeathLoot(source, looting, recentlyHit);
@@ -2679,6 +2716,7 @@ public class PlayerMobServant extends Summoned
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putInt(PLAYER_EXTERNAL_EQUIPMENT_MASK_TAG, playerExternalEquipmentMask & EXTERNAL_SLOTS);
+        experience.save(tag);
         weaponSwitch.save(tag);
         wandMode.save(tag);
         tag.putBoolean("RecoveringHealth",recoveringHealth);
@@ -2720,6 +2758,7 @@ public class PlayerMobServant extends Summoned
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        experience.load(tag);
         playerExternalEquipmentMask = tag.getInt(PLAYER_EXTERNAL_EQUIPMENT_MASK_TAG) & EXTERNAL_SLOTS;
         survivalInitialized = tag.getBoolean("PlayerMobSurvivalInit");
         starterFoodGiven = tag.getBoolean("PlayerMobStarterFoodGiven");

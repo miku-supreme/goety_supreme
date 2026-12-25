@@ -589,6 +589,7 @@ public class SerponCombatExecuter extends AbstractSerpon {
 
     @Override
     public void onExecuted(Player player) {
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.dismiss(this))return;
         if (!(level() instanceof ServerLevel serverLevel)) {
             discard();
             return;

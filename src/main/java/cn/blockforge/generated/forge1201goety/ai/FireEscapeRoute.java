@@ -101,12 +101,25 @@ final class FireEscapeRoute {
     }
 
     Route find(Vec3 start, double speed, int seed, Terrain terrain) {
+        return find(start,speed,seed,terrain,Vec3.ZERO);
+    }
+
+    boolean exposed(Vec3 from,Vec3 to,double arrival){
+        for(Pillar f:fire)if(f.warmUp<=Math.ceil(arrival) && (inside(f.damage,from,width/2)
+                || inside(f.damage,to,width/2) || f.damage.inflate(width/2,0,width/2).clip(from,to).isPresent()))return true;
+        return false;
+    }
+
+    Route find(Vec3 start,double speed,int seed,Terrain terrain,Vec3 previous) {
         if (speed <= 0 || outside(start)) return null;
         PriorityQueue<Step> todo = new PriorityQueue<>();
         Map<Cell,Step> best = new HashMap<>();
         Step first = new Step(new Cell(0,0),start,null,0,0,0);
         todo.add(first); best.put(first.cell,first);
         Step refuge=null;
+        int[] turns={0,1,-1,2,-2,3,-3,4};
+        boolean continuing=previous.horizontalDistanceSqr()>1.0E-6;
+        int bearing=(int)Math.round(Math.atan2(previous.z,previous.x)*4/Math.PI);
         while (!todo.isEmpty()) {
             Step prev = todo.remove();
             if (best.get(prev.cell)!=prev) continue;
@@ -117,7 +130,7 @@ final class FireEscapeRoute {
             }
             for (int n=0;n<8;n++) {
                 // 同主多名仆从不必从同一侧挤出去。
-                double angle = ((seed+n)&7)*Math.PI/4;
+                double angle = ((continuing?bearing+turns[n]:seed+n)&7)*Math.PI/4;
                 Cell key = new Cell(prev.cell.x+(int)Math.round(Math.cos(angle)),prev.cell.z+(int)Math.round(Math.sin(angle)));
                 Vec3 pos = new Vec3(start.x+key.x*width,prev.pos.y,start.z+key.z*width);
                 if (pos.distanceToSqr(start)>radius*radius) continue;

@@ -366,6 +366,7 @@ public abstract class AbstractJerotesServant extends Summoned implements IServan
     }
 
     public InteractionResult giveEquipmentFromOwner(Player player, InteractionHand hand, boolean allowRanged) {
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(this))return InteractionResult.CONSUME;
         if (player.isSpectator() || !isAlive()) {
             return null;
         }

@@ -2,11 +2,8 @@ package cn.blockforge.generated.goetysupreme.entity;
 
 import cn.blockforge.generated.goetysupreme.ai.PlayerMobMeleeAttackGoal;
 import cn.blockforge.generated.goetysupreme.util.RagingStarSupport;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.boss.wither.WitherBoss;
-import net.minecraft.world.entity.monster.warden.Warden;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -51,61 +48,42 @@ public final class PlayerMobBattlefield {
     public static void unload(net.minecraftforge.event.level.LevelEvent.Unload event){
         if(event.getLevel() instanceof ServerLevel server)scenes.remove(server);
     }
-    public static boolean leader(LivingEntity e){return e!=null && (e instanceof Warden || e instanceof WitherBoss || RagingStarSupport.isBossLike(e));}
-    // 可选灾变只在对应类出现时查询公开能力，找不到时退回碰撞箱和普通战术。
-    private static final ClassValue<Optional<java.lang.reflect.Method>> signal=new ClassValue<>(){
-        @Override protected Optional<java.lang.reflect.Method> computeValue(Class<?> type){
-            if(!type.getName().startsWith("com.github.L_Ender.cataclysm."))return Optional.empty();
-            String name=switch(type.getSimpleName()){
-                case "Scylla_Entity","Maledictus_Entity" -> "isFlying";
-                case "Netherite_Monstrosity_Entity" -> "isBerserk";
-                case "Ancient_Remnant_Entity" -> "isPower";
-                case "Ender_Guardian_Entity" -> "getTeleportPos";
-                default -> null;
-            };
-            if(name!=null)try{return Optional.of(type.getMethod(name));}catch(ReflectiveOperationException | LinkageError ignored){}
-            return Optional.empty();
-        }
-    };
-    private static Object signal(LivingEntity e){
-        var method=signal.get(e.getClass());
-        if(method.isPresent())try{return method.get().invoke(e);}catch(ReflectiveOperationException | LinkageError ignored){}
-        return null;
+    public static boolean leader(LivingEntity e){
+        return e!=null && (RagingStarSupport.isBossLike(e) || e instanceof Mob && (e.getBbWidth()>=EntityType.IRON_GOLEM.getWidth() || e.getBbHeight()>=EntityType.IRON_GOLEM.getHeight())
+                && CombatObservations.powerful(e) && e.getMaxHealth()>net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH.getDefaultValue());
     }
     public static boolean airborne(PlayerMobServant self,LivingEntity e){
-        if(e==null || e.onGround())return false;
+        if(e==null)return false;
+        var memory=CombatObservations.observe(e);
+        if(e.onGround())return false;
         if(e.getBoundingBox().minY>self.getBoundingBox().maxY+Math.sqrt(self.meleeAttackReachSqr()))return true;
-        return e.getY()>self.getY() && Boolean.TRUE.equals(signal(e)) && switch(e.getClass().getSimpleName()){
-            case "Maledictus_Entity","Scylla_Entity" -> PlayerMobMeleeAttackGoal.gapDistanceSqr(self,e)>self.meleeAttackReachSqr();
-            default -> false;
-        };
+        return e.getY()>self.getY() && memory.airStart>=0 && (e.isNoGravity() || e.tickCount-memory.airStart>=20)
+                && PlayerMobMeleeAttackGoal.gapDistanceSqr(self,e)>self.meleeAttackReachSqr();
     }
     public static Vec3 avoidImpact(PlayerMobServant self,LivingEntity e){
-        if(!heavy(e) || self.isStaying() || self.isPassenger() || self.tactics.onCircuit())return Vec3.ZERO;
-        Object state=signal(e);
-        if(state instanceof Optional<?> option && option.orElse(null) instanceof net.minecraft.core.BlockPos pos){
-            Vec3 offset=self.position().subtract(Vec3.atBottomCenterOf(pos)).multiply(1,0,1);
-            if(offset.horizontalDistance()<=e.getBbWidth()+self.getBbWidth())return offset.normalize();
-        }
+        if(e==null || self.isStaying() || self.isPassenger() || self.tactics.onCircuit())return Vec3.ZERO;
+        var state=CombatObservations.observe(e);
         Vec3 speed=e.getDeltaMovement().multiply(1,0,1);
         Vec3 away=self.position().subtract(e.position()).multiply(1,0,1);
+        if(e.tickCount-state.blink<10 && away.horizontalDistance()<=e.getBbWidth()+self.getBbWidth())return away.normalize();
+        if(!heavy(e) && e.tickCount-state.area>=40)return Vec3.ZERO;
         if(speed.horizontalDistance()>self.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED)
                 && speed.normalize().dot(away.normalize())>.92 && away.length()<e.getBbWidth()+Math.sqrt(self.meleeAttackReachSqr())){
             Vec3 side=new Vec3(-speed.z,0,speed.x).normalize();return side.dot(away)<0?side.reverse():side;
         }
-        if(Boolean.TRUE.equals(state) && (e.getClass().getSimpleName().equals("Ancient_Remnant_Entity") || e.getClass().getSimpleName().equals("Netherite_Monstrosity_Entity"))
+        if((e.tickCount-state.area<40 || e.tickCount-state.switched<40 || state.close(e.tickCount))
                 && !self.tactics.striker() && self.getMainHandItem().getItem() instanceof net.minecraft.world.item.ProjectileWeaponItem
                 && away.length()<e.getBbWidth()+Math.sqrt(self.meleeAttackReachSqr()))return away.normalize();
         return Vec3.ZERO;
     }
     public static boolean heavy(LivingEntity e){
-        if(e instanceof Warden)return true;
-        if(!leader(e) || e instanceof AbstractGreenSmith || e instanceof WitherBoss)return false;
-        var key=BuiltInRegistries.ENTITY_TYPE.getKey(e.getType());
-        if(key.getNamespace().equals("cataclysm"))switch(key.getPath()){
-            case "ancient_remnant","netherite_monstrosity","maledictus","scylla","ender_guardian":return true;
-        }
-        return e.getBbWidth()>=EntityType.IRON_GOLEM.getWidth() && !(e instanceof net.minecraft.world.entity.monster.RangedAttackMob);
+        if(!(e instanceof Mob))return false;
+        var state=CombatObservations.observe(e);
+        boolean large=e.getBbWidth()>=EntityType.IRON_GOLEM.getWidth();
+        if(state.shooting(e.tickCount) || e.tickCount-state.summon<40 && !state.close(e.tickCount))return false;
+        if(state.close(e.tickCount))return large || CombatObservations.powerful(e);
+        return (large || e.getBbHeight()>=EntityType.IRON_GOLEM.getHeight() && CombatObservations.powerful(e))
+                && !(e instanceof net.minecraft.world.entity.monster.RangedAttackMob);
     }
     public static Player participant(PlayerMobServant mob,LivingEntity target){
         if(!(mob.getTrueOwner() instanceof Player p) || !p.isAlive() || p.isCreative() || p.isSpectator() || p.level()!=mob.level() || target==null)return null;

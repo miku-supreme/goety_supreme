@@ -18,8 +18,8 @@ public final class PlayerMobServantInventoryScreen extends AbstractContainerScre
     private static final ResourceLocation PANEL=asset("servant_panel"),LOCK=asset("sprites/item/locked_storage");
     private static final ResourceLocation ICONS=ResourceLocation.parse("minecraft:textures/gui/icons.png");
     private static final ResourceLocation WIDGETS=ResourceLocation.parse("minecraft:textures/gui/widgets.png");
-    private static final Item[] TABS={Items.CHEST,Items.RED_BANNER,Items.HOPPER,Items.WRITABLE_BOOK};
-    private static final String[] TITLES={"装备与背包","小队管理","拾取设置","仆从信息"};
+    private static final Item[] TABS={Items.CHEST,Items.RED_BANNER,Items.HOPPER,Items.WRITABLE_BOOK,Items.EXPERIENCE_BOTTLE};
+    private static final String[] TITLES={"装备与背包","小队管理","拾取设置","仆从信息","经验管理"};
     private static final String[] EMPTY={"empty_armor_slot_helmet","empty_armor_slot_chestplate","empty_armor_slot_leggings","empty_armor_slot_boots","empty_slot_sword","empty_armor_slot_shield","empty_slot_banner"};
     private static final String[] HINT={"头盔","胸甲","护腿","靴子","主手","副手","队旗"};
     private static final String[] ATTR={"最大生命值","护甲值","盔甲韧性","攻击伤害","攻击速度","移动速度","击退抗性"};
@@ -35,7 +35,7 @@ public final class PlayerMobServantInventoryScreen extends AbstractContainerScre
     public PlayerMobServantInventoryScreen(PlayerMobServantInventoryMenu menu,Inventory inventory,Component title){
         super(menu,inventory,title);imageWidth=250;imageHeight=menu.getImageHeight();
     }
-    @Override protected void init(){super.init();send(menu.page);}
+    @Override protected void init(){super.init();send(menu.page==4?45:menu.page);}
     private void send(int id){if(minecraft!=null && minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,id);}
     @Override public void render(GuiGraphics g,int x,int y,float partial){
         mx=x-leftPos;my=y-topPos;tip=null;hits.clear();renderBackground(g);super.render(g,x,y,partial);
@@ -59,14 +59,14 @@ public final class PlayerMobServantInventoryScreen extends AbstractContainerScre
         g.pose().pushPose();g.pose().translate(leftPos,topPos,0);
         try{
             g.blit(PANEL,0,0,0,0,imageWidth,imageHeight);
-            for(int i=0;i<4;i++){
-                int tx=8+30*i;boolean hover=hit(tx,0,28,24,i,TITLES[i]);
+            for(int i=0;i<TABS.length;i++){
+                int tx=8+30*i;boolean hover=hit(tx,0,28,24,i==4?45:i,TITLES[i]);
                 if(i!=menu.page){g.fill(tx+2,2,tx+26,23,hover?0x33444444:0x55444444);g.fill(tx,23,tx+28,24,0xff555555);}
                 g.renderFakeItem(new ItemStack(TABS[i]),tx+6,4);
             }
-            text(g,title.getString(),132,11,113,0xffffff);
+            text(g,title.getString(),160,11,85,0xffffff);
             text(g,playerInventoryTitle.getString(),INVENTORY_X,menu.getInventoryLabelY(),162,INK);
-            switch(menu.page){case 0->equipment(g);case 1->squad(g);case 2->pickup(g);case 3->details(g);}
+            switch(menu.page){case 0->equipment(g);case 1->squad(g);case 2->pickup(g);case 3->details(g);case 4->experience(g);}
         }finally{g.pose().popPose();}
     }
     private void equipment(GuiGraphics g){
@@ -164,7 +164,36 @@ public final class PlayerMobServantInventoryScreen extends AbstractContainerScre
             box(g,x-1,y-1,18,18);if(item!=null && item!=Items.AIR)g.renderFakeItem(new ItemStack(item),x,y);
             hit(x-1,y-1,18,18,50+i,(id.isEmpty()?"物品过滤槽":id)+"\n左键记录光标物品，右键清除。不会消耗物品。");
         }
-        text(g,"左键记录",180,105,62,INK);text(g,"右键移除",180,121,62,INK);
+        boolean retain=d.getBoolean("keep");
+        button(g,174,101,67,17,44,retain?"经验保留 ✓":"经验保留 ×","开启后保留修补剩余经验。\n关闭时，主人进入仆从索敌范围后自动返还。",retain);
+        text(g,"左录 / 右删",174,123,67,INK);
+    }
+    private void experience(GuiGraphics g){
+        var data=menu.panel;if(data.getInt("page")!=4)return;
+        int xp=data.getInt("balance"),wallet=data.getInt("wallet"),result=data.getInt("result");
+        text(g,"仆从："+xp+" XP",10,31,139,INK);
+        text(g,"等效等级："+cn.blockforge.generated.goetysupreme.entity.ServantExperience.levelFor(xp),150,31,91,INK);
+        text(g,"主人："+(wallet<0?"超过范围":wallet+" XP"),10,45,139,INK);
+        button(g,150,42,90,16,2,data.getBoolean("retain")?"保留中 · 设置":"自动返还 · 设置","前往拾取设置修改经验保留。",true);
+        text(g,"数量",10,66,35,INK);button(g,46,62,18,17,108,"−",null,false);
+        box(g,66,62,99,17);g.drawCenteredString(font,data.getBoolean("all")?"全部":Integer.toString(data.getInt("amount")),115,66,0xffffff);
+        button(g,167,62,18,17,109,"+",null,false);button(g,187,62,53,17,100,"退格","直接键入经验点数，可按退格删除。",false);
+        String[] labels={"1","10","100","1000","全部"};
+        for(int i=0;i<labels.length;i++)button(g,10+i*46,82,45,16,101+i,labels[i],null,false);
+        button(g,10,102,112,18,106,"给予经验","成功后自动开启当前仆从的经验保留。",true);
+        button(g,127,102,113,18,107,"提取经验","按经验点数提取，不直接转移等级。",true);
+        text(g,result>0?"转移成功":result<0?"转移失败：检查余额和数量":"键入数字或选择数量，按点数转移。",10,125,230,result<0?0xaa2222:INK);
+    }
+    @Override public boolean charTyped(char c,int modifiers){
+        if(menu.page==4 && c>='0' && c<='9'){send(90+c-'0');return true;}
+        return super.charTyped(c,modifiers);
+    }
+    @Override public boolean keyPressed(int key,int scan,int modifiers){
+        if(menu.page==4){
+            if(key==259){send(100);return true;}
+            if(key>=48 && key<=57 || key>=320 && key<=329)return true;
+        }
+        return super.keyPressed(key,scan,modifiers);
     }
     private void details(GuiGraphics g){
         var d=menu.panel;var mob=menu.getServant();if(mob==null)return;
@@ -180,8 +209,8 @@ public final class PlayerMobServantInventoryScreen extends AbstractContainerScre
         consumedButton=-1;
         for(var h:hits)if(h.id>=0 && h.contains(x-leftPos,y-topPos)){
             consumedButton=button;
-            if(h.id>=50){if(button==1)send(h.id+20);else if(button==0 && !menu.getCarried().isEmpty())send(h.id);}
-            else if(button==0){if(h.id<4){menu.page=h.id;hits.clear();}send(h.id);}
+            if(menu.page==2 && h.id>=50){if(button==1)send(h.id+20);else if(button==0 && !menu.getCarried().isEmpty())send(h.id);}
+            else if(button==0){if(h.id<4 || h.id==45){menu.page=h.id==45?4:h.id;hits.clear();}send(h.id);}
             return true;
         }
         return super.mouseClicked(x,y,button);

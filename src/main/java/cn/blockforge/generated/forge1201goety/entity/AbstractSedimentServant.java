@@ -492,6 +492,7 @@ public abstract class AbstractSedimentServant extends AbstractJvillageInventoryS
 
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(this))return InteractionResult.CONSUME;
         if (player.isSpectator()) {
             return InteractionResult.PASS;
         }

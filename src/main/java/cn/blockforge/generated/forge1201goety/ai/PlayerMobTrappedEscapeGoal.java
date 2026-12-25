@@ -47,6 +47,7 @@ public final class PlayerMobTrappedEscapeGoal extends Goal {
     @Override
     public void tick() {
         if (mob.getMoveControl() instanceof PlayerMobStrafeMoveControl control) control.fireEscape(null);
+        if(settleTicks>0 && escapingFire() && !mob.pearlFlying())settleTicks=0;
         if (settleTicks > 0) {
             settleTicks--;
             mob.getNavigation().stop();

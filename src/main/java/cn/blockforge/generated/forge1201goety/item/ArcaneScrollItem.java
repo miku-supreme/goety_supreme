@@ -34,6 +34,7 @@ public final class ArcaneScrollItem extends ReviveServantItem {
     @Override
     public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity target,
             InteractionHand hand) {
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(target) || cn.blockforge.generated.goetysupreme.util.ProjectionGuard.copy(stack))return InteractionResult.FAIL;
         if (!(target instanceof PlayerMobServant servant) || servant.getTrueOwner() != player) {
             return InteractionResult.PASS;
         }
@@ -95,7 +96,7 @@ public final class ArcaneScrollItem extends ReviveServantItem {
         } catch (RuntimeException | LinkageError ignored) {
             return false;
         }
-        if (!(stored instanceof PlayerMobServant revived)) {
+        if (!(stored instanceof PlayerMobServant revived) || cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(stored)) {
             if (stored != null) {
                 stored.discard();
             }
@@ -121,6 +122,7 @@ public final class ArcaneScrollItem extends ReviveServantItem {
             revived.discard();
             return false;
         }
+        target.experience.release();
         target.returnCommandBanner();
         for (ItemStack carriedStack : carried) {
             ItemStack leftover = carriedStack.copy();

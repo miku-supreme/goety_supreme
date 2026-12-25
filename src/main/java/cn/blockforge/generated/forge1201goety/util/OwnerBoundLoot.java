@@ -35,7 +35,7 @@ public final class OwnerBoundLoot {
 
     private static void deliver(LivingEntity dying, ItemStack stack, ParticleOptions particle,
             boolean reviveTokenCooldown) {
-        if (dying == null || stack == null || stack.isEmpty() || dying.level().isClientSide()) {
+        if (dying == null || stack == null || stack.isEmpty() || dying.level().isClientSide() || ProjectionGuard.is(dying) || ProjectionGuard.copy(stack)) {
             return;
         }
         LivingEntity owner = dying instanceof IOwned owned ? owned.getTrueOwner() : null;

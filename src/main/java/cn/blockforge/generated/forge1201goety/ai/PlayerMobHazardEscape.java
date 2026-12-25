@@ -28,6 +28,7 @@ final class PlayerMobHazardEscape implements FireEscapeRoute.Terrain {
     private int checked = Integer.MIN_VALUE;
     private int retry;
     private Vec3 last;
+    private Vec3 heading=Vec3.ZERO;
     private int stalled;
 
     PlayerMobHazardEscape(PlayerMobServant mob, PlayerMobHazards nav) {
@@ -73,23 +74,43 @@ final class PlayerMobHazardEscape implements FireEscapeRoute.Terrain {
         var field=new FireEscapeRoute(fire,mob.getBbWidth(),RADIUS,groups);
         formation=field;
         if (field.outside(here)) return reset();
-        if (!previous.equals(ids) || !live.equals(activeFire)) {
-            path.clear(); retry=0; previous=ids;activeFire=live;
+        boolean changed=!previous.equals(ids) || !live.equals(activeFire);
+        if(changed){
+            retry=0;previous=ids;activeFire=live;
+            other=PlayerMobHazards.nonFire(mob,body.inflate(RADIUS));
         }
-        while (!path.isEmpty() && here.distanceToSqr(path.peek()) <= mob.getBbWidth()*mob.getBbWidth()/4) path.remove();
+        // 只按水平进度消化节点，跨台阶和被击退时不能回头追脚下已越过的点。
+        while(!path.isEmpty()){
+            Vec3 delta=path.peek().subtract(here);
+            if(Math.abs(delta.y)>1 || delta.horizontalDistanceSqr()>mob.getBbWidth()*mob.getBbWidth()/4)break;
+            path.remove();
+        }
+        if(!path.isEmpty() && changed && !validExit(field,here))path.clear();
+        if(!path.isEmpty() && heading.horizontalDistanceSqr()>0 && path.peek().subtract(here).dot(heading)<0
+                && last!=null && here.subtract(last).dot(heading)>0){
+            // 疾跑惯性越过节点；回头前按当前位置重选，不倒着追回旧节点。
+            path.clear();retry=0;
+        }
         if (!path.isEmpty()) {
             if (last!=null && here.distanceToSqr(last)<1.0E-4D) stalled++; else stalled=0;
             last=here;
-            if ((!mob.onGround() || stalled < Math.ceil(mob.getBbWidth()/Math.max(0.05D,speed()))) && pass(here,path.peek())
-                    && !nav.crossesOther(path.peek().subtract(here))) return true;
+            if(!mob.onGround() && !nav.crossesOther(path.peek().subtract(here))
+                    && (requiresLeap || !field.exposed(here,path.peek(),here.distanceTo(path.peek())/speed())))return true;
+            if(stalled < Math.ceil(mob.getBbWidth()/Math.max(0.05D,speed())) && (here.distanceToSqr(path.peek())>mob.getBbWidth()*mob.getBbWidth()*2 && !requiresLeap
+                    ? nav.safeStep(path.peek().subtract(here)) : pass(here,path.peek()))
+                    && !nav.crossesOther(path.peek().subtract(here)) && (requiresLeap || !field.exposed(here,path.peek(),here.distanceTo(path.peek())/speed())))return true;
             path.clear();retry=0;stalled=0;
         }
-        if (mob.tickCount<retry && !field.near(here)) return false;
+        if (mob.tickCount<retry && !field.near(here)){
+            if(requiresLeap && !canShoot())retry=0;
+            else return false;
+        }
         var search=body.inflate(RADIUS);
         other=PlayerMobHazards.nonFire(mob,search);
         allies=mob.level().getEntitiesOfClass(PlayerMobServant.class,search,e->e!=mob && e.isAlive() && mob.isAlliedTo(e))
                 .stream().map(PlayerMobServant::getBoundingBox).toList();
-        var route=field.find(here,speed(),mob.getId(),this);
+        requiresLeap=false;
+        var route=field.find(here,speed(),mob.getId(),this,heading);
         if (route==null) {
             retry=mob.tickCount+PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL;
             return false;
@@ -105,6 +126,18 @@ final class PlayerMobHazardEscape implements FireEscapeRoute.Terrain {
         return true;
     }
 
+    private boolean validExit(FireEscapeRoute field,Vec3 from){
+        if(speed()<=0 || !field.outside(path.peekLast()))return false;
+        double length=0;
+        for(Vec3 point:path){
+            length+=from.distanceTo(point);
+            if(field.exposed(from,point,length/speed()) || PlayerMobHazards.blocked(other,body(from),point.subtract(from)))return false;
+            from=point;
+        }
+        requiresLeap=false;
+        return true;
+    }
+
     private boolean canShoot() {
         var target=mob.getTarget();
         if(target==null || !target.isAlive() || !mob.getSensing().hasLineOfSight(target))return false;
@@ -114,7 +147,7 @@ final class PlayerMobHazardEscape implements FireEscapeRoute.Terrain {
     }
 
     private boolean reset() {
-        previous=activeFire=Set.of();path.clear();retry=0;stalled=0;last=null;requiresLeap=false;
+        previous=activeFire=Set.of();path.clear();retry=0;stalled=0;last=null;requiresLeap=false;heading=Vec3.ZERO;
         other=allies=List.of();return false;
     }
 
@@ -122,7 +155,21 @@ final class PlayerMobHazardEscape implements FireEscapeRoute.Terrain {
     Vec3 landing() { return requiresLeap ? path.peekLast() : null; }
     Vec3 direction() {
         if (path.isEmpty()) return Vec3.ZERO;
-        return path.peek().subtract(mob.position());
+        Vec3 here=mob.position(),next=path.peek();
+        // 视线和运动使用同一个安全前视点。不能抄近道穿过激活的火柱或非火障碍。
+        if(!requiresLeap && mob.onGround() && speed()>0){
+            for(Vec3 candidate:path){
+                if(candidate==next)continue;
+                double dist=here.distanceTo(candidate);
+                if(dist>PlayerMobServant.HAZARD_ESCAPE_MIN_RADIUS || Math.abs(candidate.y-here.y)>mob.maxUpStep()
+                        || formation.exposed(here,candidate,dist/speed()) || !nav.safeStep(candidate.subtract(here)))break;
+                next=candidate;
+            }
+            while(path.peek()!=next)path.remove();
+        }
+        Vec3 delta=next.subtract(here);
+        if(delta.horizontalDistanceSqr()>1.0E-6)heading=delta.multiply(1,0,1).normalize();
+        return delta;
     }
     @Override public Vec3 landing(Vec3 from,Vec3 to) {
         if(pass(from,to))return to;

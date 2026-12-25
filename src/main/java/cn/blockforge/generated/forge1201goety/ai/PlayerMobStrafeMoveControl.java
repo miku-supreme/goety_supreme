@@ -32,6 +32,7 @@ public final class PlayerMobStrafeMoveControl extends MoveControl {
         }
         if (mob instanceof cn.blockforge.generated.goetysupreme.entity.PlayerMobServant servant
                 && mob.getNavigation() instanceof PlayerMobHazards hazards && operation != Operation.JUMPING) {
+            if(servant.catchingOwner())servant.setCombatChaseSprint(true);
             var direction = combat.choose(servant, hazards, outside);
             if(stride.consideringJump() && direction.lengthSqr()>0)stride.step(servant,hazards,direction);
             else if(direction.lengthSqr()==0 && operation==Operation.MOVE_TO)

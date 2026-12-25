@@ -281,6 +281,7 @@ public final class PlayerMobServantGoals {
                     });
 
             if (result == BetterMobCombatCompat.AttackResult.QUEUED_BY_BETTER_COMBAT) {
+                accepted();
                 return true;
             }
 
@@ -289,6 +290,10 @@ public final class PlayerMobServantGoals {
             betterCombatUpswingStarted = oldStarted;
             betterCombatAttackTarget = oldTarget;
             betterCombatAttackWeapon = oldWeapon;
+            if(result==BetterMobCombatCompat.AttackResult.OUT_OF_REACH){
+                if(PlayerMobMeleeAttackGoal.gapDistanceSqr(servant,target)<=getAttackReachSqr(target))reposition();
+                return true;
+            }
             return result == BetterMobCombatCompat.AttackResult.HANDLED_BY_BETTER_COMBAT;
         }
 
@@ -322,7 +327,7 @@ public final class PlayerMobServantGoals {
             LivingEntity target = servant.getTarget();
             boolean mobile = target != null && !servant.tactics.profile().caster()
                     && (servant.tactics.locked(target) || servant.getNavigation() instanceof cn.blockforge.generated.goetysupreme.ai.PlayerMobHazards nav && nav.preferRange(target));
-            if (servant.guardApproach(target)) {
+            if (!betterCombatAttackQueued && !(betterCombatUpswingStarted && BetterMobCombatCompat.windingUp(servant)) && servant.guardApproach(target)) {
                 servant.startShieldGuard(target);
             } else {
                 servant.stopShieldGuard();
@@ -381,7 +386,7 @@ public final class PlayerMobServantGoals {
                 }
                 return;
             }
-            if(inMelee && !servant.isNoGravity() && servant.shouldAttemptJumpAttack(target)
+            if(inMelee && !servant.braceForHit(target) && !servant.isNoGravity() && servant.shouldAttemptJumpAttack(target)
                     && timing().launch(getTicksUntilNextAttack(),cn.blockforge.generated.goetysupreme.ai.MeleeTiming.fallingAfter(
                         servant.getAttributeValue(ForgeMod.ENTITY_GRAVITY.get()),JUMP_CRIT_HOLD_LIMIT_TICKS))){
                 jumpCritPending = true;
@@ -399,14 +404,19 @@ public final class PlayerMobServantGoals {
             timing().swing(mob.level().getGameTime(),true);
             servant.stopShieldGuard();
             this.mob.swing(InteractionHand.MAIN_HAND);
-            this.mob.doHurtTarget(target);
+            finishStrike(target);
+        }
+
+        private void finishStrike(LivingEntity target){
+            if(servant.strikeReachablePart(target))accepted();
+            else if(target.isAlive() && cn.blockforge.generated.goetysupreme.entity.PlayerMobAttackValue.protection(target)==0)reposition();
         }
 
         public void performAttack(LivingEntity target) {
             resetAttackCooldown();
             servant.stopShieldGuard();
             this.mob.swing(InteractionHand.MAIN_HAND);
-            this.mob.doHurtTarget(target);
+            finishStrike(target);
         }
     }
     public static final class PlayerCommandPositionGoal extends Goal {

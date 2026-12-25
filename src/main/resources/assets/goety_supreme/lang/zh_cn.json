@@ -13,6 +13,8 @@
   "entity.goety_supreme.prison_zombie": "监狱僵尸",
   "entity.goety_supreme.prison_guard": "监狱警卫",
   "subtitle.goety_supreme.prison_guard_whistle": "监狱警卫：吹哨集结",
+  "subtitle.goety_supreme.prison_guard_swing": "监狱警卫：挥动警棍",
+  "subtitle.goety_supreme.prison_guard_hit": "监狱警卫：警棍击中",
   "item.goety_supreme.prison_guard_spawn_egg": "监狱警卫刷怪蛋",
   "entity.goety_supreme.prison_zombie_servant": "监狱僵尸仆从",
   "item.goety_supreme.prison_zombie_spawn_egg": "监狱僵尸刷怪蛋",

@@ -62,7 +62,10 @@ public final class PlayerMobKiteGoal extends Goal {
         if(anchor==null || boundary!=edge || boss.position().distanceToSqr(anchor)>stride*stride) {
             nav.stop();retry=0;
         }
-        if(nav.isDone() && mob.tickCount>=retry){
+        Path current=nav.getPath();
+        boolean finishing=current!=null && !current.isDone() && current.getNextNodeIndex()+1==current.getNodeCount()
+                && current.getNextEntityPos(mob).distanceToSqr(mob.position())<=mob.getBbWidth()*mob.getBbWidth();
+        if((nav.isDone() || finishing) && mob.tickCount>=retry){
             anchor=boss.position();boundary=edge;
             Vec3 dir=edge?nav.contour(boss,previous,-side,stride,true):Vec3.ZERO;
             if(dir.lengthSqr()==0){
@@ -85,7 +88,20 @@ public final class PlayerMobKiteGoal extends Goal {
                 }
             }
         }
-        if(!nav.isDone()) {
+        if(nav.isDone()){
+            // 完整路径搜索限频不等于停步。只按脚下安全检查补短步，不在冷却内反复创建路径。
+            Vec3 dir=warning.lengthSqr()>0?warning:previous.lengthSqr()>0?previous:
+                    heading(mob.position(),boss.position(),side,PlayerMobWandSpellGoal.THREAT_SCAN_RADIUS,stride);
+            double step=mob.getBbWidth()+mob.getDeltaMovement().horizontalDistance();
+            for(int turn:new int[]{0,1,-1,2,-2,3,-3,4,-4}){
+                Vec3 delta=dir.normalize().yRot((float)(turn*Math.PI/8)).scale(step);
+                Vec3 end=mob.position().add(delta);
+                if(!mob.isWithinRestriction(BlockPos.containing(end)) || !nav.safeStep(delta))continue;
+                mob.getMoveControl().setWantedPosition(end.x,end.y,end.z,1.25D);
+                mob.getLookControl().setLookAt(end.x,mob.getEyeY(),end.z,30,30);
+                previous=delta.normalize();break;
+            }
+        }else {
             Path path=nav.getPath();
             Vec3 next=path.getNextEntityPos(mob);
             for(int i=path.getNextNodeIndex()+1;i<path.getNodeCount() && next.subtract(mob.position()).dot(previous)<=0;i++)

@@ -103,6 +103,10 @@ public final class JvillageSpearGoals {
         public void tick() {
             servant.setCombatChaseSprint(servant.isSpearChasing());
             delegate.tick();
+            var foe=servant.getTarget();
+            if(foe!=null && (foe.isMultipartEntity() || foe.getBbWidth()>servant.getBbWidth()))
+                cn.blockforge.generated.goetysupreme.ai.PlayerMobMeleeAttackGoal.aim(servant,
+                        cn.blockforge.generated.goetysupreme.ai.PlayerMobMeleeAttackGoal.nearest(servant,foe));
         }
     }
 

@@ -496,6 +496,7 @@ public class SedimentLordServant extends AbstractSedimentServant {
 
     @Override
     public void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(this))return;
         super.dropCustomDeathLoot(source, looting, recentlyHit);
         if (!(getTrueOwner() instanceof Player player)) {
             return;
@@ -508,6 +509,7 @@ public class SedimentLordServant extends AbstractSedimentServant {
 
     @Override
     public void tryKill(Player player) {
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.dismiss(this))return;
         if (level().isClientSide()) {
             return;
         }

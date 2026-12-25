@@ -40,6 +40,12 @@ public final class PrisonGuard extends Summoned {
     public PrisonGuard(EntityType<? extends PrisonGuard> type,Level level){super(type,level);}
     @Override protected SoundEvent getAmbientSound(){return SoundEvents.VINDICATOR_AMBIENT;}
     @Override protected SoundEvent getHurtSound(DamageSource source){return SoundEvents.VINDICATOR_HURT;}
+    @Override protected void playHurtSound(DamageSource source){
+        super.playHurtSound(source);
+        playSound(com.Polarice3.Goety.init.ModSounds.DOUBLE_AXE_IMPACT_SHING.get(),.8F*.5F,getRandom().nextIntBetweenInclusive(5,7)*.1F);
+        playSound(com.Polarice3.Goety.init.ModSounds.HAMMER_SHIMMER_IMPACT_FOUR.get(),.8F*.4F*(getRandom().nextIntBetweenInclusive(5,10)*.1F),getRandom().nextIntBetweenInclusive(5,7)*.1F);
+        playSound(com.Polarice3.Goety.init.ModSounds.PLATE.get(),getSoundVolume(),getVoicePitch());
+    }
     @Override protected SoundEvent getDeathSound(){return SoundEvents.VINDICATOR_DEATH;}
     @Override protected void playStepSound(BlockPos pos,BlockState state){
         playSound(com.Polarice3.Goety.init.ModSounds.BLACKGUARD_STEP.get(),0.15F,1.0F);
@@ -132,12 +138,16 @@ public final class PrisonGuard extends Summoned {
         return forward>=0 && forward<=2 && Math.abs(side)<=1.5 && e.getBoundingBox().maxY>getY() && e.getY()<getBoundingBox().maxY;
     }
     private void strike(){
+        boolean hit=false;
         for(LivingEntity e:level().getEntitiesOfClass(LivingEntity.class,getBoundingBox().inflate(2.5D),
                 e->e!=this && e.isAlive() && !ally(e) && canAttack(e) && inSwing(e) && hasLineOfSight(e)
                         && (e==getTarget() || MobUtil.isOwnedTargetable(this,e) || e instanceof Mob m && m.getTarget()!=null && ally(m.getTarget())))) {
-            if(e.hurt(damageSources().mobAttack(this),DAMAGE.get().floatValue()) && e.isAlive())
-                e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,100,0),this);
+            if(e.hurt(damageSources().mobAttack(this),DAMAGE.get().floatValue())){
+                hit=true;
+                if(e.isAlive())e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,100,0),this);
+            }
         }
+        if(hit)playSound(GeneratedMod.GUARD_HIT.get(),1,1);
     }
     private void inspire(LivingEntity e){
         boolean prisonUnit=e instanceof PrisonGuard || e instanceof PrisonZombieServant || e instanceof PrisonGolem || e instanceof PrisonZombie;
@@ -153,6 +163,8 @@ public final class PrisonGuard extends Summoned {
         int action=entityData.get(ACTION);if(action==0)return;
         ++elapsed;
         // 原模型棍击 0.45833 秒，左手到嘴 0.75 秒，挥棍强化 2 秒。
+        // 原片起挥 0.29167 秒，破空录音约 0.13 秒后达到峰值。
+        if(action==1 && elapsed==6)playSound(GeneratedMod.GUARD_SWING.get(),1,1);
         if(action==1 && elapsed==9)strike();
         if(action==2 && elapsed==15){
             playSound(GeneratedMod.GUARD_WHISTLE.get(),1,1);

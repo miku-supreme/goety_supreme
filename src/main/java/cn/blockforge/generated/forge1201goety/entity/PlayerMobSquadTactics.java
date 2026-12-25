@@ -54,7 +54,7 @@ final class PlayerMobSquadTactics {
             if(ally.distanceToSqr(target)>range*range && !(ally instanceof PlayerMobServant p && p.tactics.fighting(target) && p.tactics.kiting()))continue;
             if(ally instanceof PlayerMobServant p && (p.tactics.regrouping() || p.tactics.otherBattle(target)))continue;
             if(ally.getTarget()!=null && ally.getTarget().isAlive() && (ally.getTarget()==target
-                    || ally.getTarget().distanceToSqr(target)<=16*16 && !cn.blockforge.generated.goetysupreme.util.RagingStarSupport.isBossLike(ally.getTarget()))
+                    || ally.getTarget().distanceToSqr(target)<=16*16 && !PlayerMobBattlefield.leader(ally.getTarget()))
                     || ally instanceof PlayerMobServant p && p.tactics.fighting(target)) friends.add(ally);
         }
         int existing=0,area=0,enemies=1;
@@ -98,6 +98,9 @@ final class PlayerMobSquadTactics {
                 if(p.tactics.profile().caster())continue;
                 if(main==null || betterStriker(p,main,target))main=p;
             }
+            // 仅剩正面承伤者有输出能力时也保留主攻；真正紧急撤离时不强派。
+            if(main==null && target instanceof Mob enemy && enemy.getTarget() instanceof PlayerMobServant p && fighters.contains(p)
+                    && !p.tactics.recovering() && (p.getPriorityTarget()==null || p.getPriorityTarget()==target))main=p;
             if(main!=null) {
                 fighters.remove(main);
                 if(!main.tactics.profile().ranged())slots=cleaners;

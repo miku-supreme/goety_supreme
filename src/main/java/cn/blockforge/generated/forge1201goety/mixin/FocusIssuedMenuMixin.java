@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class FocusIssuedMenuMixin {
     @Inject(method={"clicked","m_150399_"},at=@At("HEAD"),cancellable=true,require=1)
     private void supreme$issued(int slot,int button,ClickType type,Player player,CallbackInfo ci){
-        if(FocusIssued.intercept((AbstractContainerMenu)(Object)this,slot,button,type,player))ci.cancel();
+        var menu=(AbstractContainerMenu)(Object)this;
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.blocked(menu) || FocusIssued.intercept(menu,slot,button,type,player))ci.cancel();
     }
 }

@@ -40,18 +40,20 @@ final class PlayerMobWeaponSwitch {
         if (valid && mob.tactics.profile().caster()) return;
         ItemStack held = mob.getMainHandItem();
         boolean kite = valid && mob.tactics.kiting();
+        double gap=valid?cn.blockforge.generated.goetysupreme.ai.PlayerMobMeleeAttackGoal.gapDistanceSqr(mob,target):Double.POSITIVE_INFINITY;
         if (kite && mob.isUsingItem() && ranged(mob.getUseItem())) {
             mob.stopUsingItem();
             mob.setChargingCrossbow(false);
         }
         if (!kite && valid && mob.tactics.profile().support() && !mob.tactics.front() && ranged(held)
-                && mob.distanceToSqr(target)<=ENGAGE_RANGE*ENGAGE_RANGE && mob.supportCanRepel(target))return;
+                && gap<=ENGAGE_RANGE*ENGAGE_RANGE && mob.supportCanRepel(target))return;
         boolean cover = valid && mob.getNavigation() instanceof cn.blockforge.generated.goetysupreme.ai.PlayerMobHazards hazards
                 && hazards.preferRange(target);
         boolean striker=valid && mob.tactics.striker() && mob.tactics.fighting(target);
-        boolean immune=valid && PlayerMobAttackValue.projectileArmor(target);
+        boolean immune=valid && (PlayerMobAttackValue.projectileArmor(target) || CombatObservations.avoidArrows(target)
+                && mob.tactics.profile().melee() && !PlayerMobBattlefield.airborne(mob,target) && !cover);
         if(waveLoan){
-            if(!valid || immune || held!=borrowed || held.isEmpty() || striker || !kite && mob.distanceTo(target)>mob.skills.range(held))restore();
+            if(!valid || immune || held!=borrowed || held.isEmpty() || striker || !kite && Math.sqrt(gap)>mob.skills.range(held))restore();
             return;
         }
         if(valid && !immune && !striker && stowedSlot<0 && !mob.isUsingItem() && !mob.swinging && !mob.meleeTiming.waiting()
@@ -62,13 +64,13 @@ final class PlayerMobWeaponSwitch {
                 ItemStack s=mob.getServantStorage().getItem(i);
                 if(!PlayerMobServant.isMeleeWeapon(s))continue;
                 double range=mob.skills.range(s);
-                if(range>best && range>=mob.distanceTo(target)){best=range;slot=i;}
+                if(range>best && range>=Math.sqrt(gap)){best=range;slot=i;}
             }
             if(slot>=0 && (kite || surrounded(target))){borrow(mob.getServantStorage(),slot,held);waveLoan=true;return;}
         }
         if(immune)cover=false;
         else if(valid && PlayerMobBattlefield.airborne(mob,target))cover=true;
-        boolean pressure=striker && !immune && mob.distanceToSqr(target)>(ranged(held)?ENGAGE_RANGE*ENGAGE_RANGE:LEASH_RANGE*LEASH_RANGE) && mob.getSensing().hasLineOfSight(target);
+        boolean pressure=striker && !immune && gap>(ranged(held)?ENGAGE_RANGE*ENGAGE_RANGE:LEASH_RANGE*LEASH_RANGE) && mob.getSensing().hasLineOfSight(target);
         if(striker && !cover && !pressure && (PlayerMobServant.isMeleeWeapon(held) || ranged(held))){
             if(mob.meleeTiming.waiting() || !mob.onGround() || mob.swinging || mob.isUsingItem() && !mob.isUsingShield() && !ranged(held))return;
             if(reviewedBoss!=target || mob.tickCount>=nextMeleeReview){
@@ -80,10 +82,10 @@ final class PlayerMobWeaponSwitch {
         reviewedBoss=null;
         if(bossLoan){restore();return;}
         if(kite && mob.skills.range(held)>0)return;
-        if(valid && !kite && !immune && mob.skills.range(held)>0 && mob.distanceTo(target)<=mob.skills.range(held)
+        if(valid && !kite && !immune && mob.skills.range(held)>0 && Math.sqrt(gap)<=mob.skills.range(held)
                 && mob.getSensing().hasLineOfSight(target) && stowedSlot<0)return;
         boolean front = kite || immune || valid && !cover && !pressure && mob.tactics.front();
-        boolean close = front || valid && !cover && mob.distanceToSqr(target) <= ENGAGE_RANGE * ENGAGE_RANGE
+        boolean close = front || valid && !cover && gap <= ENGAGE_RANGE * ENGAGE_RANGE
                 && mob.getSensing().hasLineOfSight(target);
         boolean crowd = !striker && close && !held.is(ItemTags.SWORDS) && (held.is(ItemTags.AXES) || ranged(held))
                 && bestSword() >= 0 && surrounded(target);
@@ -95,7 +97,7 @@ final class PlayerMobWeaponSwitch {
             }
             boolean crowdSword = borrowed.is(ItemTags.SWORDS) && (stowed.is(ItemTags.AXES) || PlayerMobServant.isTridentLike(stowed));
             boolean change = !valid || (crowdSword ? !close || !surrounded(target)
-                    : PlayerMobServant.isMeleeWeapon(stowed) ? close : !kite && (cover || !front && mob.distanceToSqr(target) > LEASH_RANGE * LEASH_RANGE));
+                    : PlayerMobServant.isMeleeWeapon(stowed) ? close : !kite && (cover || !front && gap > LEASH_RANGE * LEASH_RANGE));
             if (!mob.isAlive() || mob.isNoAi() || change || held != borrowed || held.isEmpty()) {
                 restore();
             } else if (crowd && held.is(ItemTags.AXES)) {
@@ -128,7 +130,7 @@ final class PlayerMobWeaponSwitch {
 
         // 不依赖仅在脱战时运行的装备升级扫描。
         if (!front && PlayerMobServant.isMeleeWeapon(held)
-                && (cover || mob.distanceToSqr(target) > LEASH_RANGE * LEASH_RANGE)
+                && (cover || gap > LEASH_RANGE * LEASH_RANGE)
                 && mob.getSensing().hasLineOfSight(target)) {
             int slot = findBestRangedSlot(storage, size,new PlayerMobRangedWeaponEvaluator(mob,target),null);
             if (slot >= 0) borrow(storage, slot, held);

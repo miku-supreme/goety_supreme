@@ -860,6 +860,7 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
 
     @Override
     public void tryKill(Player player) {
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.dismiss(this))return;
         if (level().isClientSide()) {
             return;
         }
@@ -892,6 +893,7 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
                 && !(stack.hasTag() && stack.getTag().hasUUID(ISSUED) && getUUID().equals(stack.getTag().getUUID(ISSUED)));
     }
     public void onExecuted(Player player) {
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.dismiss(this))return;
         if(level().isClientSide || isRemoved() || !isAlive())return;
         java.util.Set<ItemStack> items=java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         for(EquipmentSlot slot:EquipmentSlot.values()){
@@ -1016,6 +1018,7 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
 
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(this))return InteractionResult.CONSUME;
         ItemStack held = player.getItemInHand(hand);
         LivingEntity owner = getTrueOwner();
         if (owner != null && owner != player) {
@@ -1210,6 +1213,7 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
 
     @Override
     public MerchantOffers getOffers() {
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(this))return new MerchantOffers();
         if (serponOffers == null) {
             serponOffers = new MerchantOffers();
             buildOffers(serponOffers);
@@ -1224,7 +1228,7 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
 
     @Override
     public void setTradingPlayer(Player player) {
-        this.tradingPlayer = player;
+        this.tradingPlayer = cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(this)?null:player;
     }
 
     @Override

@@ -140,17 +140,17 @@ public final class PlayerMobSkillUse {
         if(stack.getItem() instanceof BladeOfEnderItem && mob.dangerLevel()>0 && target instanceof Mob enemy
                 && enemy.getTarget()==mob && enemy.isWithinMeleeAttackRange(mob) && enemy.swinging && ender(target,false))return;
         if(gap<=mob.meleeAttackReachSqr() && PlayerMobAttackValue.protection(target)==0)return;
-        if(stack.getItem() instanceof BladeOfEnderItem && mob.isSprinting() && !mob.tactics.kiting() && mob.distanceTo(target)>range(stack)
-                && mob.distanceTo(target)<=.9F*10 && target instanceof Mob foe && foe.getTarget()!=null && foe.getTarget()!=mob && ender(target,true))return;
+        if(stack.getItem() instanceof BladeOfEnderItem && mob.isSprinting() && !mob.tactics.kiting() && Math.sqrt(gap)>range(stack)
+                && Math.sqrt(gap)<=.9F*10 && target instanceof Mob foe && foe.getTarget()!=null && foe.getTarget()!=mob && ender(target,true))return;
         if(mob.tactics.kiting() && (!mob.isSprinting() || mob.getNavigation().isDone() || mob.dangerLevel()>0))return;
         if(mob.getNavigation() instanceof PlayerMobHazards nav && nav.escapingFire())return;
         if(mob.tactics.onCircuit() && mob.tactics.pursuingBoss()!=null)target=mob.tactics.pursuingBoss();
-        if(mob.distanceToSqr(target)>range(stack)*range(stack))return;
+        if(PlayerMobMeleeAttackGoal.gapDistanceSqr(mob,target)>range(stack)*range(stack))return;
         if(stack.getItem() instanceof HellfireSaberItem && !PlayerMobBattlefield.leader(target)
                 && target.getHealth()<=mob.getAttributeValue(Attributes.ATTACK_DAMAGE) && mob.nearbyAttackers(16).size()<2)return;
         if(!mob.hasLineOfSight(target)){recheck=now+PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL;return;}
         target=bestLine(target,range(stack));
-        if(PlayerMobAttackValue.protection(target)>0 && target==mob.getTarget() && mob.distanceToSqr(target)<=mob.meleeAttackReachSqr())return;
+        if(PlayerMobAttackValue.protection(target)>0 && target==mob.getTarget() && PlayerMobMeleeAttackGoal.gapDistanceSqr(mob,target)<=mob.meleeAttackReachSqr())return;
         if(wave(target)){
             mob.getLookControl().setLookAt(target,30,30);mob.swing(InteractionHand.MAIN_HAND);mob.meleeTiming.swing(now,false);action=now;
         }
@@ -159,7 +159,7 @@ public final class PlayerMobSkillUse {
         if(mob.getPriorityTarget()!=null || !(mob.level() instanceof ServerLevel level) || !(primary instanceof Mob))return primary;
         Vec3 start=mob.getEyePosition();
         var enemies=PlayerMobBattlefield.around(level,primary,16).stream().filter(e->e!=mob && e.isAlive() && mob.isValidCombatTargetForGoal(e)
-                && mob.distanceToSqr(e)<=reach*reach && (e==primary || e.getTarget()!=null && (e.getTarget()==mob.getTrueOwner()
+                && PlayerMobMeleeAttackGoal.gapDistanceSqr(mob,e)<=reach*reach && (e==primary || e.getTarget()!=null && (e.getTarget()==mob.getTrueOwner()
                 || PlayerMobSquadTactics.sameOwner(mob,e.getTarget()))) && mob.hasLineOfSight(e)).toList();
         if(enemies.size()<2)return primary;
         LivingEntity chosen=primary;int best=0;

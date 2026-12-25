@@ -26,7 +26,7 @@ final class PlayerMobCombatMovement {
         }
         LivingEntity target=mob.getTarget();
         boolean locked=target!=null && (mob.tactics.locked(target) || mob.tactics.kiting());
-        boolean orbit=target!=null && target.isAlive() && !mob.tactics.profile().caster() && !mob.isCrouchGuarding()
+        boolean orbit=target!=null && target.isAlive() && !mob.repositionGuard && !mob.tactics.profile().caster() && !mob.isCrouchGuarding()
                 && !mob.isCastingWand() && !mob.fleeEatActive && !mob.isStaying() && (!mob.isCommanded() || mob.getPriorityTarget()==target)
                 && mob.hasLineOfSight(target) && (locked || peripheral);
         double step=mob.getBbWidth()+mob.getDeltaMovement().horizontalDistance()+mob.getAttributeValue(Attributes.MOVEMENT_SPEED);
@@ -74,7 +74,7 @@ final class PlayerMobCombatMovement {
             }
             mob.setCombatChaseSprint(locked && !mob.isUsingItem() && !mob.eatingBite);
         }
-        if(!orbit && target!=null && !mob.isCastingWand() && !mob.isUsingShield() && !mob.isStaying()
+        if(!orbit && !mob.repositionGuard && target!=null && !mob.isCastingWand() && !mob.isUsingShield() && !mob.isStaying()
                 && !nav.approachingEdge() && (nav.isDone() || PlayerMobMeleeAttackGoal.gapDistanceSqr(mob,target)<=mob.meleeAttackReachSqr())){
             Vec3 lane=cn.blockforge.generated.goetysupreme.entity.PlayerMobBattlefield.evadeLane(mob,target);
             if(lane.lengthSqr()>0 && nav.safeStep(lane.scale(step)))desired=lane;

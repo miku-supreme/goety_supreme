@@ -165,6 +165,7 @@ public abstract class AbstractJvillageInventoryServant extends AbstractJerotesSe
     }
 
     public boolean openServantInventory(Player player, InteractionHand hand) {
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(this))return true;
         if (hand != InteractionHand.MAIN_HAND || !player.isSecondaryUseActive()
                 || !player.getMainHandItem().isEmpty() || !player.getOffhandItem().isEmpty()
                 || !isAlive()) {
@@ -180,7 +181,7 @@ public abstract class AbstractJvillageInventoryServant extends AbstractJerotesSe
     @Override
     public void die(DamageSource source) {
         super.die(source);
-        if (!level().isClientSide() && !inventoryDropped) {
+        if (!level().isClientSide() && !inventoryDropped && !cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(this)) {
             inventoryDropped = true;
             cn.blockforge.generated.goetysupreme.util.FocusIssued.discardIssued(servantInventory);
             Containers.dropContents(level(), this, servantInventory);

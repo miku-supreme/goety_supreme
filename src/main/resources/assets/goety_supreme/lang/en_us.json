@@ -13,6 +13,8 @@
   "entity.goety_supreme.prison_zombie": "Prison Zombie",
   "entity.goety_supreme.prison_guard": "Prison Guard",
   "subtitle.goety_supreme.prison_guard_whistle": "Prison Guard calls allies",
+  "subtitle.goety_supreme.prison_guard_swing": "Prison Guard swings baton",
+  "subtitle.goety_supreme.prison_guard_hit": "Prison Guard hits with baton",
   "item.goety_supreme.prison_guard_spawn_egg": "Prison Guard Spawn Egg",
   "entity.goety_supreme.prison_zombie_servant": "Prison Zombie Servant",
   "item.goety_supreme.prison_zombie_spawn_egg": "Prison Zombie Spawn Egg",

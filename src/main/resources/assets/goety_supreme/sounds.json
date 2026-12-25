@@ -558,6 +558,8 @@
       }
     ]
   },
+  "prison_guard_swing": {"subtitle":"subtitle.goety_supreme.prison_guard_swing","sounds":["goety_supreme:prison_guard_swing"]},
+  "prison_guard_hit": {"subtitle":"subtitle.goety_supreme.prison_guard_hit","sounds":["goety_supreme:prison_guard_hit"]},
   "prison_guard_whistle": {
     "subtitle": "subtitle.goety_supreme.prison_guard_whistle",
     "sounds": ["goety_supreme:prison_guard_whistle"]

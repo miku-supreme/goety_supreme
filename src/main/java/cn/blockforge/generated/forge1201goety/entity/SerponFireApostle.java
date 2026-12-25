@@ -42,11 +42,13 @@ public class SerponFireApostle extends AbstractSerpon implements EliteServant {
 
     @Override
     public void onExecuted(Player player) {
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.dismiss(this))return;
         dropBlazingEmber();
         super.onExecuted(player);
     }
 
     private void dropBlazingEmber() {
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(this))return;
         if (getTrueOwner() == null) {
             return;
         }

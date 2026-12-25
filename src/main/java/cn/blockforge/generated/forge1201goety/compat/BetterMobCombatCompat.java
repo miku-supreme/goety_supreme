@@ -31,6 +31,7 @@ public final class BetterMobCombatCompat {
 
     public enum AttackResult {
         NO_BETTER_COMBAT_ATTACK,
+        OUT_OF_REACH,
         HANDLED_BY_BETTER_COMBAT,
         QUEUED_BY_BETTER_COMBAT
     }
@@ -93,7 +94,7 @@ public final class BetterMobCombatCompat {
             Object withinRange = currentApi.isWithinAttackRange.invoke(null, mob, target, attack,
                     attackRange.doubleValue());
             if (!(withinRange instanceof Boolean inRange) || !inRange) {
-                return AttackResult.HANDLED_BY_BETTER_COMBAT;
+                return AttackResult.OUT_OF_REACH;
             }
 
             Runnable delayedUpswing = () -> {
@@ -123,6 +124,13 @@ public final class BetterMobCombatCompat {
             warnOnce("attack_request", "查询 Better-Mob-Combat 攻击时发生异常", throwable);
             return AttackResult.NO_BETTER_COMBAT_ATTACK;
         }
+    }
+
+    public static boolean windingUp(Mob mob){
+        if(!isLoaded())return false;
+        Api a=api();
+        try{return a!=null && a.getUpswingTicks.invoke(mob) instanceof Number n && n.intValue()>0;}
+        catch(ReflectiveOperationException | LinkageError e){warnOnce("upswing_time","读取武器起手状态失败",e);return false;}
     }
 
     /** 取消本桥接已启动的 BMC 起手；排队回调另外由 goal token 守卫失效。 */

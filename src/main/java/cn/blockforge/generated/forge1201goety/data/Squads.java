@@ -19,6 +19,7 @@ public final class Squads {
     private Squads(){}
     public static void clearAssignment(Mob mob){mob.getPersistentData().remove(MEMBER);}
     public static void disband(ServerLevel level,Player player,PlayerMobServant captain){
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(captain))return;
         var book=SquadBook.get(level);var team=book.leading(captain.getUUID());
         if(team==null || !team.owner.equals(player.getUUID()) || captain.getTrueOwner()!=player)return;
         book.disband(captain.getUUID());captain.getPersistentData().remove(TEAM);
@@ -27,6 +28,7 @@ public final class Squads {
     }
 
     public static void promote(PlayerMobServant captain){
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(captain))return;
         if(!(captain.level() instanceof ServerLevel level) || captain.getOwnerId()==null || captain.commandBanner().isEmpty())return;
         var team=SquadBook.get(level).promote(captain.getOwnerId(),captain.getUUID(),captain.getDisplayName().getString());
         captain.getPersistentData().putUUID(TEAM,team.id);
@@ -41,6 +43,7 @@ public final class Squads {
         return team==null || team.owner.equals(player.getUUID()) && data.hasUUID(MEMBER) && team.id.equals(data.getUUID(MEMBER));
     }
     public static boolean assign(IServant unit,LivingEntity target){
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(target) || unit instanceof Mob m && cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(m))return true;
         if(!(target instanceof PlayerMobServant captain) || captain.commandBanner().isEmpty() || !(unit instanceof Mob mob))return false;
         if(unit.getOwnerId()==null || !unit.getOwnerId().equals(captain.getOwnerId()))return false;
         if(!(mob.level() instanceof ServerLevel level))return true;
@@ -67,6 +70,7 @@ public final class Squads {
         return true;
     }
     public static boolean leave(IServant unit,Player player){
+        if(unit instanceof Mob m && cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(m))return true;
         if(!(unit instanceof Mob mob) || !mob.getPersistentData().hasUUID(MEMBER) || unit.getTrueOwner()!=player)return false;
         if(!(mob.level() instanceof ServerLevel level))return false;
         mob.getPersistentData().remove(MEMBER);
@@ -76,6 +80,7 @@ public final class Squads {
         return true;
     }
     public static PlayerMobServant leader(Mob mob){
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(mob))return null;
         if(!(mob.level() instanceof ServerLevel level) || !(mob instanceof IServant unit) || !mob.getPersistentData().hasUUID(MEMBER))return null;
         var book=SquadBook.get(level);var team=book.assigned(mob.getUUID());
         if(team==null || !team.id.equals(mob.getPersistentData().getUUID(MEMBER)) || !team.owner.equals(unit.getOwnerId()))return null;
@@ -94,6 +99,7 @@ public final class Squads {
                 && !mob.isAlliedTo(enemy) && !MobUtil.areAllies(mob,enemy) && mob.canAttack(enemy);
     }
     @SubscribeEvent public static void tick(LivingEvent.LivingTickEvent event){
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(event.getEntity()))return;
         if(!(event.getEntity() instanceof Mob mob) || !(mob instanceof IServant unit) || !(mob.level() instanceof ServerLevel level) || !mob.isAlive())return;
         var data=mob.getPersistentData();
         if(mob instanceof PlayerMobServant captain && !captain.commandBanner().isEmpty()){
@@ -114,6 +120,7 @@ public final class Squads {
         if(valid(mob,enemy) && enemy!=leader && enemy!=unit.getTrueOwner())mob.setTarget(enemy);
     }
     @SubscribeEvent public static void removed(EntityLeaveLevelEvent event){
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(event.getEntity()))return;
         if(!(event.getEntity() instanceof Mob mob) || !(mob instanceof IServant) || !(event.getLevel() instanceof ServerLevel level))return;
         var reason=mob.getRemovalReason();if(reason==null || !reason.shouldDestroy())return;
         if(reason==Entity.RemovalReason.KILLED && mob instanceof PlayerMobServant playerMob && playerMob.hasArcaneScroll())return;
