@@ -54,6 +54,18 @@ public abstract class AbstractJvillageInventoryServant extends AbstractJerotesSe
         return servantInventory;
     }
 
+    // 原仓库每次最多交换一格。换甲属永久升级，主副手的战术切换则保留实物。
+    @Override public void changeInventory(net.minecraft.world.entity.Mob entity){
+        if(entity!=this || level().isClientSide){InventoryEntity.super.changeInventory(entity);return;}
+        var prior=new java.util.ArrayList<ItemStack>();
+        for(var old:getArmorSlots())if(cn.blockforge.generated.goetysupreme.util.FocusIssued.locked(old))prior.add(old);
+        InventoryEntity.super.changeInventory(entity);
+        if(!prior.isEmpty())for(int i=0;i<inventoryCount();i++){
+            ItemStack item=mobInventory().getItem(i);
+            if(!item.isEmpty() && prior.stream().anyMatch(old->old==item))mobInventory().setItem(i,ItemStack.EMPTY);
+        }
+    }
+
     @Override
     public int inventoryCount() {
         return INVENTORY_COUNT;
@@ -170,6 +182,7 @@ public abstract class AbstractJvillageInventoryServant extends AbstractJerotesSe
         super.die(source);
         if (!level().isClientSide() && !inventoryDropped) {
             inventoryDropped = true;
+            cn.blockforge.generated.goetysupreme.util.FocusIssued.discardIssued(servantInventory);
             Containers.dropContents(level(), this, servantInventory);
             servantInventory.clearContent();
         }

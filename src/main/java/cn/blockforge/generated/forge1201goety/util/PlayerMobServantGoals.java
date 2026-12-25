@@ -322,7 +322,7 @@ public final class PlayerMobServantGoals {
             LivingEntity target = servant.getTarget();
             boolean mobile = target != null && !servant.tactics.profile().caster()
                     && (servant.tactics.locked(target) || servant.getNavigation() instanceof cn.blockforge.generated.goetysupreme.ai.PlayerMobHazards nav && nav.preferRange(target));
-            if (servant.canGuardWithShield(target) && (!mobile || servant.tactics.guardingShot())) {
+            if (servant.guardApproach(target)) {
                 servant.startShieldGuard(target);
             } else {
                 servant.stopShieldGuard();
@@ -346,6 +346,7 @@ public final class PlayerMobServantGoals {
 
         @Override
         public void checkAndPerformAttack(LivingEntity target, double distanceSqr) {
+            if(servant.skills.active())return;
             // 切目标导致目标任务重启时，仍按实体保存的起跳状态等待下落。
             if(timing().waiting() && !servant.onGround())jumpCritPending=true;
             if (!jumpCritPending && BetterMobCombatCompat.isLoaded() && !servant.getMainHandItem().isEmpty()) {
@@ -491,6 +492,7 @@ public final class PlayerMobServantGoals {
         @Override
         public void start() {
             throwCooldown = AIM_WINDUP_TICKS;
+            servant.setTridentRaised(true);
             seeTime = 0;
             strafingTime = -1;
             strafingClockwise = servant.getRandom().nextBoolean();
@@ -501,6 +503,7 @@ public final class PlayerMobServantGoals {
 
         @Override
         public void stop() {
+            servant.setTridentRaised(false);
             if (servant.isUsingTridentAim()) {
                 servant.stopUsingItem();
             }
@@ -518,7 +521,8 @@ public final class PlayerMobServantGoals {
             if (target == null || !target.isAlive()) {
                 return;
             }
-            if (!servant.isTridentRangedEngagement()) return;
+            if (!servant.isTridentRangedEngagement()) {servant.setTridentRaised(false);return;}
+            servant.setTridentRaised(true);
             double distanceSqr = servant.distanceToSqr(target);
             boolean canSee = servant.hasLineOfSight(target);
             boolean sawTarget = seeTime > 0;
@@ -571,17 +575,20 @@ public final class PlayerMobServantGoals {
             }
             if (throwCooldown > 0) {
                 throwCooldown--;
-            } else if (!facing) {
+            } else if (!facing || cn.blockforge.generated.goetysupreme.entity.PlayerMobAttackValue.delayShot(servant,target)) {
                 return;
             } else if (SakuraGearCompat.isCrystalTrident(servant.getMainHandItem())) {
                 if (servant.getTicksUsingItem() >= SakuraGearCompat.TRIDENT_CHARGE_TICKS) {
                     servant.releaseUsingItem();
+                    servant.setTridentRaised(false);
                     servant.startUsingItem(InteractionHand.MAIN_HAND);
                     throwCooldown = Math.max(AIM_WINDUP_TICKS,
                             PlayerMobServantConfig.TRIDENT_THROW_INTERVAL.get());
                 }
             } else {
                 servant.throwTridentCopy(target);
+                servant.setTridentRaised(false);
+                servant.swing(InteractionHand.MAIN_HAND);
                 throwCooldown = Math.max(AIM_WINDUP_TICKS,
                         PlayerMobServantConfig.TRIDENT_THROW_INTERVAL.get());
             }
@@ -674,12 +681,15 @@ public final class PlayerMobServantGoals {
         }
 
         public void tickFlee(LivingEntity target) {
-            if (target==null || servant.distanceToSqr(target) >= ESCAPE_DISTANCE_SQR
+            LivingEntity pursuer=servant.tactics.pursuingBoss();
+            if(pursuer!=null && (target==null || servant.distanceToSqr(pursuer)<servant.distanceToSqr(target)))target=pursuer;
+            boolean incoming=pursuer!=null && pursuer.hasLineOfSight(servant) && servant.dangerLevel()>0;
+            if (target==null || servant.distanceToSqr(target) >= ESCAPE_DISTANCE_SQR && (!incoming || fleeTicks>=FLEE_REPATH_TICKS)
                     || fleeTicks >= MAX_FLEE_TICKS) {
-                servant.getNavigation().stop();
-                servant.setCombatChaseSprint(false);
                 if(servant.hasFleeEatFood())servant.startEatBite(PlayerMobEatMode.FLEE);
                 eating=servant.eatingBite;
+                servant.setCombatChaseSprint(!eating && target!=null);
+                if(eating || target!=null)servant.walkWhileRecovering(target);
                 return;
             }
             if (displacementSettle > 0) {
@@ -761,11 +771,7 @@ public final class PlayerMobServantGoals {
         @Override
         public boolean canContinueToUse() {
             if(servant.isUnderPanicEscape())return false;
-            if (servant.eatingBite) {
-                LivingEntity target = servant.getTarget();
-                return target == null || !target.isAlive()
-                        || servant.distanceToSqr(target) > 36.0D;
-            }
+            if (servant.eatingBite) return true;
             return !servant.recoveryActive() && servant.canStartEatBite();
         }
 

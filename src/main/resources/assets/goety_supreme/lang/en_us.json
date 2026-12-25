@@ -8,6 +8,8 @@
   "squad.goety_supreme.paused": "Command paused · Members: %s",
   "squad.goety_supreme.member": "Captain: %s",
   "squad.goety_supreme.wait": "Captain: %s (paused)",
+  "tooltip.goety_supreme.issued": "Summoned Equipment",
+  "tooltip.goety_supreme.issued_rule": "Cannot be removed in Survival. Replacing it destroys the issued item.",
   "entity.goety_supreme.prison_zombie": "Prison Zombie",
   "entity.goety_supreme.prison_guard": "Prison Guard",
   "subtitle.goety_supreme.prison_guard_whistle": "Prison Guard calls allies",

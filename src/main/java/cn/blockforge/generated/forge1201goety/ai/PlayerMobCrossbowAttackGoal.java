@@ -172,7 +172,7 @@ public final class PlayerMobCrossbowAttackGoal extends Goal {
                     state = State.UNCHARGED;
                     return;
                 }
-                if (!canSee || !facing) {
+                if (!canSee || !facing || cn.blockforge.generated.goetysupreme.entity.PlayerMobAttackValue.delayShot(mob,target)) {
                     return;
                 }
                 ItemStack crossbow = mob.getMainHandItem();

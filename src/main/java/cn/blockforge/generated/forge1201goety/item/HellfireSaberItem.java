@@ -132,6 +132,10 @@ public final class HellfireSaberItem extends SwordItem {
 
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        return beginGuard(level,player,hand);
+    }
+
+    public static InteractionResultHolder<ItemStack> beginGuard(Level level, LivingEntity player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (hand != InteractionHand.MAIN_HAND) {
             return InteractionResultHolder.pass(stack);
@@ -184,7 +188,7 @@ public final class HellfireSaberItem extends SwordItem {
     }
 
     /** 原版松键和客户端补发松键共用入口，先消耗窗口，重复包不会重复突刺。 */
-    public static void counterDash(Player player, ItemStack stack) {
+    public static void counterDash(LivingEntity player, ItemStack stack) {
         if (player.level().isClientSide || !(stack.getItem() instanceof HellfireSaberItem)
                 || player.getMainHandItem() != stack
                 || parryUntil(stack) <= player.level().getGameTime()) {
@@ -198,7 +202,7 @@ public final class HellfireSaberItem extends SwordItem {
     }
 
     /** 左键点按和普通挥刀共用同一服务端反击入口，窗口只能消耗一次。 */
-    public static void counterBlaze(Player player, ItemStack stack) {
+    public static void counterBlaze(LivingEntity player, ItemStack stack) {
         if (player.level().isClientSide || !(stack.getItem() instanceof HellfireSaberItem)
                 || player.getMainHandItem() != stack
                 || parryUntil(stack) <= player.level().getGameTime()) {
@@ -211,7 +215,8 @@ public final class HellfireSaberItem extends SwordItem {
         cosmeticSwing(player, InteractionHand.MAIN_HAND);
     }
 
-    private static void restoreGuardCooldown(Player player, ItemStack stack, long now) {
+    private static void restoreGuardCooldown(LivingEntity user, ItemStack stack, long now) {
+        if(!(user instanceof Player player))return;
         long ready = guardReady(stack);
         if (ready > now && !player.getCooldowns().isOnCooldown(stack.getItem())) {
             player.getCooldowns().addCooldown(stack.getItem(),
@@ -233,7 +238,7 @@ public final class HellfireSaberItem extends SwordItem {
 
     private static boolean suppressSwing;
 
-    private static void cosmeticSwing(Player player, InteractionHand hand) {
+    private static void cosmeticSwing(LivingEntity player, InteractionHand hand) {
         suppressSwing = true;
         try {
             player.swing(hand, true);
@@ -275,6 +280,10 @@ public final class HellfireSaberItem extends SwordItem {
         if (level.isClientSide || !(entity instanceof Player player)) {
             return;
         }
+        tickHeld(stack,level,player);
+    }
+
+    public static void tickHeld(ItemStack stack,Level level,LivingEntity player){
         if (player.getMainHandItem() != stack) {
             return;
         }
@@ -314,7 +323,7 @@ public final class HellfireSaberItem extends SwordItem {
         }
     }
 
-    private static int countWitheredNearby(Player player) {
+    private static int countWitheredNearby(LivingEntity player) {
         AABB area = player.getBoundingBox().inflate(AURA_RADIUS);
         int count = 0;
         for (LivingEntity other : player.level().getEntitiesOfClass(LivingEntity.class, area)) {
@@ -325,14 +334,31 @@ public final class HellfireSaberItem extends SwordItem {
         return count;
     }
 
-    private static void fireSlash(Player player, Level level) {
+    public static double availableRange(LivingEntity user,ItemStack stack){
+        return slashReady(stack)<=user.level().getGameTime() && !busy(user,stack)?SLASH_AIM_RANGE:0;
+    }
+    public static boolean servantSlash(cn.blockforge.generated.goetysupreme.entity.PlayerMobServant mob,LivingEntity target){
+        var stack=mob.getMainHandItem();long now=mob.level().getGameTime();
+        if(!(stack.getItem() instanceof HellfireSaberItem) || slashReady(stack)>now || parryUntil(stack)>now
+                || guardUntil(stack)>now || mob.distanceToSqr(target)>SLASH_AIM_RANGE*SLASH_AIM_RANGE)return false;
+        setSlashReady(stack,now+SLASH_COOLDOWN);
+        fireSlash(mob,mob.level(),target);return true;
+    }
+    public static boolean parried(LivingEntity mob,ItemStack stack){return parryUntil(stack)>mob.level().getGameTime();}
+    public static boolean busy(LivingEntity mob,ItemStack stack){
+        return stack.getItem() instanceof HellfireSaberItem && (dashTicks(stack)>0 || isGuarding(mob,stack) || parried(mob,stack));
+    }
+    public static boolean canGuard(LivingEntity mob,ItemStack stack){return guardReady(stack)<=mob.level().getGameTime() && !busy(mob,stack);}
+    private static void fireSlash(Player player,Level level){fireSlash(player,level,null);}
+    private static void fireSlash(LivingEntity player, Level level,LivingEntity chosen) {
         Vec3 look = player.getLookAngle();
         if (look.lengthSqr() < 1.0E-6D) {
             look = new Vec3(0.0D, 0.0D, 1.0D);
         }
         look = look.normalize();
         Vec3 origin = player.getEyePosition().add(look.scale(1.0D));
-        LivingEntity aim = findAimTarget(player, look);
+        LivingEntity aim = chosen!=null?chosen:findAimTarget(player, look);
+        if(chosen!=null)origin=player.getEyePosition().add(chosen.getEyePosition().subtract(player.getEyePosition()).normalize());
         Vec3 dir = look;
         if (aim != null) {
             Vec3 toTarget = aim.getEyePosition().subtract(origin);
@@ -352,7 +378,7 @@ public final class HellfireSaberItem extends SwordItem {
                 SoundEvents.WITHER_SHOOT, SoundSource.PLAYERS, 1.6F, 0.5F);
     }
 
-    private static LivingEntity findAimTarget(Player player, Vec3 look) {
+    private static LivingEntity findAimTarget(LivingEntity player, Vec3 look) {
         AABB box = player.getBoundingBox().inflate(SLASH_AIM_RANGE);
         LivingEntity best = null;
         double bestDist = Double.MAX_VALUE;
@@ -376,7 +402,7 @@ public final class HellfireSaberItem extends SwordItem {
         return best;
     }
 
-    private static void startDash(Player player, ItemStack stack, Level level) {
+    private static void startDash(LivingEntity player, ItemStack stack, Level level) {
         setDash(stack, DASH_TICKS);
         Vec3 dir = facingHorizontal(player);
         player.setDeltaMovement(dir.x * DASH_SPEED, 0.12D, dir.z * DASH_SPEED);
@@ -392,7 +418,7 @@ public final class HellfireSaberItem extends SwordItem {
         }
     }
 
-    private static void tickDash(Player player, ItemStack stack, Level level) {
+    private static void tickDash(LivingEntity player, ItemStack stack, Level level) {
         setDash(stack, Math.max(0, dashTicks(stack) - 1));
         Vec3 dir = facingHorizontal(player);
         player.setDeltaMovement(dir.x * DASH_SPEED, player.getDeltaMovement().y, dir.z * DASH_SPEED);
@@ -411,7 +437,7 @@ public final class HellfireSaberItem extends SwordItem {
             }
             float damage = (float) player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)
                     * DASH_DAMAGE_MULTIPLIER + DASH_MAX_HEALTH_RATIO * victim.getMaxHealth();
-            victim.hurt(player.damageSources().playerAttack(player), damage);
+            victim.hurt(player instanceof Player p?player.damageSources().playerAttack(p):player.damageSources().mobAttack(player), damage);
             if (level instanceof ServerLevel server) {
                 server.sendParticles(ParticleTypes.EXPLOSION,
                         victim.getX(), victim.getY(1.0D), victim.getZ(), 2, 0.3D, 0.3D, 0.3D, 0.0D);
@@ -421,7 +447,7 @@ public final class HellfireSaberItem extends SwordItem {
         }
     }
 
-    private static void startBlaze(Player player, ItemStack stack, Level level) {
+    private static void startBlaze(LivingEntity player, ItemStack stack, Level level) {
         setBlaze(stack, BLAZE_TICKS);
         setBlazeInvuln(stack, level.getGameTime() + BLAZE_INVULN_TICKS);
         spawnDenseHellfirePillars(level, player, player.position(), BLAZE_RADIUS, BLAZE_TICKS);
@@ -433,7 +459,7 @@ public final class HellfireSaberItem extends SwordItem {
         }
     }
 
-    private static void tickBlaze(Player player, ItemStack stack, Level level) {
+    private static void tickBlaze(LivingEntity player, ItemStack stack, Level level) {
         int ticks = Math.max(0, blazeTicks(stack) - 1);
         setBlaze(stack, ticks);
         if (ticks % BLAZE_INTERVAL == 0) {
@@ -441,7 +467,7 @@ public final class HellfireSaberItem extends SwordItem {
         }
     }
 
-    private static void applyBlazeDamage(Player player, Level level) {
+    private static void applyBlazeDamage(LivingEntity player, Level level) {
         MobEffect burnHex = goetyEffect("burn_hex");
         AABB box = player.getBoundingBox().inflate(BLAZE_RADIUS);
         for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, box)) {
@@ -460,7 +486,7 @@ public final class HellfireSaberItem extends SwordItem {
         }
     }
 
-    private static void spawnDenseHellfirePillars(Level level, Player owner, Vec3 center,
+    private static void spawnDenseHellfirePillars(Level level, LivingEntity owner, Vec3 center,
             double radius, int duration) {
         if (!(level instanceof ServerLevel server)) {
             return;
@@ -477,7 +503,7 @@ public final class HellfireSaberItem extends SwordItem {
         }
     }
 
-    private static void spawnGoetyHellfirePillar(ServerLevel server, Player owner,
+    private static void spawnGoetyHellfirePillar(ServerLevel server, LivingEntity owner,
             double x, double y, double z, int duration) {
         FirePillar pillar = new FirePillar(server, x, y, z);
         pillar.setActivated(true);
@@ -492,7 +518,7 @@ public final class HellfireSaberItem extends SwordItem {
                 ResourceLocation.fromNamespaceAndPath("goety", path));
     }
 
-    private static Vec3 facingHorizontal(Player player) {
+    private static Vec3 facingHorizontal(LivingEntity player) {
         Vec3 look = player.getLookAngle();
         Vec3 dir = new Vec3(look.x, 0.0D, look.z);
         if (dir.lengthSqr() < 1.0E-6D) {
@@ -564,11 +590,11 @@ public final class HellfireSaberItem extends SwordItem {
         stack.getOrCreateTag().putLong(KEY_BLAZE_INVULN, value);
     }
 
-    public static boolean isBlazeInvulnerable(Player player, ItemStack stack) {
+    public static boolean isBlazeInvulnerable(LivingEntity player, ItemStack stack) {
         return blazeInvulnUntil(stack) > player.level().getGameTime();
     }
 
-    public static void onParried(Player player, ItemStack stack) {
+    public static void onParried(LivingEntity player, ItemStack stack) {
         long now = player.level().getGameTime();
         setGuard(stack, 0L);
         setParry(stack, now + PARRY_WINDOW);
@@ -584,7 +610,7 @@ public final class HellfireSaberItem extends SwordItem {
         }
     }
 
-    public static boolean isGuarding(Player player, ItemStack stack) {
+    public static boolean isGuarding(LivingEntity player, ItemStack stack) {
         return guardUntil(stack) > player.level().getGameTime();
     }
 

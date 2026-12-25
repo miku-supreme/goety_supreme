@@ -132,7 +132,7 @@ public final class PlayerMobFocusFireEscapeGoal extends Goal {
             boolean panic = panicEscape || mob.isUnderPanicEscape();
             double distance = threat == null ? Double.MAX_VALUE : mob.distanceTo(threat);
             Vec3 dir=displacementDir(threat,distance);
-            boolean escaped=(fleeTicks==1 && panicEscape || mob.isUnderPanicEscape() || fleeTicks>1 && mob.isUnderFocusFire())
+            boolean escaped=(fleeTicks==1 && panicEscape || mob.isUnderPanicEscape() || fleeTicks>1 && mob.dangerLevel()>=2)
                     ? mob.tryRetreat(dir,displacementTravel(distance),threat,"集火逃生")
                     : PlayerMobWandSpellGoal.tryBurst(mob,dir,displacementTravel(distance),"战术撤离");
             awaitingPearl=mob.pearlFlying();

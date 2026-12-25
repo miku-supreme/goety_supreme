@@ -33,6 +33,9 @@ public final class PlayerMobStrafeMoveControl extends MoveControl {
         if (mob instanceof cn.blockforge.generated.goetysupreme.entity.PlayerMobServant servant
                 && mob.getNavigation() instanceof PlayerMobHazards hazards && operation != Operation.JUMPING) {
             var direction = combat.choose(servant, hazards, outside);
+            if(stride.consideringJump() && direction.lengthSqr()>0)stride.step(servant,hazards,direction);
+            else if(direction.lengthSqr()==0 && operation==Operation.MOVE_TO)
+                stride.step(servant,hazards,new net.minecraft.world.phys.Vec3(wantedX-mob.getX(),0,wantedZ-mob.getZ()));
             if (direction.lengthSqr() > 0) {
                 var local = direction.yRot(mob.getYRot()*net.minecraft.util.Mth.DEG_TO_RAD);
                 strafe((float)local.z,(float)local.x);
@@ -77,4 +80,5 @@ public final class PlayerMobStrafeMoveControl extends MoveControl {
         this.mob.setXxa(this.strafeRight);
         this.operation = MoveControl.Operation.WAIT;
     }
+    final PlayerMobStride stride=new PlayerMobStride();
 }

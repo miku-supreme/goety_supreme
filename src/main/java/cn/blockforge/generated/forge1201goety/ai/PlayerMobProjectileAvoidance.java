@@ -83,6 +83,12 @@ final class PlayerMobProjectileAvoidance {
             mob.startShieldGuard(shooter);
         }
         boolean guarded=blockable && mob.isBlocking();
+        if(time>0 && time<path.length && splash==0 && !guarded && mob.canRunJump() && mob.onGround()
+                && mob.getMoveControl() instanceof PlayerMobStrafeMoveControl controller){
+            double y=mob.getY(),vy=mob.stridePower(),g=mob.getAttributeValue(net.minecraftforge.common.ForgeMod.ENTITY_GRAVITY.get());
+            for(int i=0;i<time;i++){y+=vy;vy=(vy-g)*.98F;}
+            if(y>Math.max(path[time-1].y,path[time].y)+margin)controller.stride.avoidLow();
+        }
         float raw=owner instanceof LivingEntity living && living.getAttribute(Attributes.ATTACK_DAMAGE)!=null
                 ? (float)living.getAttributeValue(Attributes.ATTACK_DAMAGE):mob.getMaxHealth();
         if (arrow) raw=Mth.ceil(((AbstractArrow)p).getBaseDamage()*p.getDeltaMovement().length());

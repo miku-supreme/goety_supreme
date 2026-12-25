@@ -23,6 +23,11 @@ final class PlayerMobWeaponSwitch {
     private boolean wasExternal;
     private int stowedSlot = -1;
     private int review;
+    private int nextMeleeReview;
+    private LivingEntity reviewedBoss;
+    private boolean bossLoan;
+    private boolean waveLoan;
+    private long waveReview;
 
     PlayerMobWeaponSwitch(PlayerMobServant mob) {
         this.mob = mob;
@@ -43,11 +48,44 @@ final class PlayerMobWeaponSwitch {
                 && mob.distanceToSqr(target)<=ENGAGE_RANGE*ENGAGE_RANGE && mob.supportCanRepel(target))return;
         boolean cover = valid && mob.getNavigation() instanceof cn.blockforge.generated.goetysupreme.ai.PlayerMobHazards hazards
                 && hazards.preferRange(target);
-        boolean pressure=valid && mob.tactics.striker() && mob.distanceToSqr(target)>(ranged(held)?ENGAGE_RANGE*ENGAGE_RANGE:LEASH_RANGE*LEASH_RANGE) && mob.getSensing().hasLineOfSight(target);
-        boolean front = kite || valid && !cover && !pressure && mob.tactics.front();
+        boolean striker=valid && mob.tactics.striker() && mob.tactics.fighting(target);
+        boolean immune=valid && PlayerMobAttackValue.projectileArmor(target);
+        if(waveLoan){
+            if(!valid || immune || held!=borrowed || held.isEmpty() || striker || !kite && mob.distanceTo(target)>mob.skills.range(held))restore();
+            return;
+        }
+        if(valid && !immune && !striker && stowedSlot<0 && !mob.isUsingItem() && !mob.swinging && !mob.meleeTiming.waiting()
+                && (ranged(held) || PlayerMobServant.isMeleeWeapon(held)) && mob.level().getGameTime()>=waveReview){
+            waveReview=mob.level().getGameTime()+20;
+            double best=mob.skills.range(held);int slot=-1;
+            for(int i=0;i<mob.getActiveStorageSize();i++){
+                ItemStack s=mob.getServantStorage().getItem(i);
+                if(!PlayerMobServant.isMeleeWeapon(s))continue;
+                double range=mob.skills.range(s);
+                if(range>best && range>=mob.distanceTo(target)){best=range;slot=i;}
+            }
+            if(slot>=0 && (kite || surrounded(target))){borrow(mob.getServantStorage(),slot,held);waveLoan=true;return;}
+        }
+        if(immune)cover=false;
+        else if(valid && PlayerMobBattlefield.airborne(mob,target))cover=true;
+        boolean pressure=striker && !immune && mob.distanceToSqr(target)>(ranged(held)?ENGAGE_RANGE*ENGAGE_RANGE:LEASH_RANGE*LEASH_RANGE) && mob.getSensing().hasLineOfSight(target);
+        if(striker && !cover && !pressure && (PlayerMobServant.isMeleeWeapon(held) || ranged(held))){
+            if(mob.meleeTiming.waiting() || !mob.onGround() || mob.swinging || mob.isUsingItem() && !mob.isUsingShield() && !ranged(held))return;
+            if(reviewedBoss!=target || mob.tickCount>=nextMeleeReview){
+                reviewedBoss=target;nextMeleeReview=mob.tickCount+20;
+                selectBossWeapon(target,held);
+            }
+            return;
+        }
+        reviewedBoss=null;
+        if(bossLoan){restore();return;}
+        if(kite && mob.skills.range(held)>0)return;
+        if(valid && !kite && !immune && mob.skills.range(held)>0 && mob.distanceTo(target)<=mob.skills.range(held)
+                && mob.getSensing().hasLineOfSight(target) && stowedSlot<0)return;
+        boolean front = kite || immune || valid && !cover && !pressure && mob.tactics.front();
         boolean close = front || valid && !cover && mob.distanceToSqr(target) <= ENGAGE_RANGE * ENGAGE_RANGE
                 && mob.getSensing().hasLineOfSight(target);
-        boolean crowd = close && !held.is(ItemTags.SWORDS) && (held.is(ItemTags.AXES) || ranged(held))
+        boolean crowd = !striker && close && !held.is(ItemTags.SWORDS) && (held.is(ItemTags.AXES) || ranged(held))
                 && bestSword() >= 0 && surrounded(target);
         if (stowedSlot >= 0) {
             if(ranged(stowed) && ranged(borrowed)){
@@ -108,6 +146,30 @@ final class PlayerMobWeaponSwitch {
             borrow(storage, i, held);
             return;
         }
+    }
+
+    private void selectBossWeapon(LivingEntity target,ItemStack held){
+        SimpleContainer storage=mob.getServantStorage();
+        if(stowedSlot>=0 && (borrowed!=held || storage.getItem(stowedSlot)!=stowed)){restore();return;}
+        var evaluator=new PlayerMobStrikerWeapons(mob,target);
+        var best=PlayerMobServant.isMeleeWeapon(held)||PlayerMobServant.isTridentLike(held)?evaluator.evaluate(held):null;
+        int slot=-1;
+        for(int i=0;i<mob.getActiveStorageSize();i++){
+            ItemStack item=storage.getItem(i);
+            if(!PlayerMobServant.isMeleeWeapon(item) && !PlayerMobServant.isTridentLike(item))continue;
+            if(item.isDamageableItem() && item.getDamageValue()>=item.getMaxDamage())continue;
+            var score=evaluator.evaluate(item);
+            if(score.perTick()>0 && (best==null || score.compareTo(best)>0)){best=score;slot=i;}
+        }
+        if(slot<0){bossLoan=stowedSlot>=0;return;}
+        if(mob.isUsingItem() && ranged(held)){mob.stopUsingItem();mob.setChargingCrossbow(false);}
+        if(slot==stowedSlot){restore();return;}
+        if(stowedSlot<0)borrow(storage,slot,held);
+        else {
+            borrowed=storage.getItem(slot);storage.setItem(slot,held);
+            mob.setItemSlot(EquipmentSlot.MAINHAND,borrowed);mob.markEquipDropOnDeath(EquipmentSlot.MAINHAND);
+        }
+        bossLoan=true;
     }
 
     private boolean surrounded(LivingEntity target) {
@@ -185,6 +247,7 @@ final class PlayerMobWeaponSwitch {
     }
 
     private void restore() {
+        waveLoan=false;bossLoan=false;reviewedBoss=null;
         SimpleContainer storage = mob.getServantStorage();
         ItemStack held = mob.getMainHandItem();
         // 主人取走或换掉了任一武器时，不用旧引用覆盖现有装备，也不凭空还原。
@@ -219,23 +282,30 @@ final class PlayerMobWeaponSwitch {
                 && storage.getItem(stowedSlot) == stowed) {
             tag.putInt("PlayerMobWeaponSwitchSlot", stowedSlot);
             tag.putBoolean("PlayerMobWeaponSwitchExternal", wasExternal);
+            tag.putBoolean("PlayerMobBossLoan",bossLoan);
+            tag.putBoolean("PlayerMobWaveLoan",waveLoan);
         }
     }
 
     void load(CompoundTag tag) {
+        waveLoan=false;bossLoan=false;reviewedBoss=null;
         stowedSlot = -1;
         stowed = borrowed = ItemStack.EMPTY;
         int slot = tag.getInt("PlayerMobWeaponSwitchSlot");
         SimpleContainer storage = mob.getServantStorage();
         if (!tag.contains("PlayerMobWeaponSwitchSlot") || slot < 0
                 || slot >= Math.min(mob.getActiveStorageSize(), storage.getContainerSize())
-                || !(mob.getMainHandItem().is(ItemTags.SWORDS) && storage.getItem(slot).is(ItemTags.AXES)
+                || !((tag.getBoolean("PlayerMobBossLoan") || tag.getBoolean("PlayerMobWaveLoan")) && (PlayerMobServant.isMeleeWeapon(mob.getMainHandItem()) || PlayerMobServant.isTridentLike(mob.getMainHandItem()))
+                    && (PlayerMobServant.isMeleeWeapon(storage.getItem(slot)) || ranged(storage.getItem(slot)))
+                    || mob.getMainHandItem().is(ItemTags.SWORDS) && storage.getItem(slot).is(ItemTags.AXES)
                     || PlayerMobServant.isMeleeWeapon(mob.getMainHandItem()) && ranged(storage.getItem(slot))
                     || ranged(mob.getMainHandItem()) && (ranged(storage.getItem(slot)) || PlayerMobServant.isMeleeWeapon(storage.getItem(slot))))) {
             return;
         }
         stowedSlot = slot;
         stowed = storage.getItem(slot);
+        bossLoan=tag.getBoolean("PlayerMobBossLoan");
+        waveLoan=tag.getBoolean("PlayerMobWaveLoan");
         borrowed = mob.getMainHandItem();
         wasExternal = tag.getBoolean("PlayerMobWeaponSwitchExternal");
     }

@@ -13,6 +13,10 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.*;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.*;
@@ -28,10 +32,18 @@ import java.util.EnumSet;
 public final class PrisonGuard extends Summoned {
     private static final EntityDataAccessor<Integer> ACTION=SynchedEntityData.defineId(PrisonGuard.class,EntityDataSerializers.INT);
     public final AnimationState attackAnimationState=new AnimationState(),whistleAnimationState=new AnimationState();
+    public final AnimationState idleAnimation=new AnimationState(),lookAroundAnimation=new AnimationState();
+    private int neutralTicks,lookAroundTicks;
     private int cooldown,elapsed;
     private BlockPos prison;
     private String dimension="";
     public PrisonGuard(EntityType<? extends PrisonGuard> type,Level level){super(type,level);}
+    @Override protected SoundEvent getAmbientSound(){return SoundEvents.VINDICATOR_AMBIENT;}
+    @Override protected SoundEvent getHurtSound(DamageSource source){return SoundEvents.VINDICATOR_HURT;}
+    @Override protected SoundEvent getDeathSound(){return SoundEvents.VINDICATOR_DEATH;}
+    @Override protected void playStepSound(BlockPos pos,BlockState state){
+        playSound(com.Polarice3.Goety.init.ModSounds.BLACKGUARD_STEP.get(),0.15F,1.0F);
+    }
     public static AttributeSupplier.Builder createAttributes(){
         return Mob.createMobAttributes().add(Attributes.MAX_HEALTH,48).add(Attributes.ARMOR,15)
                 .add(Attributes.ARMOR_TOUGHNESS,6).add(Attributes.KNOCKBACK_RESISTANCE,1)
@@ -53,11 +65,29 @@ public final class PrisonGuard extends Summoned {
     @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key){
         super.onSyncedDataUpdated(key);
         if(ACTION.equals(key) && level().isClientSide){
+            if(entityData.get(ACTION)!=0){
+                neutralTicks=lookAroundTicks=0;
+                idleAnimation.stop();lookAroundAnimation.stop();
+            }
             attackAnimationState.animateWhen(entityData.get(ACTION)==1,tickCount);
             whistleAnimationState.animateWhen(entityData.get(ACTION)==2,tickCount);
         }
     }
     public boolean hasCombatTarget(){return isAggressive();}
+    // 与盾卫相同，每轮普通待机结束才判一次；警卫原片长分别是 2.25 秒和 3 秒。
+    private void tickIdleAnimations(){
+        boolean still=isAlive() && entityData.get(ACTION)==0 && !isMoving();
+        if(!still || hasCombatTarget() || isStaying() || isPassenger()){
+            neutralTicks=lookAroundTicks=0;
+        }else if(lookAroundTicks>0){
+            --lookAroundTicks;
+        }else if(++neutralTicks>=45){
+            neutralTicks=0;
+            if(getRandom().nextInt(10)==0)lookAroundTicks=60;
+        }
+        idleAnimation.animateWhen(still && lookAroundTicks==0,tickCount);
+        lookAroundAnimation.animateWhen(still && lookAroundTicks>0,tickCount);
+    }
     public void bindMobilePrison(BlockPos anchor){prison=anchor.immutable();dimension=level().dimension().location().toString();}
     @Override public void addAdditionalSaveData(CompoundTag tag){
         super.addAdditionalSaveData(tag);tag.putInt("GuardCooldown",cooldown);
@@ -116,7 +146,9 @@ public final class PrisonGuard extends Summoned {
         e.addEffect(new MobEffectInstance(prisonUnit?GoetyEffects.RALLIED.get():MobEffects.DAMAGE_BOOST,duration,prisonUnit?1:0),this);
     }
     @Override public void tick(){
-        super.tick();if(level().isClientSide || !isAlive())return;
+        super.tick();
+        if(level().isClientSide){tickIdleAnimations();return;}
+        if(!isAlive())return;
         if(cooldown>0)--cooldown;
         int action=entityData.get(ACTION);if(action==0)return;
         ++elapsed;

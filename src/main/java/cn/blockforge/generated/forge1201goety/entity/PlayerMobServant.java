@@ -216,6 +216,10 @@ public class PlayerMobServant extends Summoned
         return super.isAbleToRide(target);
     }
 
+    private static final EntityDataAccessor<Boolean> AIMING_TRIDENT =
+            SynchedEntityData.defineId(PlayerMobServant.class, EntityDataSerializers.BOOLEAN);
+    public void setTridentRaised(boolean value){entityData.set(AIMING_TRIDENT,value);}
+    public boolean tridentRaised(){return entityData.get(AIMING_TRIDENT);}
     private static final EntityDataAccessor<Boolean> CHARGING_CROSSBOW =
             SynchedEntityData.defineId(PlayerMobServant.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<String> MOB_NAME =
@@ -474,9 +478,8 @@ public class PlayerMobServant extends Summoned
 
     int enderPearlCooldown;
 
-    int weaponSlashCooldown;
+    public final PlayerMobSkillUse skills=new PlayerMobSkillUse(this);
 
-    private static final int WEAPON_SLASH_INTERVAL_TICKS = 40;
 
     private static final int SOUL_REPAIR_INTERVAL_TICKS = 20;
 
@@ -700,6 +703,16 @@ public class PlayerMobServant extends Summoned
         goalSelector.addGoal(1, new PlayerMobPotions.Rescue(this));
         goalSelector.addGoal(1, new PlayerMobServantGoals.PlayerMobFleeEatGoal(this));
         goalSelector.addGoal(1, new PlayerMobServantGoals.PlayerMobEatGoal(this));
+        goalSelector.addGoal(2,new net.minecraft.world.entity.ai.goal.Goal(){
+            {setFlags(java.util.EnumSet.of(Flag.MOVE,Flag.LOOK));}
+            @Override public boolean canUse(){return tactics.regrouping() && getTrueOwner()!=null;}
+            @Override public void tick(){
+                LivingEntity owner=getTrueOwner();if(owner==null)return;
+                setCombatChaseSprint(true);
+                if(getNavigation().isDone() || tickCount%10==0)getNavigation().moveTo(owner,1.2D);
+            }
+            @Override public void stop(){getNavigation().stop();setCombatChaseSprint(false);}
+        });
         goalSelector.addGoal(2, new cn.blockforge.generated.goetysupreme.ai.PlayerMobKiteGoal(this));
         goalSelector.addGoal(2, new PlayerMobEnderPearlGoal(this));
         goalSelector.addGoal(2, new PlayerMobWandSpellGoal(this));
@@ -737,7 +750,7 @@ public class PlayerMobServant extends Summoned
                 stopUsingItem();setChargingCrossbow(false);
             }
             tactics.tick();
-            if (!recoveringHealth && !tactics.retreating() && !(getNavigation() instanceof PlayerMobHazards nav && nav.escapingFire())) weaponSwitch.tick();
+            if(!skills.active() && !recoveringHealth && !tactics.retreating() && !(getNavigation() instanceof PlayerMobHazards nav && nav.escapingFire())) weaponSwitch.tick();
             PlayerMobServantGoals.PlayerMobPickupGoal.passive(this);
             if(isAlive() && level() instanceof ServerLevel server) tickHealingCharm(server);
             ensureMobName();
@@ -755,9 +768,7 @@ public class PlayerMobServant extends Summoned
             if (enderPearlCooldown > 0) {
                 enderPearlCooldown--;
             }
-            if (weaponSlashCooldown > 0) {
-                weaponSlashCooldown--;
-            }
+            skills.tick();
             if (hazardEscapeCooldown > 0) {
                 hazardEscapeCooldown--;
             }
@@ -771,12 +782,12 @@ public class PlayerMobServant extends Summoned
                 partingShotCooldown--;
             }
             tickWandCastingState();
-            if (!potions.busy() && !eatingBite && !isCastingWand()) wandMode.updateSupport();
-            if (!tactics.profile().support() && !potions.busy() && !(isUsingItem() && getUseItem().is(Items.POTION))) {
+            if (!skills.active() && !potions.busy() && !eatingBite && !isCastingWand()) wandMode.updateSupport();
+            if (!skills.active() && !tactics.profile().support() && !potions.busy() && !(isUsingItem() && getUseItem().is(Items.POTION))) {
                 tickHealInterlude();
                 tickWeakeningInterlude();
             }
-            if (isUsingShield() && !canGuardWithShield(getTarget()) && !isWandInMainHand()) {
+            if (isUsingShield() && !canGuardWithShield(getTarget()) && !isWandInMainHand() && !tactics.guardingShot()) {
                 stopShieldGuard();
             }
             if (shieldDisableTicks == 0 && (!isUsingItem() || !isShieldItem(getUseItem()))) {
@@ -798,7 +809,7 @@ public class PlayerMobServant extends Summoned
             if (getTarget() != null && !isValidCombatTargetForGoal(getTarget())) {
                 setTarget(null);
             }
-            if (getTarget() == null && isSprinting() && !(getNavigation() instanceof PlayerMobHazards nav && nav.escapingFire())) {
+            if (getTarget() == null && isSprinting() && !tactics.regrouping() && !(getNavigation() instanceof PlayerMobHazards nav && nav.escapingFire())) {
                 setCombatChaseSprint(false);
             }
         }
@@ -897,6 +908,7 @@ public class PlayerMobServant extends Summoned
         if (slot == null || getOwnerId() == null || !getOwnerId().equals(player.getUUID())) {
             return super.mobInteract(player, hand);
         }
+        if(!player.isCreative() && boundArmor(slot))return InteractionResult.FAIL;
         // 照 Goety 原版入口：副手法杖右键是在施法，不能把主手武器/副手装备送给仆从；
         // 护甲槽不受这条限制。
         if (slot.getType() != EquipmentSlot.Type.ARMOR
@@ -1145,7 +1157,7 @@ public class PlayerMobServant extends Summoned
         servantFood.addExhaustion(0.1F);
     }
 
-    private static final double ARROW_MAX_SPEED = 3.0D;
+    static final double ARROW_MAX_SPEED = 3.0D;
 
     static final double ARROW_REFERENCE_SPEED = 1.6D;
 
@@ -1170,6 +1182,7 @@ public class PlayerMobServant extends Summoned
     public void defineSynchedData() {
         super.defineSynchedData();
         entityData.define(CHARGING_CROSSBOW, false);
+        entityData.define(AIMING_TRIDENT,false);
         entityData.define(COMMAND_BANNER,ItemStack.EMPTY);
         entityData.define(MOB_NAME, "");
         entityData.define(FOOD_LEVEL, 20);
@@ -1211,7 +1224,7 @@ public class PlayerMobServant extends Summoned
 
     @Override
     public boolean doHurtTarget(Entity target) {
-        if (!isValidCombatTargetForGoal(target)) {
+        if (!isValidCombatTargetForGoal(target) || skills.active()) {
             return false;
         }
         stopShieldGuard();
@@ -1222,18 +1235,18 @@ public class PlayerMobServant extends Summoned
         if (critical) {
             applyCritModifiers();
         }
+        if(target instanceof LivingEntity living)skills.onStrike(living);
         boolean attacked = super.doHurtTarget(target);
         if (critical) {
             removeCritModifiers();
         }
-        if (!(target instanceof LivingEntity foe) || !tactics.locked(foe) || tactics.guardingShot()) startShieldGuard(target);
+        if(target instanceof LivingEntity foe && guardApproach(foe))startShieldGuard(target);
         if (attacked) {
             crouchGuardNoMeleeBlocks = 0;
             servantFood.addExhaustion(0.1F);
-            tryWeaponSlash();
             if (target instanceof LivingEntity livingTarget) {
                 ItemStack weapon = getMainHandItem();
-                if (SakuraGearCompat.isHeavyWeapon(weapon)) {
+                if (SakuraGearCompat.isHeavyWeapon(weapon) || skills.useHitHook(weapon)) {
                     weapon.getItem().hurtEnemy(weapon, livingTarget, this);
                 }
             }
@@ -1298,6 +1311,10 @@ public class PlayerMobServant extends Summoned
     public final cn.blockforge.generated.goetysupreme.ai.MeleeTiming meleeTiming=new cn.blockforge.generated.goetysupreme.ai.MeleeTiming();
 
     public boolean shouldAttemptJumpAttack(LivingEntity target) {
+        return shouldAttemptJumpAttack(target,getMainHandItem());
+    }
+
+    boolean shouldAttemptJumpAttack(LivingEntity target,ItemStack weapon) {
         if (level().isClientSide || target == null || !target.isAlive()) {
             return false;
         }
@@ -1307,7 +1324,6 @@ public class PlayerMobServant extends Summoned
         if (eatingBite || isUsingTridentAim()) {
             return false;
         }
-        ItemStack weapon = getMainHandItem();
         if (weapon.isEmpty())return target.getY()-getY()<=1.5D;
         if (!isMeleeWeapon(weapon) && !isTridentLike(weapon)) {
             return false;
@@ -1336,18 +1352,17 @@ public class PlayerMobServant extends Summoned
         }
     }
 
-    private void tryWeaponSlash() {
-        if (level().isClientSide || weaponSlashCooldown > 0) {
-            return;
-        }
+    boolean tryWeaponSlash(LivingEntity target,Vec3 look) {
+        if(level().isClientSide)return false;
         ItemStack weapon = getMainHandItem();
         if (weapon.isEmpty()) {
-            return;
+            return false;
         }
         if (weapon.getItem() instanceof IPersist persist && persist.isBroken(weapon)) {
-            return;
+            return false;
         }
-        Vec3 look = getViewVector(1.0F);
+        if(weapon.getItem() instanceof cn.blockforge.generated.goetysupreme.item.HellfireSaberItem)
+            return cn.blockforge.generated.goetysupreme.item.HellfireSaberItem.servantSlash(this,target);
         if (weapon.getItem() instanceof DeathScytheItem) {
             ScytheSlash slash = new ScytheSlash(weapon, level(),
                     getX() + look.x / 2.0D, getEyeY() - 0.2D, getZ() + look.z / 2.0D,
@@ -1355,8 +1370,9 @@ public class PlayerMobServant extends Summoned
             slash.setOwner(this);
             slash.setDamage(DarkScytheItem.getInitialDamage());
             slash.setTotalLife(300);
-            level().addFreshEntity(slash);
-            weaponSlashCooldown = WEAPON_SLASH_INTERVAL_TICKS;
+            if(!level().addFreshEntity(slash))return false;
+            level().playSound(null,getX(),getY(),getZ(),SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.NEUTRAL,2F,.4F/(getRandom().nextFloat()*.4F+.8F));
+            return true;
         } else if (weapon.getItem() instanceof BladeOfEnderItem) {
             float velocityBonus = 0.0F;
             float radiusBonus = 0.0F;
@@ -1374,9 +1390,11 @@ public class PlayerMobServant extends Summoned
             slash.setMaxRadius(slash.getMaxRadius() + radiusBonus);
             slash.slash(look, 0.5D + velocityBonus);
             slash.setVoidLevel(1);
-            level().addFreshEntity(slash);
-            weaponSlashCooldown = WEAPON_SLASH_INTERVAL_TICKS;
+            if(!level().addFreshEntity(slash))return false;
+            level().playSound(null,getX(),getY(),getZ(),com.Polarice3.Goety.init.ModSounds.OBSIDIAN_CLAYMORE_SWING.get(),SoundSource.PLAYERS,2F,getVoicePitch());
+            return true;
         }
+        return false;
     }
 
     private void tickSoulRepair() {
@@ -1416,7 +1434,7 @@ public class PlayerMobServant extends Summoned
         }
     }
 
-    private static boolean canSweepWith(ItemStack weapon) {
+    static boolean canSweepWith(ItemStack weapon) {
         return !weapon.isEmpty()
                 && ((IForgeItemStack) (Object) weapon).canPerformAction(ToolActions.SWORD_SWEEP);
     }
@@ -1448,17 +1466,26 @@ public class PlayerMobServant extends Summoned
 
     public void jumpForCrit() {
         meleeTiming.takeOff();
+        servantFood.addExhaustion(.05F);
         setCombatChaseSprint(false);
         Vec3 motion = getDeltaMovement();
         setDeltaMovement(motion.x, cn.blockforge.generated.goetysupreme.ai.MeleeTiming.JUMP, motion.z);
         hasImpulse = true;
     }
 
+    public float stridePower(){return getJumpPower()+getJumpBoostPower();}
+    @Override public void jumpFromGround(){
+        super.jumpFromGround();
+        if(!level().isClientSide)servantFood.addExhaustion(isSprinting()?.2F:.05F);
+    }
+    public boolean canRunJump(){return servantFood.getFoodLevel()>6 && !eatingBite && !isUsingItem()
+            && !isCastingWand() && !isShiftKeyDown() && !isPassenger() && !isStaying() && !meleeTiming.waiting();}
+
     public void setCombatChaseSprint(boolean wantSprint) {
         if (level().isClientSide) {
             return;
         }
-        boolean active = wantSprint && !isPassenger() && !eatingBite
+        boolean active = wantSprint && !isPassenger() && !eatingBite && servantFood.getFoodLevel()>6
                 && !isCrouchGuarding() && !isDaggerSneaking();
         if (isSprinting() != active) {
             setSprinting(active);
@@ -1702,9 +1729,9 @@ public class PlayerMobServant extends Summoned
         if (level().isClientSide) {
             return;
         }
-        boolean want = isSneakCasting();
+        boolean want = isSneakCasting() || skills.saberPose() && !tactics.onCircuit() && !tactics.retreating();
         if (!eatingBite && forcedStandTicks <= 0 && target != null && target.isAlive()) {
-            if (isUsingShield() && isWithinCrouchRange(target)) {
+            if (isUsingShield() && heavyGuard(target)) {
                 want = true;
             } else if (JerotesItems.isDagger(getMainHandItem()) && !tactics.kiting()
                     && !(getNavigation() instanceof PlayerMobHazards nav && nav.escapingFire())) {
@@ -1764,6 +1791,29 @@ public class PlayerMobServant extends Summoned
             return;
         }
         super.handleEntityEvent(id);
+    }
+
+    private boolean facingAttack(LivingEntity target){
+        if(!(target instanceof Mob foe) || foe.getTarget()!=this || !foe.hasLineOfSight(this))return false;
+        if(foe instanceof net.minecraft.world.entity.monster.warden.Warden warden && (foe.getPose()==Pose.ROARING
+                || warden.getBrain().hasMemoryValue(net.minecraft.world.entity.ai.memory.MemoryModuleType.SONIC_BOOM_SOUND_DELAY)))return false;
+        return foe.isWithinMeleeAttackRange(this) || isWithinCrouchRange(foe)
+                && PlayerMobMeleeAttackGoal.gapDistanceSqr(this,foe)<=meleeAttackReachSqr();
+    }
+    private boolean heavyGuard(LivingEntity target){
+        if(!facingAttack(target) || tactics.onCircuit() || tactics.retreating())return false;
+        var damage=target.getAttribute(Attributes.ATTACK_DAMAGE);
+        return PlayerMobBattlefield.heavy(target) || dangerLevel()>=2 || damage!=null &&
+                PlayerMobArmor.estimate(this,damageSources().mobAttack(target),(float)damage.getValue())>=getMaxHealth()*.2F;
+    }
+    public boolean guardApproach(LivingEntity target){
+        if(skills.active())return false;
+        if(!canGuardWithShield(target))return false;
+        if(tactics.guardingShot())return true;
+        if(!facingAttack(target) || meleeTiming.waiting())return false;
+        if(heavyGuard(target))return true;
+        if(target.getHealth()<=getAttributeValue(Attributes.ATTACK_DAMAGE))return false;
+        return dangerLevel()>0 || target.swinging || nearbyAttackers(Math.sqrt(meleeAttackReachSqr())).size()>1;
     }
 
      public boolean canGuardWithShield(Entity target) {
@@ -2130,7 +2180,7 @@ public class PlayerMobServant extends Summoned
         if(level().isClientSide || pearlFlying() || !isAlive() || isPassenger())return false;
         stopShieldGuard();
         if(isUsingItem() && PlayerMobCombatProfile.ranged(getUseItem())) {stopUsingItem();setChargingCrossbow(false);}
-        return PlayerMobWandSpellGoal.tryBurst(this,dir,travel,source) || enderPearl.retreat(dir,travel,threat);
+        return skills.backstep(threat,dir) || PlayerMobWandSpellGoal.tryBurst(this,dir,travel,source) || enderPearl.retreat(dir,travel,threat);
     }
 
     public boolean isTrappedInHazard() {
@@ -2396,6 +2446,7 @@ public class PlayerMobServant extends Summoned
     }
 
     public void markEquipDropOnDeath(EquipmentSlot slot) {
+        if(cn.blockforge.generated.goetysupreme.util.FocusIssued.locked(getItemBySlot(slot))){setDropChance(slot,0);return;}
         if(!hasArcaneScroll())setGuaranteedDrop(slot);
         else setDropChance(slot,0.0F);
         markExternalEquipment(slot);
@@ -2445,6 +2496,7 @@ public class PlayerMobServant extends Summoned
     public boolean isUsingFood() {
         return this.food.isUsingFood();
     }
+    public void walkWhileRecovering(LivingEntity target){food.walkWhileRecovering(target);}
 
     private void keepEyesOnTargetWhileEating() {
         this.food.keepEyesOnTargetWhileEating();
@@ -2502,6 +2554,11 @@ public class PlayerMobServant extends Summoned
         return this.storage.storageRoomFor(stack);
     }
 
+    /** 只限制主动卸下已穿戴的护甲，不能拦截耐久破损、存档加载和死亡处理。 */
+    public boolean boundArmor(EquipmentSlot slot){
+        return slot.getType()==EquipmentSlot.Type.ARMOR && EnchantmentHelper.hasBindingCurse(getItemBySlot(slot));
+    }
+
     public void tryUpgradeGearFromStorage() {
         this.storage.tryUpgradeGearFromStorage();
     }
@@ -2556,7 +2613,7 @@ public class PlayerMobServant extends Summoned
     }
 
     private static boolean isNoDrop(ItemStack stack) {
-        return stack.hasTag() && stack.getTag().getBoolean(NO_DROP_TAG);
+        return cn.blockforge.generated.goetysupreme.util.FocusIssued.locked(stack) || stack.hasTag() && stack.getTag().getBoolean(NO_DROP_TAG);
     }
 
     @Override

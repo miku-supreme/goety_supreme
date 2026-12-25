@@ -133,6 +133,11 @@ final class PlayerMobServantFood {
         if (!this.mob.eatingBite && !this.isUsingFood()) {
             return;
         }
+        if(!mob.getNavigation().isDone()){
+            Vec3 next=mob.getNavigation().getPath().getNextEntityPos(mob);
+            mob.getLookControl().setLookAt(next.x,mob.getEyeY(),next.z,30,30);
+            return;
+        }
         LivingEntity target = this.mob.getTarget();
         if (target == null || !target.isAlive()
                 || !this.mob.isValidCombatTargetForGoal(target)) {
@@ -145,7 +150,10 @@ final class PlayerMobServantFood {
     private static final int FULL_HUNGRY_GAP = 10;
     private static final float STARVING_SATURATION = 2.0F;
     static final int EAT_COOLDOWN_TICKS = 100;
-    private static final double EAT_WALK_SPEED = 0.25D;
+    // 导航倍率不是移动属性，沿用普通步行导航倍率，进食时禁止疾跑。
+    private static final double EAT_WALK_SPEED = 1.0D;
+    private Vec3 lastWalk;
+    private int stalled,side;
     private static final int EAT_WALK_REPATH_TICKS = 20;
     private static final double EAT_WALK_FOLLOW_STOP_SQR = 9.0D;
 
@@ -384,19 +392,47 @@ final class PlayerMobServantFood {
             mob.eatWalkDest = null;
             return;
         }
-        if (mob.eatWalkRepath > 0) {
-            mob.eatWalkRepath--;
+        walkWhileRecovering(threat);
+    }
+
+    public void walkWhileRecovering(@Nullable LivingEntity threat){
+        if(mob.isStaying() || mob.isPassenger() || mob.level().isClientSide)return;
+        var nav=mob.getNavigation();
+        LivingEntity boss=mob.tactics.pursuingBoss();
+        if(boss!=null && (threat==null || mob.distanceToSqr(boss)<mob.distanceToSqr(threat)))threat=boss;
+        threat=mob.nearestThreat(threat,cn.blockforge.generated.goetysupreme.ai.PlayerMobWandSpellGoal.THREAT_SCAN_RADIUS);
+        boolean sprint=!mob.eatingBite && !mob.isUsingItem() && threat!=null;
+        mob.setCombatChaseSprint(sprint);
+        double pace=sprint?1.2D:EAT_WALK_SPEED;
+        nav.setSpeedModifier(pace);
+        if(side==0)side=(mob.getId()&1)==0?1:-1;
+        if(lastWalk!=null && lastWalk.subtract(mob.position()).horizontalDistanceSqr()<1.0E-4D)stalled++;else stalled=0;
+        lastWalk=mob.position();
+        boolean stuck=stalled>=Math.ceil(mob.getBbWidth()/Math.max(.05,mob.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED)));
+        if(--mob.eatWalkRepath>0 && !stuck && mob.eatWalkDest!=null && !nav.isDone())return;
+        if(stuck){side=-side;stalled=0;}
+        mob.eatWalkRepath=EAT_WALK_REPATH_TICKS;
+        Vec3 away=threat==null?Vec3.ZERO:mob.position().subtract(threat.position()).multiply(1,0,1).normalize();
+        if(away.lengthSqr()==0){
+            Vec3 dest=eatWalkDestination(null);
+            if(dest!=null)away=dest.subtract(mob.position()).multiply(1,0,1).normalize();
+            if(away.lengthSqr()==0)away=new Vec3(1,0,0);
         }
-        if (mob.eatWalkRepath > 0 && mob.eatWalkDest != null && !mob.getNavigation().isDone()) {
-            return;
+        boolean ranged=threat!=null && (boss==threat || threat instanceof net.minecraft.world.entity.monster.RangedAttackMob);
+        int[] turns=ranged?new int[]{4,3,2,-4,-3,-2,1,-1,0}:new int[]{0,1,-1,2,-2,3,-3,4,-4};
+        for(int turn:turns){
+            Vec3 dest=mob.position().add(away.yRot((float)(turn*side*Math.PI/8)).scale(6));
+            var path=nav.createPath(net.minecraft.core.BlockPos.containing(dest),0);
+            if(path==null || path.isDone() || path.getEndNode()==null)continue;
+            var end=path.getEndNode().asBlockPos();
+            Vec3 point=Vec3.atBottomCenterOf(end);
+            if(point.distanceToSqr(mob.position())<mob.getBbWidth()*mob.getBbWidth() || !mob.isWithinRestriction(end)
+                    || cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper.isDangerousLanding(mob.level(),mob,point.x,point.y,point.z))continue;
+            if(nav.moveTo(path,pace)){
+                mob.eatWalkDest=point;if(turn<0)side=-side;return;
+            }
         }
-        mob.eatWalkRepath = EAT_WALK_REPATH_TICKS;
-        mob.eatWalkDest = eatWalkDestination(threat);
-        if (mob.eatWalkDest == null) {
-            mob.getNavigation().stop();
-            return;
-        }
-        mob.getNavigation().moveTo(mob.eatWalkDest.x, mob.eatWalkDest.y, mob.eatWalkDest.z, EAT_WALK_SPEED);
+        mob.eatWalkDest=null;
     }
 
     @Nullable

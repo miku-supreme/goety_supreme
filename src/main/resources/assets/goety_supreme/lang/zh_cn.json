@@ -8,6 +8,8 @@
   "squad.goety_supreme.paused": "指挥暂停 · 下属：%s",
   "squad.goety_supreme.member": "队长：%s",
   "squad.goety_supreme.wait": "队长：%s（暂停指挥）",
+  "tooltip.goety_supreme.issued": "召唤配发装备",
+  "tooltip.goety_supreme.issued_rule": "生存模式无法取出。可直接覆盖，原配发装备将消失。",
   "entity.goety_supreme.prison_zombie": "监狱僵尸",
   "entity.goety_supreme.prison_guard": "监狱警卫",
   "subtitle.goety_supreme.prison_guard_whistle": "监狱警卫：吹哨集结",

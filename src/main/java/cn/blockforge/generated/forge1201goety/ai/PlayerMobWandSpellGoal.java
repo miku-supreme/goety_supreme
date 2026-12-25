@@ -269,6 +269,7 @@ public final class PlayerMobWandSpellGoal extends Goal {
 
     @Override
     public boolean canUse() {
+        if(mob.skills.active())return false;
         if (mob.level().isClientSide) {
             return probeCanUse("客户端", false);
         }

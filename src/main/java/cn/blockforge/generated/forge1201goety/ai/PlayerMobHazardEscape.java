@@ -3,6 +3,9 @@ package cn.blockforge.generated.goetysupreme.ai;
 import cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper;
 import cn.blockforge.generated.goetysupreme.entity.PlayerMobServant;
 import com.Polarice3.Goety.common.entities.util.FirePillar;
+import com.Polarice3.Goety.common.entities.util.CastSpellTrap;
+import com.Polarice3.Goety.common.entities.projectiles.ScatterMine;
+import com.Polarice3.Goety.common.entities.projectiles.GroundProjectile;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -31,27 +34,45 @@ final class PlayerMobHazardEscape implements FireEscapeRoute.Terrain {
         this.mob=mob;this.nav=nav;
     }
 
+    private FireEscapeRoute formation;
+    boolean hasFormation(){return formation!=null;}
+    boolean enters(Vec3 point){return formation!=null && formation.interior(point) && !formation.interior(mob.position());}
     boolean update() {
         if (checked == mob.tickCount) return !path.isEmpty();
         checked=mob.tickCount;
         if (mob.level().isClientSide || mob.isPassenger() || !mob.isAlive() || mob.isNoAi()) return reset();
         var body=mob.getBoundingBox();
-        var nearby=mob.level().getEntitiesOfClass(FirePillar.class,body.inflate(9,8,9),
-                p->p.isAlive() && !PlayerMobHazards.friendly(mob,p.getOwner()));
+        formation=null;
+        var nearby=cn.blockforge.generated.goetysupreme.entity.PlayerMobBattlefield.traps(mob.level(),body.inflate(RADIUS,8,RADIUS));
         if (nearby.isEmpty()) return reset();
         List<FireEscapeRoute.Pillar> fire=new ArrayList<>();
         Set<Integer> ids=new HashSet<>();
         Set<Integer> live=new HashSet<>();
-        for (var pillar:nearby) {
+        List<FireEscapeRoute.Pillar> groups=new ArrayList<>();
+        for (var e:nearby) {
+            if(e instanceof net.minecraft.world.entity.AreaEffectCloud)continue;
+            var owner=e instanceof CastSpellTrap t?t.getOwner():e instanceof ScatterMine mine?mine.getOwner():((GroundProjectile)e).getOwner();
+            if(PlayerMobHazards.friendly(mob,owner))continue;
+            if(!(e instanceof FirePillar pillar)){
+                AABB area=PlayerMobHazards.danger(mob,e);
+                if(owner==null || area==null || body.maxY<=area.minY || body.minY>=area.maxY)continue;
+                // 普通阵列只参与外沿判定；原有地雷等仍由非火障碍检查，不允许穿越。
+                groups.add(new FireEscapeRoute.Pillar(area,0,owner.getId(),Objects.hash(e.getType(),e.tickCount)));
+                ids.add(e.getId());continue;
+            }
             var area=pillar.getBoundingBox().inflate(0,8,0);
             if (body.maxY<=area.minY || body.minY>=area.maxY) continue;
             ids.add(pillar.getId());
             if (pillar.warmUp<=0) live.add(pillar.getId());
-            fire.add(new FireEscapeRoute.Pillar(area,pillar.warmUp));
+            fire.add(new FireEscapeRoute.Pillar(area,pillar.warmUp,owner==null?0:owner.getId(),
+                    Objects.hash(pillar.getType(),pillar.tickCount)));
         }
         Vec3 here=mob.position();
-        var field=new FireEscapeRoute(fire,mob.getBbWidth(),RADIUS);
-        if (fire.isEmpty() || field.outside(here)) return reset();
+        if(fire.isEmpty() && groups.size()<8)return reset();
+        groups.addAll(fire);
+        var field=new FireEscapeRoute(fire,mob.getBbWidth(),RADIUS,groups);
+        formation=field;
+        if (field.outside(here)) return reset();
         if (!previous.equals(ids) || !live.equals(activeFire)) {
             path.clear(); retry=0; previous=ids;activeFire=live;
         }

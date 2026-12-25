@@ -138,6 +138,7 @@ public final class HauntedArmorSummonSpell extends SupremeSummonSpell {
             SummonSap(caster, servant);
             setInitialTarget(servant, caster);
 
+            cn.blockforge.generated.goetysupreme.util.FocusIssued.issue(servant,null);
             if (level.addFreshEntity(servant)) {
                 summonAdvancement(caster, servant);
                 GoetySummonFx.play(level, servant);

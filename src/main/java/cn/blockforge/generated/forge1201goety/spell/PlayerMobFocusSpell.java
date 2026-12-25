@@ -152,6 +152,7 @@ public final class PlayerMobFocusSpell extends SupremeSummonSpell {
             buffSummon(caster, servant, potencyLevel);
             setInitialTarget(servant, caster);
 
+            cn.blockforge.generated.goetysupreme.util.FocusIssued.issue(servant,servant.getServantStorage());
             if (level.addFreshEntity(servant)) {
                 ++spawned;
                 summonAdvancement(caster, servant);

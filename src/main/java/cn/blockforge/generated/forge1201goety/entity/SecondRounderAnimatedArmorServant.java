@@ -287,7 +287,7 @@ public class SecondRounderAnimatedArmorServant extends AbstractJerotesServant im
             if (!player.getAbilities().instabuild) {
                 held.shrink(1);
             }
-            if (!old.isEmpty() && !RingServantGear.isRingGear(old) && !player.addItem(old)) {
+            if (!old.isEmpty() && !RingServantGear.isRingGear(old) && !cn.blockforge.generated.goetysupreme.util.FocusIssued.locked(old) && !player.addItem(old)) {
                 player.drop(old, false);
             }
             playSound(SoundEvents.ARMOR_EQUIP_IRON, 1.0F, 1.0F);

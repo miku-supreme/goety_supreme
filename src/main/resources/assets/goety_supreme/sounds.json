@@ -560,7 +560,7 @@
   },
   "prison_guard_whistle": {
     "subtitle": "subtitle.goety_supreme.prison_guard_whistle",
-    "sounds": ["goety_supreme:night_howl_flute"]
+    "sounds": ["goety_supreme:prison_guard_whistle"]
   },
   "night_howl_flute": {
     "subtitle": "subtitle.goety_supreme.night_howl_flute",

@@ -18,7 +18,8 @@ public final class HellfireSaberEvents {
 
     @SubscribeEvent
     public static void onLivingHurt(LivingAttackEvent event) {
-        if (!(event.getEntity() instanceof Player player)) {
+        var player=event.getEntity();
+        if (!(player instanceof Player) && !(player instanceof cn.blockforge.generated.goetysupreme.entity.PlayerMobServant)) {
             return;
         }
         if (player.level().isClientSide()) {
@@ -34,7 +35,8 @@ public final class HellfireSaberEvents {
         if (source.getEntity() == null && source.getDirectEntity() == null) {
             return;
         }
-        if (!(stack.getItem() instanceof HellfireSaberItem) || !HellfireSaberItem.isGuarding(player, stack)) {
+        if (!(stack.getItem() instanceof HellfireSaberItem) || !HellfireSaberItem.isGuarding(player, stack)
+                || !(player instanceof Player) && player.getUseItem()!=stack) {
             return;
         }
         event.setCanceled(true);

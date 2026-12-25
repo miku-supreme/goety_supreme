@@ -134,6 +134,7 @@ public final class BulwarkGuardSummonSpell extends SupremeSummonSpell {
             servant.setYRot(caster.getYRot());
             this.SummonSap(caster, servant);
             this.setTarget(caster, servant);
+            cn.blockforge.generated.goetysupreme.util.FocusIssued.issue(servant,null);
             if (level.addFreshEntity(servant)) {
                 this.uponSummon(level, caster, wandStack, servant);
                 this.summonAdvancement(caster, servant);

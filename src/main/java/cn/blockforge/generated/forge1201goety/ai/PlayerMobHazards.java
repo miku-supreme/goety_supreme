@@ -52,7 +52,7 @@ public final class PlayerMobHazards extends GroundPathNavigation {
                 || caster == self.getMasterOwner() || caster instanceof LivingEntity living && MobUtil.areAllies(living, self));
     }
 
-    private static AABB danger(PlayerMobServant self, Entity e) {
+    static AABB danger(PlayerMobServant self, Entity e) {
         if (!e.isAlive()) return null;
         // 凋灵死灵法师生成的是 FirePillar，使用狱火伤害，但并非 Hellfire 实体。
         if (e instanceof CastSpellTrap trap) {
@@ -119,8 +119,7 @@ public final class PlayerMobHazards extends GroundPathNavigation {
 
     private static List<AABB> scan(Level level, PlayerMobServant self, AABB box, boolean skipFire) {
         List<AABB> areas = new ArrayList<>();
-        for (Entity e : level.getEntities(self, box.inflate(0, 8, 0), e -> e instanceof ScatterMine || e instanceof GroundProjectile || e instanceof CastSpellTrap
-                || e instanceof AreaEffectCloud)) {
+        for (Entity e : cn.blockforge.generated.goetysupreme.entity.PlayerMobBattlefield.traps(level,box.inflate(0,8,0))) {
             if (skipFire && e instanceof FirePillar) continue;
             AABB area = danger(self, e);
             if (area != null && area.intersects(box)) areas.add(area);
@@ -175,7 +174,7 @@ public final class PlayerMobHazards extends GroundPathNavigation {
 
     public boolean crosses(Vec3 step) {
         refresh();
-        return blocked(mob.getBoundingBox(), step);
+        return escape.enters(mob.position().add(step)) || blocked(mob.getBoundingBox(), step);
     }
 
     boolean crossesOther(Vec3 step) {
@@ -229,7 +228,7 @@ public final class PlayerMobHazards extends GroundPathNavigation {
 
     boolean approachingEdge() { return stance.approachingEdge(); }
 
-    boolean safeStep(Vec3 step) {
+    public boolean safeStep(Vec3 step) {
         if (crosses(step)) return false;
         var body = mob.getBoundingBox();
         int parts = Math.max(1, (int)Math.ceil(step.length()/mob.getBbWidth()));
@@ -308,12 +307,12 @@ public final class PlayerMobHazards extends GroundPathNavigation {
             @Override public int getNeighbors(Node[] nodes, Node current) {
                 int count = super.getNeighbors(nodes, current);
                 refresh();
-                if (zones.isEmpty()) return count;
+                if (zones.isEmpty() && !escape.hasFormation()) return count;
                 int accepted = 0;
                 AABB start = mob.getDimensions(mob.getPose()).makeBoundingBox(current.x + 0.5, current.y, current.z + 0.5);
                 for (int i = 0; i < count; i++) {
                     Node n = nodes[i];
-                    if (!blocked(start, new Vec3(n.x-current.x, n.y-current.y, n.z-current.z))) nodes[accepted++] = n;
+                    if (!escape.enters(new Vec3(n.x+.5,n.y,n.z+.5)) && !blocked(start, new Vec3(n.x-current.x, n.y-current.y, n.z-current.z))) nodes[accepted++] = n;
                 }
                 return accepted;
             }

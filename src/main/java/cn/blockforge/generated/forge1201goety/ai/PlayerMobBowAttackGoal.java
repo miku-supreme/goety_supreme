@@ -144,7 +144,7 @@ public final class PlayerMobBowAttackGoal extends Goal {
             int ticksUsingItem = mob.getTicksUsingItem();
             boolean crystalBow = SakuraGearCompat.isCrystalBow(mob.getMainHandItem());
             int releaseTicks = crystalBow ? SakuraGearCompat.BOW_OVERCHARGE_TICKS : 20;
-            if (facing && ticksUsingItem >= releaseTicks) {
+            if (facing && ticksUsingItem >= releaseTicks && !cn.blockforge.generated.goetysupreme.entity.PlayerMobAttackValue.delayShot(mob,target)) {
                 if (crystalBow) {
                     mob.releaseUsingItem();
                 } else {

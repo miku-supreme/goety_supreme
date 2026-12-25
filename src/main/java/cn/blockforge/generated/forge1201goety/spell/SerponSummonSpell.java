@@ -170,6 +170,7 @@ public final class SerponSummonSpell extends SupremeSummonSpell {
             SummonSap(caster, servant);
             setInitialTarget(servant, caster);
 
+            cn.blockforge.generated.goetysupreme.util.FocusIssued.issue(servant,servant.mobInventory());
             if (level.addFreshEntity(servant)) {
                 ++spawned;
                 summonAdvancement(caster, servant);

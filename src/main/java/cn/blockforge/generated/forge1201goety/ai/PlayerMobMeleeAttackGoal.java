@@ -16,7 +16,7 @@ import cn.blockforge.generated.goetysupreme.util.ServantMineAvoidance;
 
 public class PlayerMobMeleeAttackGoal extends Goal {
 
-    static final int CAN_USE_CHECK_INTERVAL = 20;
+    public static final int CAN_USE_CHECK_INTERVAL = 20;
 
     private static final float SPACING_BACKSTEP = -0.6F;
 
@@ -124,7 +124,12 @@ public class PlayerMobMeleeAttackGoal extends Goal {
         if (canSee && mob instanceof PlayerMobServant p && p.tactics.spread() && distanceSqr > getAttackReachSqr(target)
                 && mob.getNavigation() instanceof PlayerMobHazards nav && !nav.needsStance(target)) {
             double angle=p.tactics.flank();
-            double radius=Math.sqrt(getAttackReachSqr(target));
+            double radius=Math.sqrt(getAttackReachSqr(target))+target.getBbWidth()/2;
+            if(target instanceof net.minecraft.world.entity.Mob boss && boss.getTarget()!=null && boss.getTarget()!=p
+                    && cn.blockforge.generated.goetysupreme.entity.PlayerMobBattlefield.heavy(target)){
+                Vec3 front=boss.getTarget().position().subtract(target.position());
+                angle=Math.atan2(front.z,front.x)+((p.getId()&1)==0?Math.PI/2:-Math.PI/2);
+            }
             Vec3 point=target.position().add(radius*Math.cos(angle),0,radius*Math.sin(angle));
             if (p.distanceToSqr(point)<p.distanceToSqr(target) && !nav.crosses(point.subtract(p.position()))
                     && !cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper.isDangerousLanding(p.level(),p,point.x,point.y,point.z)) detour=point;
@@ -225,7 +230,8 @@ public class PlayerMobMeleeAttackGoal extends Goal {
     public int getTicksUntilNextAttack() {
         var target=mob.getTarget();
         return Math.max(timing().remaining(mob.level().getGameTime(),getAttackInterval()),
-                target==null?0:MeleeTiming.protection(target.invulnerableTime));
+                target==null?0:mob instanceof PlayerMobServant p ? cn.blockforge.generated.goetysupreme.entity.PlayerMobAttackValue.meleeWait(p,target)
+                        :MeleeTiming.protection(target.invulnerableTime));
     }
 
     public int getAttackInterval() {

@@ -137,10 +137,9 @@ public final class PlayerMobServantRenderer
             playerModel = previewModel;
         }
         playerModel.crouching = servant.isCrouching();
-        playerModel.leftArmPose = armPose(servant.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND),
-                servant, HumanoidArm.LEFT);
-        playerModel.rightArmPose = armPose(servant.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND),
-                servant, HumanoidArm.RIGHT);
+        boolean left=servant.getMainArm()==HumanoidArm.LEFT;
+        playerModel.leftArmPose = armPose(left?servant.getMainHandItem():servant.getOffhandItem(),servant,HumanoidArm.LEFT);
+        playerModel.rightArmPose = armPose(left?servant.getOffhandItem():servant.getMainHandItem(),servant,HumanoidArm.RIGHT);
         if (skinLayersActive) {
             PlayerMobServantSkinLayers.apply(playerModel, servant, getTextureLocation(servant),
                     PlayerMobServantConfig.useSlimArms(), preview);
@@ -168,6 +167,8 @@ public final class PlayerMobServantRenderer
         if (servant.isCastingWand() && isCastingArm(servant, arm)) {
             return WAND_CAST;
         }
+        if(stack.getItem() instanceof cn.blockforge.generated.goetysupreme.item.HellfireSaberItem && servant.isUsingItem()
+                && isUsingArm(servant,arm) && stack.getUseAnimation()==net.minecraft.world.item.UseAnim.BLOCK)return ArmPose.BLOCK;
         if (stack.getItem() instanceof BowItem && servant.isUsingItem() && isUsingArm(servant, arm)) {
             return net.minecraft.client.model.HumanoidModel.ArmPose.BOW_AND_ARROW;
         }
@@ -176,8 +177,7 @@ public final class PlayerMobServantRenderer
                     ? net.minecraft.client.model.HumanoidModel.ArmPose.CROSSBOW_CHARGE
                     : net.minecraft.client.model.HumanoidModel.ArmPose.CROSSBOW_HOLD;
         }
-        if (PlayerMobServant.isTridentLike(stack)
-                && (servant.isTridentRangedEngagement() || servant.isUsingTridentAim())) {
+        if (arm==servant.getMainArm() && PlayerMobServant.isTridentLike(stack) && servant.tridentRaised()) {
             return net.minecraft.client.model.HumanoidModel.ArmPose.THROW_SPEAR;
         }
         if (stack.getItem() instanceof ShieldItem && servant.isUsingShieldAnyHand()

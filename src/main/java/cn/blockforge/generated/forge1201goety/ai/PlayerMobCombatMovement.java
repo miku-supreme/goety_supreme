@@ -21,12 +21,12 @@ final class PlayerMobCombatMovement {
 
     Vec3 choose(PlayerMobServant mob,PlayerMobHazards nav,boolean peripheral) {
         if(!mob.isEffectiveAi() || mob.isPassenger() || !mob.onGround() || mob.meleeTiming.waiting() || nav.trapped()
-                || mob.tactics.onCircuit() || mob.tactics.retreating() || mob.recoveryActive() && (mob.isUsingItem() || mob.isCastingWand())) {
+                || mob.eatingBite || mob.tactics.onCircuit() || mob.tactics.retreating() || mob.recoveryActive() && (mob.isUsingItem() || mob.isCastingWand())) {
             previous=Vec3.ZERO;return Vec3.ZERO;
         }
         LivingEntity target=mob.getTarget();
         boolean locked=target!=null && (mob.tactics.locked(target) || mob.tactics.kiting());
-        boolean orbit=target!=null && target.isAlive() && !mob.tactics.profile().caster()
+        boolean orbit=target!=null && target.isAlive() && !mob.tactics.profile().caster() && !mob.isCrouchGuarding()
                 && !mob.isCastingWand() && !mob.fleeEatActive && !mob.isStaying() && (!mob.isCommanded() || mob.getPriorityTarget()==target)
                 && mob.hasLineOfSight(target) && (locked || peripheral);
         double step=mob.getBbWidth()+mob.getDeltaMovement().horizontalDistance()+mob.getAttributeValue(Attributes.MOVEMENT_SPEED);
@@ -73,6 +73,15 @@ final class PlayerMobCombatMovement {
                 }
             }
             mob.setCombatChaseSprint(locked && !mob.isUsingItem() && !mob.eatingBite);
+        }
+        if(!orbit && target!=null && !mob.isCastingWand() && !mob.isUsingShield() && !mob.isStaying()
+                && !nav.approachingEdge() && (nav.isDone() || PlayerMobMeleeAttackGoal.gapDistanceSqr(mob,target)<=mob.meleeAttackReachSqr())){
+            Vec3 lane=cn.blockforge.generated.goetysupreme.entity.PlayerMobBattlefield.evadeLane(mob,target);
+            if(lane.lengthSqr()>0 && nav.safeStep(lane.scale(step)))desired=lane;
+        }
+        if(!mob.isCastingWand() && !mob.isCrouchGuarding() && !boundary){
+            Vec3 impact=cn.blockforge.generated.goetysupreme.entity.PlayerMobBattlefield.avoidImpact(mob,target);
+            if(impact.lengthSqr()>0 && nav.safeStep(impact.scale(step)))desired=impact;
         }
         Vec3 correction=dodge.movement(mob,nav);
         if(correction.lengthSqr()>0)desired=correction;

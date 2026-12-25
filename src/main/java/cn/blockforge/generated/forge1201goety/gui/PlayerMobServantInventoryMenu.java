@@ -277,7 +277,7 @@ public final class PlayerMobServantInventoryMenu extends AbstractContainerMenu {
         if(page!=0 || index<0 || index>=slots.size())return ItemStack.EMPTY;
         ItemStack result = ItemStack.EMPTY;
         Slot slot = slots.get(index);
-        if (!slot.hasItem()) {
+        if (!slot.hasItem() || !slot.mayPickup(player) || !player.isCreative() && cn.blockforge.generated.goetysupreme.util.FocusIssued.locked(slot.getItem())) {
             return result;
         }
         ItemStack stack = slot.getItem();
@@ -380,12 +380,12 @@ public final class PlayerMobServantInventoryMenu extends AbstractContainerMenu {
 
         @Override
         public boolean mayPlace(ItemStack stack) {
-            return allowed.test(stack);
+            return allowed.test(stack) && mayPickup(playerInventory.player);
         }
 
         @Override
         public boolean mayPickup(Player player) {
-            return true;
+            return player.isCreative() || !servant.boundArmor(equipmentSlot);
         }
 
         @Override

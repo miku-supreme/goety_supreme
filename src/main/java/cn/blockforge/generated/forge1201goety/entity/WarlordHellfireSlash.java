@@ -291,12 +291,13 @@ public class WarlordHellfireSlash extends Projectile {
             this.homingLost = true;
             if (this.shooter instanceof AbstractWitherWarlord warlord) {
                 warlord.applyHellfireSlashDamage(living);
-            } else if (this.shooter instanceof Player player) {
+            } else if (this.shooter instanceof Player || this.shooter instanceof PlayerMobServant) {
+                LivingEntity player=this.shooter;
                 float damage = this.fixedDamage > 0.0F
                         ? this.fixedDamage
                         : (float) player.getAttributeValue(
                                 net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) * 1.25F;
-                living.hurt(this.damageSources().playerAttack(player), damage);
+                living.hurt(player instanceof Player p?this.damageSources().playerAttack(p):this.damageSources().mobAttack(player), damage);
             } else if (this.shooter != null) {
                 living.hurt(this.damageSources().mobAttack(this.shooter), DAMAGE);
             } else {

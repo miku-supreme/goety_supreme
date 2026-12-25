@@ -6,7 +6,11 @@ import net.minecraft.world.phys.Vec3;
 
 /** 仅供紧急撤离使用。按穿火风险、拥挤程度、路长依次择路，不修改常规寻路代价。 */
 final class FireEscapeRoute {
-    record Pillar(AABB damage, int warmUp) {}
+    record Pillar(AABB damage, int warmUp, int source, int born) {
+        Pillar(AABB box,int delay){this(box,delay,0,0);}
+    }
+    private record Formation(int source,int born) {}
+    private final List<List<Vec3>> rims=new ArrayList<>();
     record Route(List<Vec3> points, double exposure) {}
     interface Terrain {
         boolean pass(Vec3 from, Vec3 to);
@@ -28,9 +32,43 @@ final class FireEscapeRoute {
     private final double radius;
 
     FireEscapeRoute(List<Pillar> fire, double width, double radius) {
+        this(fire,width,radius,fire);
+    }
+    FireEscapeRoute(List<Pillar> fire, double width, double radius,List<Pillar> formations) {
         this.fire = fire;
         this.width = width;
         this.radius = radius;
+        Map<Formation,List<Vec3>> groups=new HashMap<>();
+        for(var f:formations) if(f.source!=0)groups.computeIfAbsent(new Formation(f.source,f.born),k->new ArrayList<>()).add(f.damage.getCenter());
+        for(var points:groups.values()) {
+            // 同一施法者同一批次，至少八向，排除孤立陷阱和直线火墙。
+            if(points.size()<8)continue;
+            var sorted=points.stream().sorted(Comparator.comparingDouble((Vec3 p)->p.x).thenComparingDouble(p->p.z)).toList();
+            List<Vec3> hull=new ArrayList<>();
+            for(int pass=0;pass<2;pass++){
+                int start=hull.size();
+                for(int i=0;i<sorted.size();i++){
+                    Vec3 p=sorted.get(pass==0?i:sorted.size()-1-i);
+                    while(hull.size()>=start+2 && cross(hull.get(hull.size()-2),hull.get(hull.size()-1),p)<=0)hull.remove(hull.size()-1);
+                    hull.add(p);
+                }
+                hull.remove(hull.size()-1);
+            }
+            if(hull.size()>=8)rims.add(hull);
+        }
+    }
+
+    private static double cross(Vec3 a,Vec3 b,Vec3 p){return (b.x-a.x)*(p.z-a.z)-(b.z-a.z)*(p.x-a.x);}
+    boolean interior(Vec3 p){
+        outer:for(var rim:rims){
+            Vec3 a=rim.get(rim.size()-1);
+            for(Vec3 b:rim){
+                if(cross(a,b,p)<-width*Math.hypot(b.x-a.x,b.z-a.z))continue outer;
+                a=b;
+            }
+            return true;
+        }
+        return false;
     }
 
     private static boolean inside(AABB box, Vec3 p, double margin) {
@@ -47,9 +85,9 @@ final class FireEscapeRoute {
         return false;
     }
 
-    // 只要有一条通往外面的无火射线就不判作包围；检查整段，不能停在双圈之间。
+    // 缺口可以走，但穿过最外层并留出一身宽才算已经撤离。
     boolean outside(Vec3 p) {
-        if (near(p)) return false;
+        if (near(p) || interior(p)) return false;
         for (int i=0;i<16;i++) {
             double angle = i * Math.PI / 8;
             Vec3 end = p.add(radius*Math.cos(angle),0,radius*Math.sin(angle));
@@ -63,7 +101,7 @@ final class FireEscapeRoute {
     }
 
     Route find(Vec3 start, double speed, int seed, Terrain terrain) {
-        if (fire.isEmpty() || speed <= 0 || outside(start)) return null;
+        if (speed <= 0 || outside(start)) return null;
         PriorityQueue<Step> todo = new PriorityQueue<>();
         Map<Cell,Step> best = new HashMap<>();
         Step first = new Step(new Cell(0,0),start,null,0,0,0);

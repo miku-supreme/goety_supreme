@@ -888,7 +888,7 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
         if(!level().isClientSide)for(EquipmentSlot slot:EquipmentSlot.values())markIssued(getItemBySlot(slot));
     }
     private boolean returnable(ItemStack stack){
-        return !stack.isEmpty() && !RingServantGear.isRingGear(stack)
+        return !stack.isEmpty() && !RingServantGear.isRingGear(stack) && !cn.blockforge.generated.goetysupreme.util.FocusIssued.locked(stack)
                 && !(stack.hasTag() && stack.getTag().hasUUID(ISSUED) && getUUID().equals(stack.getTag().getUUID(ISSUED)));
     }
     public void onExecuted(Player player) {
@@ -1064,7 +1064,7 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
             if (!player.getAbilities().instabuild) {
                 held.shrink(1);
             }
-            if (!old.isEmpty() && !RingServantGear.isRingGear(old) && !player.addItem(old)) {
+            if (!old.isEmpty() && !RingServantGear.isRingGear(old) && !cn.blockforge.generated.goetysupreme.util.FocusIssued.locked(old) && !player.addItem(old)) {
                 player.drop(old, false);
             }
             playSound(SoundEvents.ARMOR_EQUIP_GENERIC, 1.0F, 1.0F);

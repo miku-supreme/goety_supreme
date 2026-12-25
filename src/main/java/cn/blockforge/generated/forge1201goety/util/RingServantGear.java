@@ -337,7 +337,7 @@ public final class RingServantGear {
         if (player == null || previous == null || previous.isEmpty()) {
             return;
         }
-        if (isRingGear(previous)) {
+        if (isRingGear(previous) || FocusIssued.locked(previous)) {
             return;
         }
         if (previousDropChance > 0.0F) {

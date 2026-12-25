@@ -728,6 +728,11 @@ public abstract class AbstractWitherWarlord extends Summoned
                 || this.isBlazingLocked();
     }
 
+    int remainingHitProtection(){
+        if(isBlazingLocked())return Integer.MAX_VALUE;
+        return inBlockSkill()?0:Math.max(warlordHurtCooldown,burstInvulnTicks);
+    }
+
     private boolean isBlazingLocked() {
         return this.getSkill() == SKILL_BLAZING;
     }

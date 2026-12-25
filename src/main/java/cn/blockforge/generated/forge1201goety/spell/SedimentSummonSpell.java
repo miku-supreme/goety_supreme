@@ -196,6 +196,7 @@ public class SedimentSummonSpell extends SupremeSummonSpell {
             buffSummon(caster, servant, potencyLevel);
             setInitialTarget(servant, caster);
 
+            cn.blockforge.generated.goetysupreme.util.FocusIssued.issue(servant,servant instanceof cn.blockforge.generated.goetysupreme.entity.AbstractJvillageInventoryServant inv?inv.mobInventory():null);
             if (level.addFreshEntity(servant)) {
                 ++spawned;
                 summonAdvancement(caster, servant);

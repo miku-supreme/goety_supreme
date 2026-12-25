@@ -113,7 +113,7 @@ public final class PrisonGuardModel extends HierarchicalModel<PrisonGuard> {
             new Keyframe(2.25F,KeyframeAnimations.posVec(-0.0F, 0.0F, 0.0F),AnimationChannel.Interpolations.CATMULLROM)))
         .build();
     // 闲置
-    private static final AnimationDefinition A1=AnimationDefinition.Builder.withLength(3F).looping()
+    private static final AnimationDefinition A1=AnimationDefinition.Builder.withLength(3F)
         .addAnimation("head",new AnimationChannel(AnimationChannel.Targets.ROTATION,
             new Keyframe(0F,KeyframeAnimations.degreeVec(2.5F, -12.5F, 0.0F),AnimationChannel.Interpolations.CATMULLROM),
             new Keyframe(0.25F,KeyframeAnimations.degreeVec(2.4784F, -10.0024F, 0.1107F),AnimationChannel.Interpolations.CATMULLROM),
@@ -552,8 +552,13 @@ public final class PrisonGuardModel extends HierarchicalModel<PrisonGuard> {
         if(mob.whistleAnimationState.isStarted())animate(mob.whistleAnimationState,A5,age);
         else if(mob.attackAnimationState.isStarted())animate(mob.attackAnimationState,A4,age);
         else {
-            AnimationDefinition clip=amount>0.01F?(mob.hasCombatTarget()?A3:A2):(mob.hasCombatTarget()?A0:A1);
-            KeyframeAnimations.animate(this,clip,(long)(age*50),1,new org.joml.Vector3f());
+            if(mob.isMoving()){
+                KeyframeAnimations.animate(this,mob.hasCombatTarget()?A3:A2,(long)(age*50),1,new org.joml.Vector3f());
+            }else if(!mob.hasCombatTarget() && mob.lookAroundAnimation.isStarted()){
+                animate(mob.lookAroundAnimation,A1,age);
+            }else{
+                animate(mob.idleAnimation,A0,age);
+            }
             var head=getAnyDescendantWithName("head").orElseThrow();
             head.yRot+=yaw*net.minecraft.util.Mth.DEG_TO_RAD;
             head.xRot+=pitch*net.minecraft.util.Mth.DEG_TO_RAD;

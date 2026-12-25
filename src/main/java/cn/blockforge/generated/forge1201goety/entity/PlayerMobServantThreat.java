@@ -115,7 +115,12 @@ final class PlayerMobServantThreat {
     }
 
     public boolean isUnderFocusFire() {
-        return danger()>=2;
+        return danger()>=2 || controlEmergency();
+    }
+
+    private boolean controlEmergency(){
+        return PlayerMobAttackValue.controlled(mob) && mob.tactics.pursuingBoss()!=null
+                && (danger()>=1 || mob.recoveryActive()) && mob.tactics.pursuingBoss().hasLineOfSight(mob);
     }
 
     public boolean isUnderPanicEscape() {

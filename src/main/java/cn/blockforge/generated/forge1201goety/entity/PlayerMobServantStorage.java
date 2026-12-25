@@ -172,6 +172,7 @@ final class PlayerMobServantStorage {
             return;
         }
         for (EquipmentSlot slot : ARMOR_SLOTS) {
+            if(mob.boundArmor(slot))continue;
             if (slot == EquipmentSlot.HEAD && isHeadBannerLocked()) {
                 // 头上戴着旗帜时不允许背包里的头盔把它顶掉。
                 continue;
@@ -192,7 +193,7 @@ final class PlayerMobServantStorage {
             if (best < 0) {
                 continue;
             }
-            swapStorageWithEquipment(best, slot);
+            swapStorageWithEquipment(best, slot,true);
         }
         upgradeWeaponFromStorage();
         equipShieldFromStorage();
@@ -255,10 +256,14 @@ final class PlayerMobServantStorage {
                 && bestScore <= PlayerMobServantGoals.PlayerMobPickupGoal.weaponScore(held) + 0.01D) {
             return;
         }
-        swapStorageWithEquipment(best, EquipmentSlot.MAINHAND);
+        swapStorageWithEquipment(best, EquipmentSlot.MAINHAND,true);
     }
 
     void swapStorageWithEquipment(int storageIndex, EquipmentSlot slot) {
+        swapStorageWithEquipment(storageIndex,slot,false);
+    }
+    private void swapStorageWithEquipment(int storageIndex,EquipmentSlot slot,boolean upgrade){
+        if(mob.boundArmor(slot))return;
         ItemStack stored = mob.servantStorage.getItem(storageIndex);
         if (stored.isEmpty()) {
             return;
@@ -267,7 +272,8 @@ final class PlayerMobServantStorage {
         ItemStack previous = mob.getItemBySlot(slot);
         mob.setItemSlot(slot, moved);
         mob.markEquipDropOnDeath(slot);
-        if (!previous.isEmpty() && !RingServantGear.isRingGear(previous)) {
+        if (!previous.isEmpty() && (!RingServantGear.isRingGear(previous) || !upgrade && cn.blockforge.generated.goetysupreme.util.FocusIssued.locked(previous))
+                && !(upgrade && cn.blockforge.generated.goetysupreme.util.FocusIssued.locked(previous))) {
             mob.servantStorage.setItem(storageIndex, previous);
         }
         Equipable equipable = Equipable.get(moved);
@@ -276,6 +282,7 @@ final class PlayerMobServantStorage {
     }
 
     void swapEquipmentWithStorage(EquipmentSlot slot, int storageIndex) {
+        if(mob.boundArmor(slot))return;
         ItemStack held = mob.getItemBySlot(slot).copy();
         ItemStack stored = mob.servantStorage.getItem(storageIndex).copy();
         mob.setItemSlot(slot, stored);

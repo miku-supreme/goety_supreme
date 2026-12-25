@@ -36,9 +36,9 @@ final class PlayerMobSquadTactics {
         var book=SquadBook.get(level);
         var flag=roster(book,self);
         double range=self.getAttributeValue(Attributes.FOLLOW_RANGE);
-        boolean raid=cn.blockforge.generated.goetysupreme.util.RagingStarSupport.isBossLike(target);
+        boolean raid=PlayerMobBattlefield.leader(target);
         // 用同一个主目标建立战斗圈，避免分处首领两侧的队友各自数出不同的人数。
-        var nearby=level.getEntitiesOfClass(Mob.class,target.getBoundingBox().inflate(range),Mob::isAlive);
+        var nearby=PlayerMobBattlefield.around(level,target,range);
         List<PlayerMobServant> team=new ArrayList<>();
         Set<LivingEntity> friends=new HashSet<>();
         friends.add(self);
@@ -50,9 +50,9 @@ final class PlayerMobSquadTactics {
             for(var id:ids)if(level.getEntity(id) instanceof Mob m && m.isAlive())candidates.add(m);
         }
         for(Mob ally:candidates) {
-            if(ally==self || !sameOwner(self,ally) || roster(book,ally)!=flag)continue;
+            if(ally==self || !ally.isAlive() || !sameOwner(self,ally) || roster(book,ally)!=flag)continue;
             if(ally.distanceToSqr(target)>range*range && !(ally instanceof PlayerMobServant p && p.tactics.fighting(target) && p.tactics.kiting()))continue;
-            if(ally instanceof PlayerMobServant p && p.tactics.otherBattle(target))continue;
+            if(ally instanceof PlayerMobServant p && (p.tactics.regrouping() || p.tactics.otherBattle(target)))continue;
             if(ally.getTarget()!=null && ally.getTarget().isAlive() && (ally.getTarget()==target
                     || ally.getTarget().distanceToSqr(target)<=16*16 && !cn.blockforge.generated.goetysupreme.util.RagingStarSupport.isBossLike(ally.getTarget()))
                     || ally instanceof PlayerMobServant p && p.tactics.fighting(target)) friends.add(ally);
@@ -74,7 +74,8 @@ final class PlayerMobSquadTactics {
                 || e.distanceToSqr(target)<36 && MobUtil.isOwnedTargetable(self,e))) enemies++;
         // 四人才能建立战斗组；同一场战斗减员时延续，独自作战时不能只跑不打。
         boolean established=team.stream().anyMatch(p->p.tactics.fighting(target));
-        LivingEntity boss=(friends.size()>=4 || (flag!=null || established) && friends.size()>1) && raid ? target : null;
+        var owner=raid?PlayerMobBattlefield.participant(self,target):null;
+        LivingEntity boss=(friends.size()>=4 || (flag!=null || established || owner!=null) && friends.size()>1) && raid ? target : null;
         for(var p:team)p.tactics.trackBoss(boss);
         fighters.removeIf(p->p.tactics.kiting());
         int slots=demand(boss==null?friends.size():Math.max(4,friends.size()),enemies,fighters.size(),existing,area);
@@ -93,6 +94,7 @@ final class PlayerMobSquadTactics {
                 if(p.tactics.kiting() || p.tactics.recovering() || p.isStaying() || p.isPassenger()
                         || p.distanceToSqr(target)>range*range || p.getPriorityTarget()!=null && p.getPriorityTarget()!=target)continue;
                 sum=sum.add(p.position());count++;
+                if(target instanceof Mob m && m.getTarget()==p && PlayerMobBattlefield.heavy(target) && team.size()>1)continue;
                 if(p.tactics.profile().caster())continue;
                 if(main==null || betterStriker(p,main,target))main=p;
             }
@@ -101,6 +103,7 @@ final class PlayerMobSquadTactics {
                 if(!main.tactics.profile().ranged())slots=cleaners;
             }
         }
+        if(owner!=null && target instanceof Mob m && m.getTarget()!=owner){sum=sum.add(owner.position());count++;}
         Vec3 center=count==0?target.position():sum.scale(1D/count);
         for(int i=0;i<team.size();i++) {
             var p=team.get(i);int rank=fighters.indexOf(p);
