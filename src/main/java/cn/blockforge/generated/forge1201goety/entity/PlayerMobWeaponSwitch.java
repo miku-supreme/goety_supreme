@@ -1,5 +1,6 @@
 package cn.blockforge.generated.goetysupreme.entity;
 
+import cn.blockforge.generated.goetysupreme.entity.BattleTrace;
 import java.util.Objects;
 import cn.blockforge.generated.goetysupreme.util.PlayerMobServantGoals;
 import net.minecraft.nbt.CompoundTag;
@@ -85,6 +86,7 @@ final class PlayerMobWeaponSwitch {
         if(valid && !kite && !immune && mob.skills.range(held)>0 && Math.sqrt(gap)<=mob.skills.range(held)
                 && mob.getSensing().hasLineOfSight(target) && stowedSlot<0)return;
         boolean front = kite || immune || valid && !cover && !pressure && mob.tactics.front();
+        if(BattleTrace.enabled(mob))BattleTrace.note(mob,"换装",Double.isFinite(gap)?gap:-1,kite,immune,cover,pressure,striker,front,stowedSlot,waveLoan,bossLoan);
         boolean close = front || valid && !cover && gap <= ENGAGE_RANGE * ENGAGE_RANGE
                 && mob.getSensing().hasLineOfSight(target);
         boolean crowd = !striker && close && !held.is(ItemTags.SWORDS) && (held.is(ItemTags.AXES) || ranged(held))

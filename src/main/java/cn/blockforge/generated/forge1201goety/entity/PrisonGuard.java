@@ -34,6 +34,8 @@ public final class PrisonGuard extends Summoned {
     public final AnimationState attackAnimationState=new AnimationState(),whistleAnimationState=new AnimationState();
     public final AnimationState idleAnimation=new AnimationState(),lookAroundAnimation=new AnimationState();
     private int neutralTicks,lookAroundTicks;
+    private int combatWalk,oldCombatWalk;
+    public float combatBlend(float partial){return net.minecraft.util.Mth.lerp(partial,(float)oldCombatWalk,(float)combatWalk)/10F;}
     private int cooldown,elapsed;
     private BlockPos prison;
     private String dimension="";
@@ -47,6 +49,17 @@ public final class PrisonGuard extends Summoned {
         playSound(com.Polarice3.Goety.init.ModSounds.PLATE.get(),getSoundVolume(),getVoicePitch());
     }
     @Override protected SoundEvent getDeathSound(){return SoundEvents.VINDICATOR_DEATH;}
+    @Override public void die(DamageSource cause){
+        boolean first=!dead && !level().isClientSide;
+        super.die(cause);
+        if(!first || !dead)return;
+        // 暗卫死亡的金属三层，保留卫道士原声，排除碎土。
+        playSound(com.Polarice3.Goety.init.ModSounds.DOUBLE_AXE_IMPACT_SHING.get(),1.5F*.5F*(getRandom().nextIntBetweenInclusive(5,10)*.1F),
+                (getRandom().nextBoolean()?.65F:.6F)*(getRandom().nextIntBetweenInclusive(5,7)*.1F));
+        playSound(com.Polarice3.Goety.init.ModSounds.HAMMER_SHIMMER_IMPACT_FOUR.get(),1.5F*.4F*(getRandom().nextIntBetweenInclusive(5,10)*.1F),
+                (getRandom().nextBoolean()?.65F:.6F)*(getRandom().nextIntBetweenInclusive(5,7)*.1F));
+        playSound(com.Polarice3.Goety.init.ModSounds.PLATE_DROP.get(),getSoundVolume(),getVoicePitch());
+    }
     @Override protected void playStepSound(BlockPos pos,BlockState state){
         playSound(com.Polarice3.Goety.init.ModSounds.BLACKGUARD_STEP.get(),0.15F,1.0F);
     }
@@ -82,6 +95,8 @@ public final class PrisonGuard extends Summoned {
     public boolean hasCombatTarget(){return isAggressive();}
     // 与盾卫相同，每轮普通待机结束才判一次；警卫原片长分别是 2.25 秒和 3 秒。
     private void tickIdleAnimations(){
+        oldCombatWalk=combatWalk;
+        combatWalk=hasCombatTarget()?Math.min(10,combatWalk+1):Math.max(0,combatWalk-1);
         boolean still=isAlive() && entityData.get(ACTION)==0 && !isMoving();
         if(!still || hasCombatTarget() || isStaying() || isPassenger()){
             neutralTicks=lookAroundTicks=0;
@@ -91,7 +106,7 @@ public final class PrisonGuard extends Summoned {
             neutralTicks=0;
             if(getRandom().nextInt(10)==0)lookAroundTicks=60;
         }
-        idleAnimation.animateWhen(still && lookAroundTicks==0,tickCount);
+        idleAnimation.animateWhen(isAlive() && lookAroundTicks==0,tickCount);
         lookAroundAnimation.animateWhen(still && lookAroundTicks>0,tickCount);
     }
     public void bindMobilePrison(BlockPos anchor){prison=anchor.immutable();dimension=level().dimension().location().toString();}

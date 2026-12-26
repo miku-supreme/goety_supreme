@@ -1,5 +1,6 @@
 package cn.blockforge.generated.goetysupreme.ai;
 
+import cn.blockforge.generated.goetysupreme.entity.BattleTrace;
 import cn.blockforge.generated.goetysupreme.entity.*;
 import cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper;
 import net.minecraft.core.BlockPos;
@@ -11,6 +12,39 @@ import net.minecraftforge.common.ForgeMod;
 /** 只读导航意图；不写目标、不改变路线。 */
 final class PlayerMobStride {
     private int nextHop,airborneUntil;
+    private int left,requested=-1,series,mode,requestedMode;
+    private Vec3 heading=Vec3.ZERO,requestedDir=Vec3.ZERO;
+    private Entity objective,requestedTarget;
+    private boolean landed;
+    private void interrupt(PlayerMobServant mob){
+        if(left>0)if(BattleTrace.enabled(mob))BattleTrace.event(mob,"连跳中断",series,left,mode,mob.horizontalCollision,mob.isSprinting(),mob.isUsingItem(),BattleTrace.caller());
+        if(left>0)nextHop=mob.tickCount+(mode==1?40:PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL);
+        left=0;mode=0;objective=requestedTarget=null;heading=Vec3.ZERO;
+    }
+    void update(PlayerMobServant mob){
+        if(requested!=mob.tickCount){requested=-1;requestedTarget=null;}
+        if(left==0)return;
+        if(objective==null || !mob.canRunJump() || !mob.isSprinting() || mob.tactics.retreating() || mob.tactics.onCircuit()
+                || mob.skills.active() || mob.isInWater() || mob.horizontalCollision || mob.onClimbable() || mob.isInLava()
+                || (mode==1?mob.getTrueOwner()!=objective || !mob.catchingOwner():mob.getTarget()!=objective || !objective.isAlive()
+                || PlayerMobMeleeAttackGoal.gapDistanceSqr(mob,objective)<=mob.meleeAttackReachSqr())){interrupt(mob);return;}
+        if(mob.onGround()){
+            if(landed){interrupt(mob);return;}
+            landed=true;airborneUntil=mob.tickCount;
+        }
+    }
+    void launched(PlayerMobServant mob){
+        if(requested!=mob.tickCount || requestedMode==0 || !mob.isSprinting()){interrupt(mob);return;}
+        requested=-1;landed=false;
+        if(left==0){
+            // 独立交替三、四跳；错开不同成员，避免额外消耗战斗随机序列。
+            left=3+((mob.getId()+series++)&1);mode=requestedMode;objective=requestedTarget;
+        }
+        heading=requestedDir;
+        if(BattleTrace.enabled(mob))BattleTrace.event(mob,"连跳",series,mode,left-1,airborneUntil);
+        if(--left==0){nextHop=airborneUntil+(mode==1?40:PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL);objective=null;}
+        else nextHop=mob.tickCount;
+    }
     private boolean lowShot;
     void avoidLow(){lowShot=true;}
     boolean consideringJump(){return lowShot;}
@@ -26,72 +60,88 @@ final class PlayerMobStride {
     void step(PlayerMobServant mob,PlayerMobHazards nav,Vec3 forward){
         boolean dodge=lowShot;lowShot=false;
         if(mob.skills.active() || !mob.canRunJump() || mob.isInWater() || mob.onClimbable() || mob.isNoGravity() || mob.isInLava()
-                || nav.trapped() || nav.escapingFire() || mob.pearlFlying() || mob.isUnderPanicEscape())return;
+                || nav.trapped() || nav.escapingFire() || mob.pearlFlying() || mob.isUnderPanicEscape()){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"未跳分支行",61);return;}
         Vec3 dir=forward.multiply(1,0,1).normalize();
-        if(dir.lengthSqr()==0)return;
+        if(dir.lengthSqr()==0){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"未跳分支行",63);return;}
         if((mob.tactics.onCircuit() || mob.fleeEatActive && mob.dangerLevel()==0) && !dodge)passBy(mob,dir);
         if(!mob.onGround() || mob.tickCount<airborneUntil || mob.isUsingItem() && (!mob.isUsingShield() || !mob.isSprinting()
-                || mob.getTarget()!=null && mob.braceForHit(mob.getTarget())))return;
+                || mob.getTarget()!=null && mob.braceForHit(mob.getTarget()))){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"未跳分支行",66);return;}
         var path=nav.getPath();
-        if(!dodge && (path==null || path.isDone()))return;
+        if(!dodge && (path==null || path.isDone())){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"未跳分支行",68);return;}
         double g=mob.getAttributeValue(ForgeMod.ENTITY_GRAVITY.get());
         double launch=mob.stridePower();
-        double speed=Math.max(mob.getDeltaMovement().horizontalDistance(),mob.getAttributeValue(Attributes.MOVEMENT_SPEED));
-        if(speed<=0 || g<=0 || launch<=0)return;
+        double speed=mob.getDeltaMovement().horizontalDistance();
+        if(dodge)speed=Math.max(speed,mob.getAttributeValue(Attributes.MOVEMENT_SPEED));
+        if(speed<=0 || g<=0 || launch<=0){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"未跳分支行",73);return;}
         boolean follow=mob.catchingOwner();
         boolean chase=mob.isSprinting() || mob.tactics.onCircuit() || mob.tactics.retreating();
+        if(left>0 && heading.dot(dir)<.5){interrupt(mob);if(!dodge){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"未跳分支行",76);return;}}
         double rise=0,edge=Double.POSITIVE_INFINITY;
         if(path!=null && !path.isDone()){
             for(int i=path.getNextNodeIndex();i<path.getNodeCount();i++){
                 Vec3 delta=path.getEntityPosAtNode(mob,i).subtract(mob.position());
                 if(delta.horizontalDistance()>speed*20)break;
                 if(delta.y>mob.maxUpStep()){
-                    if(delta.y>1 || delta.dot(dir)<=0)return;
+                    if(delta.y>1 || delta.dot(dir)<=0){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"未跳分支行",83);return;}
                     edge=delta.dot(dir)-.5-mob.getBbWidth()/2;rise=delta.y;break;
                 }
-                if(delta.y<0)return;
+                if(delta.y<0){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"未跳分支行",86);return;}
             }
         }
         int ticks=flight(launch,g,rise);
-        if(ticks==0)return;
+        if(ticks==0){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"未跳分支行",90);return;}
         if(rise>0){
             double h=0,v=launch;int up=0;
             while(h<rise && v>0){h+=v;v=(v-g)*.98F;up++;}
-            if(h<rise || edge>speed*(up+1))return;
+            if(h<rise || edge>speed*(up+1)){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"未跳分支行",94);return;}
         }else if(!dodge){
-            if(mob.tickCount<nextHop || !chase && !follow || mob.recoveryActive() && !mob.tactics.retreating())return;
-            if(follow && mob.distanceToSqr(mob.getTrueOwner())<=PlayerMobWandSpellGoal.THREAT_SCAN_RADIUS*PlayerMobWandSpellGoal.THREAT_SCAN_RADIUS)return;
+            if(mob.tickCount<nextHop || !chase && !follow || mob.recoveryActive() && !mob.tactics.retreating()){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"未跳分支行",96);return;}
+            if(follow && left==0 && mob.distanceToSqr(mob.getTrueOwner())<=PlayerMobWandSpellGoal.THREAT_SCAN_RADIUS*PlayerMobWandSpellGoal.THREAT_SCAN_RADIUS){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"未跳分支行",97);return;}
             Vec3 dest=path.getEndNode()==null?mob.position():Vec3.atBottomCenterOf(path.getEndNode().asBlockPos());
-            if(dest.subtract(mob.position()).dot(dir)<speed*ticks && !mob.tactics.onCircuit())return;
+            if(dest.subtract(mob.position()).dot(dir)<=0 && !mob.tactics.onCircuit()){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"未跳分支行",99);return;}
             if(mob.getTarget()!=null && !mob.tactics.retreating() && !mob.tactics.onCircuit()
-                    && PlayerMobMeleeAttackGoal.gapDistanceSqr(mob,mob.getTarget())<=mob.meleeAttackReachSqr())return;
+                    && PlayerMobMeleeAttackGoal.gapDistanceSqr(mob,mob.getTarget())<=mob.meleeAttackReachSqr()){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"未跳分支行",101);return;}
         }
-        if(mob.getDeltaMovement().multiply(1,0,1).normalize().dot(dir)<.5 && !dodge)return;
+        if(mob.getDeltaMovement().multiply(1,0,1).normalize().dot(dir)<.5 && !dodge){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"未跳分支行",103);return;}
         // 原版 jumpFromGround 只按身体朝向加一次水平冲量；这里仅预测，不写入速度。
         Vec3 facing=Vec3.directionFromRotation(0,mob.getYRot());
-        if(!dodge && facing.dot(dir)<.5)return;
+        if(!dodge && facing.dot(dir)<.5){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"未跳分支行",106);return;}
         Vec3 planar=mob.getDeltaMovement().multiply(1,0,1);
+        float friction=mob.strideFriction();
+        if(!(friction>0)){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"未跳分支行",109);return;}
+        double input=Math.min(1,mob.getSpeed()*.98F);
+        double impulse=mob.getSpeed()*.21600002F/(friction*friction*friction)*input;
+        // 起步时方向可以已对准但还没有助跑速度。台阶贴墙时交给原版自动跨步。
+        if(!dodge && (mob.horizontalCollision || left==0 && planar.dot(dir)<impulse*friction*.91F)){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"未跳分支行",113);return;}
         if(follow || chase)planar=planar.add(facing.scale(.2F));
         Vec3 travel=Vec3.ZERO;
         double h=0,v=launch;
         for(int t=1;t<=ticks;t++){
             h+=v;v=(v-g)*.98F;
+            planar=planar.add(dir.scale(t==1?impulse:.02F*input));
             travel=travel.add(planar);
-            planar=planar.scale(.91F).add(dir.scale(.02F));
+            planar=planar.scale(t==1?friction*.91F:.91F);
             Vec3 delta=travel.add(0,Math.max(t==ticks?rise:0,h),0);
             var box=mob.getBoundingBox().move(delta);
-            if(!mob.level().hasChunkAt(BlockPos.containing(box.getCenter())) || !mob.level().noCollision(mob,box) || nav.unsafe(box))return;
+            if(!mob.level().hasChunkAt(BlockPos.containing(box.getCenter())) || !mob.level().noCollision(mob,box) || nav.unsafe(box)){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"未跳分支行",124);return;}
         }
         Vec3 end=mob.position().add(travel).add(0,rise,0);
+        if(!dodge && rise>0 && travel.dot(dir)<=edge+mob.getBbWidth()/2){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"未跳分支行",127);return;}
+        if(!dodge && rise==0 && !mob.tactics.onCircuit() && path.getEndNode()!=null
+                && Vec3.atBottomCenterOf(path.getEndNode().asBlockPos()).subtract(end).dot(dir)<0){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"未跳分支行",129);return;}
+        if(follow && end.distanceToSqr(mob.getTrueOwner().position())<4){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"未跳分支行",130);return;}
         BlockPos pos=BlockPos.containing(end);
         if(!mob.level().loadedAndEntityCanStandOn(pos.below(),mob) || !mob.isWithinRestriction(pos)
                 || !mob.level().getWorldBorder().isWithinBounds(pos) || nav.crosses(travel)
-                || ServantTeleportHelper.isDangerousLanding(mob.level(),mob,end.x,end.y,end.z))return;
+                || ServantTeleportHelper.isDangerousLanding(mob.level(),mob,end.x,end.y,end.z)){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"未跳分支行",134);return;}
         if(mob.isUsingShield())mob.stopShieldGuard();
         if(follow || chase)mob.setCombatChaseSprint(true);
+        boolean urgent=mob.tactics.onCircuit() || mob.tactics.retreating();
+        requestedMode=dodge || rise>0 || urgent?0:follow?1:mob.getTarget()!=null?2:0;
+        requestedTarget=follow?mob.getTrueOwner():mob.getTarget();requestedDir=dir;requested=mob.tickCount;
         mob.getJumpControl().jump();airborneUntil=mob.tickCount+ticks;
-        // 以实际腾空时长及已有重新寻路周期节流；跟随不做每刻概率判定。
-        nextHop=airborneUntil+(mob.tactics.onCircuit() || mob.tactics.retreating()?0:follow?40:PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL);
+        if(BattleTrace.enabled(mob))BattleTrace.note(mob,"跑跳请求",follow,chase,dodge,ticks,end.toString(),mob.isSprinting());
+        if(urgent)nextHop=airborneUntil;
     }
     private void passBy(PlayerMobServant mob,Vec3 dir){
         if(mob.recoveryActive() && (!mob.fleeEatActive || mob.tactics.pursuingBoss()!=null) || mob.swinging || mob.dangerLevel()>=2 || !PlayerMobServant.isMeleeWeapon(mob.getMainHandItem()))return;

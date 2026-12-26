@@ -1,5 +1,6 @@
 package cn.blockforge.generated.goetysupreme.ai;
 
+import cn.blockforge.generated.goetysupreme.entity.BattleTrace;
 import cn.blockforge.generated.goetysupreme.entity.PlayerMobServant;
 import cn.blockforge.generated.goetysupreme.entity.PlayerMobCombatProfile;
 import cn.blockforge.generated.goetysupreme.config.PlayerMobServantConfig;
@@ -32,6 +33,11 @@ final class PlayerMobCombatMovement {
         double step=mob.getBbWidth()+mob.getDeltaMovement().horizontalDistance()+mob.getAttributeValue(Attributes.MOVEMENT_SPEED);
         Vec3 desired=Vec3.ZERO;
         boolean boundary=orbit && nav.needsStance(target);
+        if(BattleTrace.enabled(mob))BattleTrace.note(mob,"环绕",locked,orbit,boundary,peripheral);
+        // 近战未接敌（包括受击飞离）时让导航先收距离；保留实际弹道、冲撞和地面警告。
+        if(orbit && !boundary && !peripheral && !mob.tactics.recovering()
+                && (!PlayerMobCombatProfile.ranged(mob.getMainHandItem()) || mob.tactics.front())
+                && PlayerMobMeleeAttackGoal.gapDistanceSqr(mob,target)>mob.meleeAttackReachSqr())orbit=false;
         // 已经选到可达的安全攻击位时，优先把这条路线走完。
         if(boundary && nav.approachingEdge()) orbit=boundary=false;
         if(boundary) {

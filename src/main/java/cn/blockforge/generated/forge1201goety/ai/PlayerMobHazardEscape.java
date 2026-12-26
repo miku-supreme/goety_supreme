@@ -1,5 +1,6 @@
 package cn.blockforge.generated.goetysupreme.ai;
 
+import cn.blockforge.generated.goetysupreme.entity.BattleTrace;
 import cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper;
 import cn.blockforge.generated.goetysupreme.entity.PlayerMobServant;
 import com.Polarice3.Goety.common.entities.util.FirePillar;
@@ -75,6 +76,7 @@ final class PlayerMobHazardEscape implements FireEscapeRoute.Terrain {
         formation=field;
         if (field.outside(here)) return reset();
         boolean changed=!previous.equals(ids) || !live.equals(activeFire);
+        if(BattleTrace.enabled(mob))BattleTrace.note(mob,"火阵",ids.size(),live.size(),changed,field.near(here),path.size(),String.valueOf(path.peekLast()),retry-mob.tickCount,stalled,heading.toString());if(changed)if(BattleTrace.enabled(mob))BattleTrace.event(mob,"火柱改变",fire.toString());
         if(changed){
             retry=0;previous=ids;activeFire=live;
             other=PlayerMobHazards.nonFire(mob,body.inflate(RADIUS));
@@ -88,8 +90,10 @@ final class PlayerMobHazardEscape implements FireEscapeRoute.Terrain {
         if(!path.isEmpty() && changed && !validExit(field,here))path.clear();
         if(!path.isEmpty() && heading.horizontalDistanceSqr()>0 && path.peek().subtract(here).dot(heading)<0
                 && last!=null && here.subtract(last).dot(heading)>0){
-            // 疾跑惯性越过节点；回头前按当前位置重选，不倒着追回旧节点。
-            path.clear();retry=0;
+            // 越过出口附近的小节点时，优先续接同一出口而不是在两个等价方向间反复重算。
+            while(!path.isEmpty() && path.peek().subtract(here).dot(heading)<0)path.remove();
+            if(!path.isEmpty() && (!nav.safeStep(path.peek().subtract(here)) || !validExit(field,here)))path.clear();
+            retry=0;
         }
         if (!path.isEmpty()) {
             if (last!=null && here.distanceToSqr(last)<1.0E-4D) stalled++; else stalled=0;
@@ -111,6 +115,7 @@ final class PlayerMobHazardEscape implements FireEscapeRoute.Terrain {
                 .stream().map(PlayerMobServant::getBoundingBox).toList();
         requiresLeap=false;
         var route=field.find(here,speed(),mob.getId(),this,heading);
+        if(BattleTrace.enabled(mob))BattleTrace.event(mob,"重算撤离",String.valueOf(route));
         if (route==null) {
             retry=mob.tickCount+PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL;
             return false;
@@ -165,10 +170,19 @@ final class PlayerMobHazardEscape implements FireEscapeRoute.Terrain {
                         || formation.exposed(here,candidate,dist/speed()) || !nav.safeStep(candidate.subtract(here)))break;
                 next=candidate;
             }
-            while(path.peek()!=next)path.remove();
+            // 仅跳过已验证可以直达的中间点，不删除前视点本身。
+            if(next!=path.peek())while(path.peek()!=next)path.remove();
         }
         Vec3 delta=next.subtract(here);
-        if(delta.horizontalDistanceSqr()>1.0E-6)heading=delta.multiply(1,0,1).normalize();
+        if(delta.dot(heading)<0)if(BattleTrace.enabled(mob))BattleTrace.flag(mob,"FIRE_EXIT_SWITCH",heading.toString(),delta.toString());if(BattleTrace.enabled(mob))BattleTrace.note(mob,"撤离方向",delta.toString(),String.valueOf(path.peekLast()));
+        if(delta.horizontalDistanceSqr()>1.0E-6){
+            Vec3 wanted=delta.multiply(1,0,1).normalize();
+            if(!requiresLeap && heading.dot(wanted)>0 && mob.onGround() && Math.abs(delta.y)<=mob.maxUpStep()){
+                Vec3 smooth=PlayerMobCombatMovement.blend(heading,wanted,30F).scale(delta.horizontalDistance());
+                if(nav.safeStep(smooth) && !formation.exposed(here,here.add(smooth),smooth.length()/speed()))delta=smooth;
+            }
+            heading=delta.multiply(1,0,1).normalize();
+        }
         return delta;
     }
     @Override public Vec3 landing(Vec3 from,Vec3 to) {

@@ -131,6 +131,47 @@ final class PlayerMobWandLocomotion {
         return layout != Layout.NONE;
     }
 
+    static void space(PlayerMobWandSpellGoal goal,Layout layout,LivingEntity target){
+        var mob=goal.mob;
+        if(target==null || !target.isAlive() || mob.isMeleeWandMode() || mob.isStaying() || mob.isPassenger()
+                || mob.isCommanded() || mob.pearlFlying() || mob.tactics.onCircuit() || mob.tactics.retreating()
+                || !(isWandCaster(goal,layout) || layout==Layout.RANGED_MAIN_WAND_OFF && !mob.tactics.front())
+                || !(mob.getNavigation() instanceof PlayerMobHazards nav) || nav.trapped() || nav.escapingFire()){
+            goal.spacingThreat=null;return;
+        }
+        var threat=mob.nearestThreat(target,goal.THREAT_SCAN_RADIUS);
+        if(threat==null){goal.spacingThreat=null;return;}
+        double gap=PlayerMobMeleeAttackGoal.gapDistanceSqr(mob,threat);
+        double limit=goal.spacingThreat==threat?goal.THREAT_SCAN_RADIUS:goal.RETREAT_TRIGGER_DISTANCE;
+        if(gap>limit*limit || !mob.hasLineOfSight(threat)){goal.spacingThreat=null;return;}
+        if(ServantMineAvoidance.nearestThreatMine(mob,ServantMineAvoidance.SCAN_RADIUS)!=null)return;
+        goal.spacingThreat=threat;nav.stop();
+        boolean run=goal.state!=State.WINDUP && !mob.isUsingItem() && gap<=goal.RETREAT_TRIGGER_DISTANCE*goal.RETREAT_TRIGGER_DISTANCE;
+        mob.setCombatChaseSprint(run);
+        Vec3 away=mob.position().subtract(threat.position()).multiply(1,0,1).normalize();
+        if(away.lengthSqr()==0)away=Vec3.directionFromRotation(0,mob.getYRot()).reverse();
+        Vec3 side=new Vec3(-away.z,0,away.x).scale(goal.strafeClockwise?1:-1);
+        double step=mob.getBbWidth()+mob.getDeltaMovement().horizontalDistance()+mob.getAttributeValue(Attributes.MOVEMENT_SPEED);
+        var attackers=mob.nearbyAttackers(goal.THREAT_SCAN_RADIUS);
+        Vec3 diagonal=away.add(side).normalize();
+        for(Vec3 dir:new Vec3[]{run?away:diagonal,run?diagonal:away,away.subtract(side).normalize(),side,side.reverse()}){
+            Vec3 offset=dir.scale(step),end=mob.position().add(offset);
+            if(!mob.isWithinRestriction(net.minecraft.core.BlockPos.containing(end)) || !nav.safeStep(offset))continue;
+            if(attackers.stream().anyMatch(e->e!=threat && e.distanceToSqr(end)<e.distanceToSqr(mob)
+                    && PlayerMobMeleeAttackGoal.gapDistanceSqr(mob.getBoundingBox().move(offset),e.getBoundingBox())<=mob.meleeAttackReachSqr()))continue;
+            if(cn.blockforge.generated.goetysupreme.entity.BattleTrace.enabled(mob))cn.blockforge.generated.goetysupreme.entity.BattleTrace.note(mob,"法师后撤",threat.getId(),Math.sqrt(gap),limit,run,dir.toString());
+            if(run && mob.getMoveControl() instanceof PlayerMobStrafeMoveControl control){
+                control.retreatFromCast(dir);return;
+            }
+            Vec3 local=dir.yRot(mob.getYRot()*Mth.DEG_TO_RAD);
+            float speed=goal.state==State.WINDUP?goal.WINDUP_STRAFE_SPEED:goal.STRAFE_SPEED;
+            mob.getMoveControl().strafe((float)local.z*speed,(float)local.x*speed);
+            return;
+        }
+        mob.setCombatChaseSprint(false);mob.getMoveControl().strafe(0,0);
+        cn.blockforge.generated.goetysupreme.entity.BattleTrace.note(mob,"法师后撤","无安全落点");
+    }
+
     static void tickStrafe(PlayerMobWandSpellGoal goal, LivingEntity target) {
         if (target == null || !target.isAlive()) {
             goal.mob.getNavigation().stop();
@@ -209,9 +250,10 @@ final class PlayerMobWandLocomotion {
 
     static void windupLookAt(PlayerMobWandSpellGoal goal, Entity target) {
         if (goal.castingAimYawOffset == 0.0D) {
-            goal.mob.lookAt(target, 30.0F, 30.0F);
-            goal.mob.setYRot(goal.mob.getYHeadRot());
-            goal.mob.yBodyRot = goal.mob.getYHeadRot();
+            goal.mob.getLookControl().setLookAt(target,PlayerMobRangedAim.TURN,PlayerMobRangedAim.TURN);
+            goal.mob.lookAt(target,PlayerMobRangedAim.TURN,PlayerMobRangedAim.TURN);
+            goal.mob.setYHeadRot(PlayerMobRangedAim.toward(goal.mob.yHeadRotO,goal.mob.getYRot()));
+            goal.mob.yBodyRot=PlayerMobRangedAim.toward(goal.mob.yBodyRotO,goal.mob.getYRot());
             return;
         }
         double dx = target.getX() - goal.mob.getX();
@@ -223,8 +265,9 @@ final class PlayerMobWandLocomotion {
         double reach = Math.max(1.0D, horizontal);
         goal.mob.getLookControl().setLookAt(goal.mob.getX() - Math.sin(yawRad) * reach, target.getEyeY(),
                 goal.mob.getZ() + Math.cos(yawRad) * reach, 30.0F, 30.0F);
-        goal.mob.setYRot(goal.mob.getYHeadRot());
-        goal.mob.yBodyRot = goal.mob.getYHeadRot();
+        goal.mob.setYRot(PlayerMobRangedAim.toward(goal.mob.yRotO,yaw));
+        goal.mob.setYHeadRot(PlayerMobRangedAim.toward(goal.mob.yHeadRotO,yaw));
+        goal.mob.yBodyRot=PlayerMobRangedAim.toward(goal.mob.yBodyRotO,yaw);
     }
 
     static double parallelStaffAimYawOffset(PlayerMobWandSpellGoal goal, FocusEntry entry, ItemStack wand, Entity target) {

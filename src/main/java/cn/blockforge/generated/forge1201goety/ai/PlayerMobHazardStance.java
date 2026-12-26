@@ -58,6 +58,16 @@ final class PlayerMobHazardStance {
         }
         remember(target, zones, Mode.RANGED);
         retryAt = mob.tickCount + PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL;
+        Path path=attackPath(mob,target);
+        if(path!=null){
+            approach=path;destination=path.getTarget();
+            approachUntil=mob.tickCount+PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL;
+            mode=Mode.APPROACH;
+        }
+        return mode;
+    }
+
+    Path attackPath(PlayerMobServant mob,LivingEntity target){
         // 从敌人碰撞箱向外扩展真实近战距离，搜索能站立、有视线且避开伤害的格子。
         double reach = Math.min(ServantMineAvoidance.SCAN_RADIUS, Math.sqrt(mob.meleeAttackReachSqr()));
         AABB hitBox=PlayerMobMeleeAttackGoal.nearestBox(mob,target);
@@ -66,7 +76,8 @@ final class PlayerMobHazardStance {
         for (BlockPos pos : BlockPos.betweenClosed(net.minecraft.util.Mth.floor(ring.minX), net.minecraft.util.Mth.floor(ring.minY),
                 net.minecraft.util.Mth.floor(ring.minZ), net.minecraft.util.Mth.floor(ring.maxX),
                 net.minecraft.util.Mth.floor(ring.maxY), net.minecraft.util.Mth.floor(ring.maxZ))) {
-            if (pos.equals(mob.blockPosition()) || !mob.level().loadedAndEntityCanStandOn(pos.below(), mob)) continue;
+            if (pos.equals(mob.blockPosition()) || !mob.isWithinRestriction(pos) || !mob.level().getWorldBorder().isWithinBounds(pos)
+                    || !mob.level().loadedAndEntityCanStandOn(pos.below(), mob)) continue;
             Vec3 feet = Vec3.atBottomCenterOf(pos);
             AABB body = mob.getBoundingBox().move(feet.subtract(mob.position()));
             if (nav.unsafe(body) || cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper.isDangerousBlockLanding(mob.level(),mob,feet.x,feet.y,feet.z)
@@ -79,13 +90,10 @@ final class PlayerMobHazardStance {
         if (!goals.isEmpty()) {
             Path path = nav.createPath(goals, 0);
             if (path != null && path.canReach() && !path.isDone() && goals.contains(path.getTarget())) {
-                approach = path;
-                destination = path.getTarget();
-                approachUntil = mob.tickCount + PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL;
-                mode = Mode.APPROACH;
+                return path;
             }
         }
-        return mode;
+        return null;
     }
 
     boolean position(PlayerMobServant mob, LivingEntity target, List<AABB> zones, double speed) {

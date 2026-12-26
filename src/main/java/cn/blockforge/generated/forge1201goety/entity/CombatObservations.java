@@ -1,5 +1,6 @@
 package cn.blockforge.generated.goetysupreme.entity;
 
+import cn.blockforge.generated.goetysupreme.entity.BattleTrace;
 import cn.blockforge.generated.goetysupreme.GeneratedMod;
 import com.Polarice3.Goety.api.entities.IOwned;
 import net.minecraft.server.level.ServerLevel;
@@ -19,6 +20,7 @@ import java.util.*;
 @Mod.EventBusSubscriber(modid=GeneratedMod.MOD_ID)
 public final class CombatObservations {
     private CombatObservations(){}
+        static void trace(PlayerMobServant mob,LivingEntity e){Memory m=recent.get(e);if(m!=null)if(BattleTrace.enabled(mob))BattleTrace.note(mob,"画像",e.tickCount,m.melee,m.shot,m.previousShot,m.area,m.blink,m.summon,m.switched,m.airStart,m.resisted,m.control,m.shooting(e.tickCount),m.close(e.tickCount));}
     private static final Map<LivingEntity,Memory> recent=new WeakHashMap<>();
     // 与小队受击记录同一个 40 刻窗口；在不同帧内的射击或伤害才算新的证据。
     static final class Memory {
@@ -57,6 +59,7 @@ public final class CombatObservations {
         m.last=e.position();m.sampled=t;return m;
     }
     static boolean controller(Mob e){Memory m=recent.get(e);return m!=null && e.tickCount-m.control<40;}
+    static boolean areaThreat(LivingEntity e){Memory m=recent.get(e);return m!=null && e.tickCount-m.area<40;}
     @SubscribeEvent public static void effect(net.minecraftforge.event.entity.living.MobEffectEvent.Added event){
         if(!(event.getEntity().level() instanceof ServerLevel) || !(event.getEffectSource() instanceof Mob source) || event.getEntity()==source)return;
         var effect=event.getEffectInstance().getEffect();

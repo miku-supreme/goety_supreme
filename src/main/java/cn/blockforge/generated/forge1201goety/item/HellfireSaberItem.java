@@ -340,7 +340,7 @@ public final class HellfireSaberItem extends SwordItem {
     public static boolean servantSlash(cn.blockforge.generated.goetysupreme.entity.PlayerMobServant mob,LivingEntity target){
         var stack=mob.getMainHandItem();long now=mob.level().getGameTime();
         if(!(stack.getItem() instanceof HellfireSaberItem) || slashReady(stack)>now || parryUntil(stack)>now
-                || guardUntil(stack)>now || mob.distanceToSqr(target)>SLASH_AIM_RANGE*SLASH_AIM_RANGE)return false;
+                || guardUntil(stack)>now || cn.blockforge.generated.goetysupreme.ai.PlayerMobMeleeAttackGoal.gapDistanceSqr(mob,target)>SLASH_AIM_RANGE*SLASH_AIM_RANGE)return false;
         setSlashReady(stack,now+SLASH_COOLDOWN);
         fireSlash(mob,mob.level(),target);return true;
     }

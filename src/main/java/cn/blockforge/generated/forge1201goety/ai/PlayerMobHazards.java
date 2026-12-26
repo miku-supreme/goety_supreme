@@ -1,5 +1,6 @@
 package cn.blockforge.generated.goetysupreme.ai;
 
+import cn.blockforge.generated.goetysupreme.entity.BattleTrace;
 import cn.blockforge.generated.goetysupreme.entity.PlayerMobServant;
 import cn.blockforge.generated.goetysupreme.util.ServantMineAvoidance;
 import com.Polarice3.Goety.common.entities.projectiles.GroundProjectile;
@@ -35,6 +36,7 @@ public final class PlayerMobHazards extends GroundPathNavigation {
     private String lastAction = "";
 
     void trace(String action) {
+        if(BattleTrace.enabled(mob))BattleTrace.note(mob,"导航行为",action,zones.size());
         if (DEBUG && !action.equals(lastAction)) {
             lastAction = action;
             com.mojang.logging.LogUtils.getLogger().info("[仆从避险] id={} pos={} zones={} action={}",
@@ -227,6 +229,9 @@ public final class PlayerMobHazards extends GroundPathNavigation {
     void obstructed() { stance.obstructed(); }
 
     boolean approachingEdge() { return stance.approachingEdge(); }
+    net.minecraft.world.level.pathfinder.Path alternativeAttackPath(LivingEntity target){
+        refresh();return stance.attackPath((PlayerMobServant)mob,target);
+    }
 
     public boolean safeStep(Vec3 step) {
         if (crosses(step)) return false;
@@ -246,7 +251,8 @@ public final class PlayerMobHazards extends GroundPathNavigation {
         refresh();
         if (mob.distanceToSqr(target)>WATCH_RANGE_SQR) return false;
         Vec3 delta=target.position().subtract(mob.position());
-        if(unsafe(target.getBoundingBox()) || crosses(delta))return true;
+        if(unsafe(target.getBoundingBox())){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"外围原因","敌人碰撞箱危险",zones.size());return true;}
+        if(crosses(delta)){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"外围原因","到中心的线穿越危险区",zones.size());return true;}
         if(Math.abs(delta.y)>mob.getBbHeight())return false;
         int count=(int)Math.ceil(delta.horizontalDistance()/mob.getBbWidth());
         for(int i=1;i<=count;i++) {
@@ -283,6 +289,7 @@ public final class PlayerMobHazards extends GroundPathNavigation {
                 usePath ? offset->!crosses(offset) : this::safeStep);
     }
 
+    @Override public void stop(){if(!isDone())if(BattleTrace.enabled(mob))BattleTrace.event(mob,"停止导航",BattleTrace.caller());super.stop();}
     @Override public void tick() {
         refresh();
         if (!isDone() && crosses(getPath().getNextEntityPos(mob).subtract(mob.position()))) {

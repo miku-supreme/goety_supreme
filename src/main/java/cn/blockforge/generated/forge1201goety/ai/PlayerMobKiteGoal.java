@@ -1,5 +1,6 @@
 package cn.blockforge.generated.goetysupreme.ai;
 
+import cn.blockforge.generated.goetysupreme.entity.BattleTrace;
 import cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper;
 import cn.blockforge.generated.goetysupreme.entity.PlayerMobServant;
 import java.util.EnumSet;
@@ -55,12 +56,14 @@ public final class PlayerMobKiteGoal extends Goal {
         PlayerMobHazards nav=(PlayerMobHazards)mob.getNavigation();
         mob.stopShieldGuard();mob.setCombatChaseSprint(true);
         boolean edge=nav.needsStance(boss);
+        if(BattleTrace.enabled(mob))BattleTrace.note(mob,"牵制",edge,side,retry-mob.tickCount,previous.toString(),String.valueOf(anchor));
         double stride=PlayerMobServant.HAZARD_ESCAPE_MIN_RADIUS;
         Vec3 evasion=dodge.movement(mob,nav);
         Vec3 warning=PlayerMobSpellWarnings.steer(mob,nav,evasion,previous,mob.getBbWidth()+mob.getDeltaMovement().horizontalDistance());
         if(warning.lengthSqr()>0 && warning.dot(previous)<=0 && !nav.isDone())nav.stop();
         if(anchor==null || boundary!=edge || boss.position().distanceToSqr(anchor)>stride*stride) {
-            nav.stop();retry=0;
+            if(anchor==null || boundary!=edge || !nav.isDone() && nav.crosses(nav.getPath().getNextEntityPos(mob).subtract(mob.position())))nav.stop();
+            anchor=boss.position();boundary=edge;
         }
         Path current=nav.getPath();
         boolean finishing=current!=null && !current.isDone() && current.getNextNodeIndex()+1==current.getNodeCount()
@@ -83,7 +86,8 @@ public final class PlayerMobKiteGoal extends Goal {
             if(warning.lengthSqr()>0 && warning.dot(dir)>=0)dir=dir.add(warning).normalize();
             if(!route(nav,dir,stride) && !route(nav,dir,stride/2)) {
                 retry=mob.tickCount+PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL;
-                if(mob.tickCount>=reverseAt && route(nav,dir.reverse(),stride)) {
+        if(BattleTrace.enabled(mob))BattleTrace.event(mob,"牵制路径失败",dir.toString());
+                if(mob.tickCount>=reverseAt && (route(nav,dir.reverse(),stride) || route(nav,dir.reverse(),stride/2))) {
                     side=-side;reverseAt=mob.tickCount+PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL;retry=0;
                 }
             }

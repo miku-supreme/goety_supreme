@@ -72,7 +72,9 @@ public final class PlayerMobWandSpellGoal extends Goal {
 
     private static final double OWNER_APPROACH_DISTANCE = 16.0D;
 
-    private static final double RETREAT_TRIGGER_DISTANCE = 6.0D;
+    static final double RETREAT_TRIGGER_DISTANCE = 6.0D;
+    boolean castingNearFocus;
+    LivingEntity spacingThreat;
 
     static final double WINDUP_BREAK_DISTANCE = 6.0D;
 
@@ -369,6 +371,7 @@ public final class PlayerMobWandSpellGoal extends Goal {
 
     @Override
     public void stop() {
+        spacingThreat=null;
         interruptCast();
         mob.returnBorrowedWand();
         mob.stopWandShield();
@@ -380,8 +383,21 @@ public final class PlayerMobWandSpellGoal extends Goal {
         fleeTicks = 0;
     }
 
+    private boolean fixedCast(){
+        return state==State.WINDUP && (castingDisplacement || castingCloseRangeAssault || castingNearFocus || chargeDistanceCast || castingTouchTarget!=null);
+    }
     @Override
     public void tick() {
+        boolean movingSpell=fixedCast();
+        tickAction();
+        if(cn.blockforge.generated.goetysupreme.entity.BattleTrace.enabled(mob))cn.blockforge.generated.goetysupreme.entity.BattleTrace.note(mob,"法师",state.name(),castingFocusId,castTicks,castTotal,castingDisplacement,closeRangeAssault,fixedCast(),gapTicks);
+        // 读条和施法不因普通后撤而中断；位移、触摸、近战突击及地雷避险拥有优先权。
+        if(!movingSpell && state!=State.FLEE && maneuverSettleTicks<=0 && !closeRangeAssault && !fixedCast())
+            PlayerMobWandLocomotion.space(this,resolveLayout(),mob.getTarget());
+        else spacingThreat=null;
+    }
+
+    private void tickAction(){
         if (mob.tickCount % 20 == 0) {
             LivingEntity probeT = mob.getTarget();
             cn.blockforge.generated.goetysupreme.debug.WandCastProbe.state(
@@ -620,9 +636,11 @@ public final class PlayerMobWandSpellGoal extends Goal {
             } else {
                 continue;
             }
-            if (reach <= APPROACH_MIN_REACH || distance <= reach) {
+            if (reach <= APPROACH_MIN_REACH) {
                 continue;
             }
+            if(distance<=reach && mob.hasLineOfSight(target))return false;
+            if(distance<=reach)continue;
             needed = Math.max(needed, reach);
         }
         if (needed <= 0.0D || distance <= needed) {
@@ -711,6 +729,7 @@ public final class PlayerMobWandSpellGoal extends Goal {
         }
         ItemStack wand = wandOf(layout);
         if (wand.isEmpty() || !hasDisplacementFocus(wand)) {
+            cn.blockforge.generated.goetysupreme.entity.BattleTrace.note(mob,"位移","无可用位移聚晶");
             return Maneuver.NONE;
         }
         if (target == null || !target.isAlive() || !mob.isValidCombatTargetForGoal(target)) {

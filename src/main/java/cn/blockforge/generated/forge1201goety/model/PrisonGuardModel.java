@@ -547,21 +547,33 @@ public final class PrisonGuardModel extends HierarchicalModel<PrisonGuard> {
             new Keyframe(0F,KeyframeAnimations.posVec(-0.0F, 0.0F, 0.0F),AnimationChannel.Interpolations.CATMULLROM),
             new Keyframe(2.5F,KeyframeAnimations.posVec(-0.0F, 0.0F, 0.0F),AnimationChannel.Interpolations.CATMULLROM)))
         .build();
+    private final org.joml.Vector3f scratch=new org.joml.Vector3f();
+    private void layer(net.minecraft.world.entity.AnimationState state,AnimationDefinition clip,float age,float weight){
+        state.updateTime(age,1F);
+        if(state.isStarted() && weight>0)KeyframeAnimations.animate(this,clip,state.getAccumulatedTime(),weight,scratch);
+    }
     @Override public void setupAnim(PrisonGuard mob,float swing,float amount,float age,float yaw,float pitch){
         root.getAllParts().forEach(ModelPart::resetPose);
-        if(mob.whistleAnimationState.isStarted())animate(mob.whistleAnimationState,A5,age);
-        else if(mob.attackAnimationState.isStarted())animate(mob.attackAnimationState,A4,age);
-        else {
-            if(mob.isMoving()){
-                KeyframeAnimations.animate(this,mob.hasCombatTarget()?A3:A2,(long)(age*50),1,new org.joml.Vector3f());
-            }else if(!mob.hasCombatTarget() && mob.lookAroundAnimation.isStarted()){
-                animate(mob.lookAroundAnimation,A1,age);
-            }else{
-                animate(mob.idleAnimation,A0,age);
-            }
-            var head=getAnyDescendantWithName("head").orElseThrow();
-            head.yRot+=yaw*net.minecraft.util.Mth.DEG_TO_RAD;
-            head.xRot+=pitch*net.minecraft.util.Mth.DEG_TO_RAD;
+        float free=1F;
+        boolean whistle=mob.whistleAnimationState.isStarted();
+        var action=whistle?mob.whistleAnimationState:mob.attackAnimationState;
+        if(action.isStarted()){
+            var clip=whistle?A5:A4;
+            action.updateTime(age,1F);
+            // 只在末段回到行走层，原片挥棍、命中、吹哨、强化关键帧不改速。
+            float weight=net.minecraft.util.Mth.clamp((clip.lengthInSeconds()*1000F-action.getAccumulatedTime())/((whistle?50-40:20-9)*50F),0F,1F);
+            KeyframeAnimations.animate(this,clip,action.getAccumulatedTime(),weight,scratch);
+            free=1F-weight;
         }
+        float combat=mob.combatBlend(net.minecraft.util.Mth.clamp(age-mob.tickCount,0F,1F));
+        float walk=net.minecraft.util.Mth.clamp(amount*2F,0F,1F);
+        // 同相位、归一权重，模型共享时不保存任何实体的步态进度。
+        animateWalk(A2,swing,free*walk*(1F-combat),1.5F,1F);
+        animateWalk(A3,swing,free*walk*combat,1.5F,1F);
+        if(mob.lookAroundAnimation.isStarted())layer(mob.lookAroundAnimation,A1,age,free*(1F-walk));
+        else layer(mob.idleAnimation,A0,age,free*(1F-walk));
+        var head=getAnyDescendantWithName("head").orElseThrow();
+        head.yRot+=free*yaw*net.minecraft.util.Mth.DEG_TO_RAD;
+        head.xRot+=free*pitch*net.minecraft.util.Mth.DEG_TO_RAD;
     }
 }

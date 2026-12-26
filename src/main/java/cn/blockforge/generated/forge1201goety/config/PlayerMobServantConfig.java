@@ -115,6 +115,7 @@ public final class PlayerMobServantConfig {
     public static ForgeConfigSpec.DoubleValue OFFHAND_SPAWN_CHANCE;
 
     public static ForgeConfigSpec.BooleanValue SHIELD_ENABLED;
+    public static ForgeConfigSpec.BooleanValue BATTLE_DIAGNOSTICS;
     public static ForgeConfigSpec.IntValue ATTACK_POTION_CD, LINGERING_POTION_CD, HEALING_POTION_CD, SHARED_POTION_CD;
     public static ForgeConfigSpec.DoubleValue SHIELD_APPROACH_RANGE;
     public static ForgeConfigSpec.DoubleValue SHIELD_APPROACH_SPEED;
@@ -150,6 +151,8 @@ public final class PlayerMobServantConfig {
     public static void buildInto(ForgeConfigSpec.Builder builder) {
         builder.comment("Player Mob servant config.")
                 .push("player_mob_servant");
+        BATTLE_DIAGNOSTICS=builder.comment("自动记录玩家生物战斗诊断（含仆从名称、坐标和装备），下次启动世界生效。")
+                .define("battle_diagnostics",true);
 
         MAX_HEALTH = builder
                 .defineInRange("max_health", 20.0D, 1.0D, Double.MAX_VALUE);

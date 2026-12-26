@@ -107,6 +107,9 @@ final class PlayerMobWandCastBegin {
         goal.chargeDistanceCast = goal.CHARGE_DISTANCE_SPELLS.contains(goal.castingSpell.getClass().getSimpleName());
         goal.castingRangedDamage = goal.isRangedDamageFocus(entry);
         goal.castingCloseRangeAssault = goal.closeRangeAssault && goal.isCloseRangeDamageFocus(entry);
+        goal.castingNearFocus=goal.isCloseRangeDamageFocus(entry) || entry.isCloseRangeSelfCentered() || entry.isCloseRangeWindup();
+        if(!goal.castingDisplacement && !goal.castingNearFocus && goal.castingTouchTarget==null && goal.isWandCaster(layout))
+            goal.mob.getNavigation().stop();
         if (goal.isDamageFocus(entry)) {
             goal.damageFocusUseOrder.put(entry.itemId(), ++goal.damageFocusUseCounter);
         }

@@ -96,7 +96,11 @@ final class PlayerMobWandCastFinish {
             if(arc==null) {
                 goal.rotation.failed(goal.castingFocusId, goal.mob.tickCount + PlayerMobWandSpellGoal.MIN_GAP_TICKS);
                 goal.interruptCast();goal.state=State.IDLE;
-                if(target!=null && target.isAlive())goal.mob.getNavigation().moveTo(target,1.2D);
+                if(target!=null && target.isAlive()){
+                    if(PlayerMobMeleeAttackGoal.gapDistanceSqr(goal.mob,target)>goal.RETREAT_TRIGGER_DISTANCE*goal.RETREAT_TRIGGER_DISTANCE)
+                        goal.mob.getNavigation().moveTo(target,1.2D);
+                    else goal.mob.getNavigation().stop();
+                }
                 return;
             }
             cn.blockforge.generated.goetysupreme.util.SpellArc.face(goal.mob,arc);
@@ -266,6 +270,7 @@ final class PlayerMobWandCastFinish {
         goal.castingPartingShot = false;
         goal.castingRangedDamage = false;
         goal.castingCloseRangeAssault = false;
+        goal.castingNearFocus=false;
         goal.castingSneakBranch = false;
         goal.castingInvasionCleanup = false;
         goal.castingLoopSound = null;

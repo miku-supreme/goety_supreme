@@ -1,5 +1,6 @@
 package cn.blockforge.generated.goetysupreme.entity;
 
+import cn.blockforge.generated.goetysupreme.entity.BattleTrace;
 import cn.blockforge.generated.goetysupreme.ai.*;
 import cn.blockforge.generated.goetysupreme.util.RagingStarSupport;
 import com.Polarice3.Goety.utils.MobUtil;
@@ -25,6 +26,11 @@ public final class PlayerMobTacticalTargeting {
     private LivingEntity squadBoss;
     private Mob hunter;
     private boolean backup;
+        void traceState(){
+        if(BattleTrace.enabled(mob))BattleTrace.note(mob,"战术",BattleTrace.id(primary),BattleTrace.id(temporary),BattleTrace.id(squadBoss),BattleTrace.id(hunter),backup,size,index,front,cleaner,BattleTrace.id(main),circuit,retreating,regrouping,hits,lastHit,guardUntil,mob.traceDanger);
+        if(circuit && !backup && size<=1)if(BattleTrace.enabled(mob))BattleTrace.flag(mob,"SOLO_KITING",size,mob.traceDanger);
+        if(mob.getTarget()!=null)CombatObservations.trace(mob,mob.getTarget());
+    }
     private int retreatEvidence;
     private boolean regrouping;
     private double lastOwnerRange;

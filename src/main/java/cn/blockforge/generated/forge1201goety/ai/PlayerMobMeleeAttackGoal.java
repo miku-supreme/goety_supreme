@@ -1,5 +1,6 @@
 package cn.blockforge.generated.goetysupreme.ai;
 
+import cn.blockforge.generated.goetysupreme.entity.BattleTrace;
 import java.util.EnumSet;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -38,6 +39,7 @@ public class PlayerMobMeleeAttackGoal extends Goal {
     private LivingEntity lastCandidate;
     private Vec3 rejectedAt;
     private int retrySide;
+    private int alternativeAt;
 
     public PlayerMobMeleeAttackGoal(PathfinderMob mob, double speedModifier,
             boolean followingTargetEvenIfNotSeen) {
@@ -56,9 +58,13 @@ public class PlayerMobMeleeAttackGoal extends Goal {
             if(gapDistanceSqr(mob,target)<=getAttackReachSqr(target) && visible(mob,target)){path=null;return true;}
             return false;
         }
+        if(target!=lastCandidate)alternativeAt=0;
         lastCandidate=target;
         this.lastCanUseCheck = now;
         this.path = this.mob.getNavigation().createPath(target, 0);
+        if(path==null && mob.getNavigation() instanceof PlayerMobHazards nav && !nav.trapped()){
+            path=nav.alternativeAttackPath(target);alternativeAt=mob.tickCount+CAN_USE_CHECK_INTERVAL;
+        }
         if (this.path != null) {
             return true;
         }
@@ -107,17 +113,19 @@ public class PlayerMobMeleeAttackGoal extends Goal {
         if (target == null) {
             return;
         }
-        if(lastCandidate!=target){accepted();lastCandidate=target;}
+        if(lastCandidate!=target){accepted();lastCandidate=target;alternativeAt=0;ticksUntilNextPathRecalculation=0;}
         Entity part=nearest(mob,target);
         if(part==target && target.getBbWidth()<=mob.getBbWidth())mob.getLookControl().setLookAt(target,30,30);
         else aim(mob,part);
         double distance = gapDistanceSqr(this.mob, target);
         var p=(PlayerMobServant)mob;
+        if(!p.skills.active() && !p.tactics.guardingShot() && (distance<=getAttackReachSqr(target) || p.meleeTiming.waiting() || p.isCrouchGuarding()))p.faceCombat(part);
         boolean adjust=rejectedAt!=null && rejectedAt.distanceToSqr(mob.position())<mob.getBbWidth()*mob.getBbWidth();
         if(!adjust)rejectedAt=null;
         p.repositionGuard=adjust;
         this.ticksUntilNextPathRecalculation = Math.max(this.ticksUntilNextPathRecalculation - 1, 0);
         boolean guarded = mob.getNavigation() instanceof PlayerMobHazards hazards && hazards.positionForAttack(target, speedModifier);
+        if(BattleTrace.enabled(mob))BattleTrace.note(mob,"近战",distance,getAttackReachSqr(target),guarded,adjust,ticksUntilNextPathRecalculation,part.getId());
         if(adjust && mob.onGround() && !p.isStaying() && mob.getNavigation() instanceof PlayerMobHazards nav
                 && !nav.trapped() && !nav.escapingFire()){
             Vec3 toward=part.getBoundingBox().getCenter().subtract(mob.position()).multiply(1,0,1).normalize();
@@ -134,11 +142,23 @@ public class PlayerMobMeleeAttackGoal extends Goal {
         else if(distance<=getAttackReachSqr(target))reposition();
     }
 
-    protected void reposition(){if(rejectedAt==null){rejectedAt=mob.position();retrySide++;}}
+    protected void reposition(){
+        if(BattleTrace.enabled(mob))BattleTrace.note(mob,"重选攻击位",true);if(rejectedAt==null){rejectedAt=mob.position();retrySide++;}}
     protected void accepted(){rejectedAt=null;((PlayerMobServant)mob).repositionGuard=false;}
 
     private void tickChase(LivingEntity target, double distanceSqr) {
         boolean canSee = this.mob.getSensing().hasLineOfSight(target);
+        if(mob.getNavigation() instanceof PlayerMobHazards nav && nav.isDone() && mob.onGround()
+                && (!canSee || distanceSqr>getAttackReachSqr(target)) && !nav.trapped() && !nav.escapingFire()){
+            if(mob.tickCount>=alternativeAt && (nav.getPath()==null || !nav.getPath().canReach() || !canSee)){
+                alternativeAt=mob.tickCount+CAN_USE_CHECK_INTERVAL;
+                Path alternative=nav.alternativeAttackPath(target);
+                if(BattleTrace.enabled(mob))BattleTrace.event(mob,"替代路径",target.getId(),alternative==null?"无可达点":alternative.getTarget().toShortString());
+                if(alternative!=null && nav.moveTo(alternative,speedModifier)){
+                    ticksUntilNextPathRecalculation=CAN_USE_CHECK_INTERVAL;return;
+                }
+            }
+        }
         if (!this.followingTargetEvenIfNotSeen && !canSee) {
             return;
         }
@@ -159,7 +179,7 @@ public class PlayerMobMeleeAttackGoal extends Goal {
                     && !cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper.isDangerousLanding(p.level(),p,point.x,point.y,point.z)) detour=point;
         }
         if (this.ticksUntilNextPathRecalculation <= 0
-                && (this.pathedTargetX == 0.0D && this.pathedTargetY == 0.0D && this.pathedTargetZ == 0.0D
+                && (mob.getNavigation().isDone() || this.pathedTargetX == 0.0D && this.pathedTargetY == 0.0D && this.pathedTargetZ == 0.0D
                         || target.distanceToSqr(this.pathedTargetX, this.pathedTargetY, this.pathedTargetZ) >= 1.0D
                         || this.mob.getRandom().nextFloat() < 0.05F)) {
             this.pathedTargetX = target.getX();

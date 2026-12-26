@@ -1,5 +1,6 @@
 package cn.blockforge.generated.goetysupreme.entity;
 
+import cn.blockforge.generated.goetysupreme.entity.BattleTrace;
 import cn.blockforge.generated.goetysupreme.ai.*;
 import cn.blockforge.generated.goetysupreme.item.HellfireSaberItem;
 import cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper;
@@ -57,10 +58,12 @@ public final class PlayerMobSkillUse {
     }
     private boolean wave(LivingEntity target){
         var weapon=mob.getMainHandItem();long now=mob.level().getGameTime();double reach=range(weapon);
-        if(now<nextWave || reach<=0 || mob.distanceToSqr(target)>reach*reach || !mob.hasLineOfSight(target))return false;
+        if(now<nextWave || reach<=0 || PlayerMobMeleeAttackGoal.gapDistanceSqr(mob,target)>reach*reach || !mob.hasLineOfSight(target)){
+            if(BattleTrace.enabled(mob))BattleTrace.wave(mob,now<nextWave?"冷却":reach<=0?"无射程":PlayerMobMeleeAttackGoal.gapDistanceSqr(mob,target)>reach*reach?"碰撞箱超距":"遮挡",reach,target);return false;}
         Vec3 aim=target.getBoundingBox().getCenter().subtract(mob.getEyePosition()).normalize();
         var adapter=adapters.get(weapon.getItem().getClass());
-        if(!(adapter!=null?adapter.fire(mob,target,aim):mob.tryWeaponSlash(target,aim)))return false;
+        if(!(adapter!=null?adapter.fire(mob,target,aim):mob.tryWeaponSlash(target,aim))){if(BattleTrace.enabled(mob))BattleTrace.wave(mob,"武器拒绝",reach,target);return false;}
+        if(BattleTrace.enabled(mob))BattleTrace.wave(mob,"释放",reach,target);
         if(weapon.getItem() instanceof HellfireSaberItem)lastTurn=mob.tickCount;
         nextWave=now+MeleeTiming.interval(mob.getAttributeValue(Attributes.ATTACK_SPEED));
         mob.getPersistentData().putLong("SupremeWaveReady",nextWave);return true;
@@ -77,7 +80,7 @@ public final class PlayerMobSkillUse {
     }
     private boolean ender(LivingEntity target,boolean charge){
         var weapon=mob.getMainHandItem();
-        if(!(weapon.getItem() instanceof BladeOfEnderItem) || !bladeReady() || !intact(weapon) || mob.isUsingItem() || mob.isCastingWand()
+        if(!(weapon.getItem() instanceof BladeOfEnderItem) || !bladeReady() || !intact(weapon) || mob.isUsingItem() && (charge || !mob.isUsingShield()) || mob.isCastingWand()
                 || active() || mob.isStaying() || mob.isPassenger() || !mob.onGround() || !mob.hasLineOfSight(target) || !(mob.level() instanceof ServerLevel server))return false;
         Vec3 face=target.position().subtract(mob.position()).multiply(1,0,1).normalize();
         if(face.lengthSqr()==0)return false;
@@ -88,8 +91,9 @@ public final class PlayerMobSkillUse {
         var off=mob.getOffhandItem();int slot=-1;
         boolean external=mob.wasExternalEquipment(EquipmentSlot.OFFHAND);
         if(off.canPerformAction(net.minecraftforge.common.ToolActions.SHIELD_BLOCK)){
-            if(mob.tactics.guardingShot() || mob.potions.busy() || mob.isBlocking())return false;
+            if(mob.tactics.guardingShot() || mob.potions.busy() || charge && mob.isBlocking())return false;
             slot=mob.storage.findStorageIndex(ItemStack::isEmpty);if(slot<0)return false;
+            if(mob.isUsingShield())mob.stopShieldGuard();
             mob.setItemSlot(EquipmentSlot.OFFHAND,ItemStack.EMPTY);mob.getServantStorage().setItem(slot,off);
         }else if(off.getItem() instanceof com.Polarice3.Goety.api.items.magic.IWand)return false;
         try{
@@ -115,6 +119,7 @@ public final class PlayerMobSkillUse {
     void tick(){
         if(nextWave==0)nextWave=mob.getPersistentData().getLong("SupremeWaveReady");
         var stack=mob.getMainHandItem();var target=mob.getTarget();
+        if(BattleTrace.enabled(mob))BattleTrace.note(mob,"军刀计时",nextWave-mob.level().getGameTime(),recheck-mob.level().getGameTime(),chargeUntil-mob.level().getGameTime(),lastTurn,mob.tickCount);
         if(stack.getItem() instanceof HellfireSaberItem && mob.isAlive()){
             HellfireSaberItem.tickHeld(stack,mob.level(),mob);
             if(HellfireSaberItem.parried(mob,stack)){
@@ -122,35 +127,35 @@ public final class PlayerMobSkillUse {
                         && mob.getLookAngle().dot(target.position().subtract(mob.position()))>0 && safe(mob.getLookAngle().multiply(1,0,1).normalize().scale(6*.55D)))
                     HellfireSaberItem.counterDash(mob,stack);
                 else HellfireSaberItem.counterBlaze(mob,stack);
-                action=mob.level().getGameTime();return;
+                action=mob.level().getGameTime();{if(BattleTrace.enabled(mob))BattleTrace.note(mob,"主动技能分支","军刀反击");return;}
             }
         }
         if(target==null || !target.isAlive() || !mob.isEffectiveAi() || active() || mob.isUsingItem() && !mob.isUsingShield() || mob.isCastingWand() || mob.eatingBite || mob.recoveryActive()
                 || mob.tactics.profile().caster() || mob.potions.busy() || mob.healInterlude || mob.weakeningInterlude
-                || mob.tactics.retreating() || mob.isTrappedInHazard() || mob.meleeTiming.waiting() || mob.dangerLevel()>=2 || !mob.isValidCombatTargetForGoal(target))return;
+                || mob.tactics.retreating() || mob.isTrappedInHazard() || mob.meleeTiming.waiting() || mob.dangerLevel()>=2 || !mob.isValidCombatTargetForGoal(target)){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"主动技能分支","无目标或施法治疗危险状态");return;}
         if(stack.getItem() instanceof HellfireSaberItem && target instanceof Mob enemy && enemy.getTarget()==mob && enemy.swinging
                 && enemy.isWithinMeleeAttackRange(mob) && !mob.tactics.kiting() && HellfireSaberItem.canGuard(mob,stack)){
-            if(mob.isUsingShield() && mob.tactics.guardingShot())return;
-            mob.stopShieldGuard();HellfireSaberItem.beginGuard(mob.level(),mob,InteractionHand.MAIN_HAND);return;
+            if(mob.isUsingShield() && (mob.tactics.guardingShot() || mob.isBlocking())){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"主动技能分支","飞弹防御");return;}
+            mob.stopShieldGuard();HellfireSaberItem.beginGuard(mob.level(),mob,InteractionHand.MAIN_HAND);{if(BattleTrace.enabled(mob))BattleTrace.note(mob,"主动技能分支","军刀招架");return;}
         }
-        if(mob.isUsingItem())return;
+        if(mob.isUsingItem() && !(mob.isUsingShield() && stack.getItem() instanceof HellfireSaberItem && !mob.braceForHit(target))){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"主动技能分支","使用物品占用");return;}
         long now=mob.level().getGameTime();
-        if(now<nextWave || now<recheck || range(stack)<=0 || mob.meleeTiming.remaining(now,MeleeTiming.interval(mob.getAttributeValue(Attributes.ATTACK_SPEED)))>0)return;
+        if(now<nextWave || now<recheck || range(stack)<=0 || mob.meleeTiming.remaining(now,MeleeTiming.interval(mob.getAttributeValue(Attributes.ATTACK_SPEED)))>0){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"主动技能分支","技能或普攻冷却/无射程");return;}
         double gap=PlayerMobMeleeAttackGoal.gapDistanceSqr(mob,target);
         if(stack.getItem() instanceof BladeOfEnderItem && mob.dangerLevel()>0 && target instanceof Mob enemy
-                && enemy.getTarget()==mob && enemy.isWithinMeleeAttackRange(mob) && enemy.swinging && ender(target,false))return;
-        if(gap<=mob.meleeAttackReachSqr() && PlayerMobAttackValue.protection(target)==0)return;
+                && enemy.getTarget()==mob && enemy.isWithinMeleeAttackRange(mob) && enemy.swinging && ender(target,false)){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"主动技能分支","末影后撤");return;}
+        if(gap<=mob.meleeAttackReachSqr() && PlayerMobAttackValue.protection(target)==0){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"主动技能分支","优先近战");return;}
         if(stack.getItem() instanceof BladeOfEnderItem && mob.isSprinting() && !mob.tactics.kiting() && Math.sqrt(gap)>range(stack)
-                && Math.sqrt(gap)<=.9F*10 && target instanceof Mob foe && foe.getTarget()!=null && foe.getTarget()!=mob && ender(target,true))return;
-        if(mob.tactics.kiting() && (!mob.isSprinting() || mob.getNavigation().isDone() || mob.dangerLevel()>0))return;
-        if(mob.getNavigation() instanceof PlayerMobHazards nav && nav.escapingFire())return;
+                && Math.sqrt(gap)<=.9F*10 && target instanceof Mob foe && foe.getTarget()!=null && foe.getTarget()!=mob && ender(target,true)){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"主动技能分支","末影突进");return;}
+        if(mob.tactics.kiting() && (!mob.isSprinting() || mob.getNavigation().isDone() || mob.dangerLevel()>0)){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"主动技能分支","牵制未冲刺/无路径/受压");return;}
+        if(mob.getNavigation() instanceof PlayerMobHazards nav && nav.escapingFire()){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"主动技能分支","火阵撤离");return;}
         if(mob.tactics.onCircuit() && mob.tactics.pursuingBoss()!=null)target=mob.tactics.pursuingBoss();
-        if(PlayerMobMeleeAttackGoal.gapDistanceSqr(mob,target)>range(stack)*range(stack))return;
+        if(PlayerMobMeleeAttackGoal.gapDistanceSqr(mob,target)>range(stack)*range(stack)){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"主动技能分支","碰撞箱超距");return;}
         if(stack.getItem() instanceof HellfireSaberItem && !PlayerMobBattlefield.leader(target)
-                && target.getHealth()<=mob.getAttributeValue(Attributes.ATTACK_DAMAGE) && mob.nearbyAttackers(16).size()<2)return;
-        if(!mob.hasLineOfSight(target)){recheck=now+PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL;return;}
+                && target.getHealth()<=mob.getAttributeValue(Attributes.ATTACK_DAMAGE) && mob.nearbyAttackers(16).size()<2){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"主动技能分支","弱敌保留");return;}
+        if(!mob.hasLineOfSight(target)){recheck=now+PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL;{if(BattleTrace.enabled(mob))BattleTrace.note(mob,"主动技能分支","视线遮挡");return;}}
         target=bestLine(target,range(stack));
-        if(PlayerMobAttackValue.protection(target)>0 && target==mob.getTarget() && PlayerMobMeleeAttackGoal.gapDistanceSqr(mob,target)<=mob.meleeAttackReachSqr())return;
+        if(PlayerMobAttackValue.protection(target)>0 && target==mob.getTarget() && PlayerMobMeleeAttackGoal.gapDistanceSqr(mob,target)<=mob.meleeAttackReachSqr()){if(BattleTrace.enabled(mob))BattleTrace.note(mob,"主动技能分支","受击保护");return;}
         if(wave(target)){
             mob.getLookControl().setLookAt(target,30,30);mob.swing(InteractionHand.MAIN_HAND);mob.meleeTiming.swing(now,false);action=now;
         }

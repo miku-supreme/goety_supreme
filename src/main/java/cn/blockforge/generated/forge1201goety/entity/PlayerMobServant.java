@@ -1,5 +1,6 @@
 package cn.blockforge.generated.goetysupreme.entity;
 
+import cn.blockforge.generated.goetysupreme.entity.BattleTrace;
 import com.Polarice3.Goety.api.entities.ally.IServant;
 import com.Polarice3.Goety.api.items.IPersist;
 import com.Polarice3.Goety.api.items.ISoulRepair;
@@ -253,6 +254,45 @@ public class PlayerMobServant extends Summoned
     private int playerExternalEquipmentMask;
     private int servantXpPickupDelay;
     private static final EntityDataAccessor<Boolean> XP_MAGNET=SynchedEntityData.defineId(PlayerMobServant.class,EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> FACE_COMBAT=SynchedEntityData.defineId(PlayerMobServant.class,EntityDataSerializers.BOOLEAN);
+    private int combatIntent=-1;
+    private float combatYaw;
+    public void faceCombat(Entity target){
+        if(level().isClientSide || target==null || isPassenger() || tactics.onCircuit() || tactics.retreating() && !isUsingShield())return;
+        var point=PlayerMobMeleeAttackGoal.contact(getEyePosition(),target.getBoundingBox());
+        Vec3 dir=point.subtract(getEyePosition());
+        if(dir.horizontalDistanceSqr()<1.0E-6)dir=target.getBoundingBox().getCenter().subtract(getEyePosition());
+        if(dir.horizontalDistanceSqr()<1.0E-6)return;
+        combatIntent=tickCount;combatYaw=(float)Math.toDegrees(Math.atan2(dir.z,dir.x))-90F;
+        setYRot(cn.blockforge.generated.goetysupreme.ai.PlayerMobRangedAim.toward(yRotO,combatYaw));
+        setYHeadRot(cn.blockforge.generated.goetysupreme.ai.PlayerMobRangedAim.toward(yHeadRotO,combatYaw));
+        yBodyRot=cn.blockforge.generated.goetysupreme.ai.PlayerMobRangedAim.toward(yBodyRotO,combatYaw);
+    }
+    public void alignCombatInput(){
+        if(isPassenger() || tactics.onCircuit() || isCastingWand() || skills.active())return;
+        if(isUsingShield() && getTarget()!=null && !tactics.guardingShot() && combatIntent!=tickCount
+                && (isWithinCrouchRange(getTarget()) || closePursuit(getTarget()))) {
+            float moving=getYRot();faceCombat(getTarget());setYRot(moving);
+        }
+        if(combatIntent!=tickCount)return;
+        // 导航计算的是相对移动方向；转身时反变换输入，避免侧移变成贴脸前冲。
+        float yaw=cn.blockforge.generated.goetysupreme.ai.PlayerMobRangedAim.toward(yRotO,combatYaw);
+        Vec3 local=new Vec3(xxa,0,zza).yRot((yaw-getYRot())*net.minecraft.util.Mth.DEG_TO_RAD);
+        setXxa((float)local.x);setZza((float)local.z);setYRot(yaw);
+    }
+    @Override public float tickHeadTurn(float yaw,float speed){
+        if(!level().isClientSide){
+            boolean facing=!isPassenger() && (combatIntent==tickCount || isCastingWand() || skills.active() || isAggressive() && isUsingItem() && PlayerMobCombatProfile.ranged(getUseItem())
+                    || isUsingShieldAnyHand() || swinging && isAggressive()) && !tactics.onCircuit()
+                    && (!tactics.retreating() || isUsingShield()) && !(getNavigation() instanceof PlayerMobHazards nav && nav.escapingFire());
+            entityData.set(FACE_COMBAT,facing);
+        }
+        if(!entityData.get(FACE_COMBAT) || isPassenger())return super.tickHeadTurn(yaw,speed);
+        // 服务端与客户端都绕开原版行走时把躯干强制重置到行进方向的分支。
+        float wanted=!level().isClientSide && combatIntent==tickCount && !isCastingWand() && !skills.active()?combatYaw:getYHeadRot();
+        yBodyRot=cn.blockforge.generated.goetysupreme.ai.PlayerMobRangedAim.toward(yBodyRotO,wanted);
+        return speed;
+    }
     public boolean attractsExperience(){return level().isClientSide?entityData.get(XP_MAGNET):experience.eligible();}
     public final ServantExperience experience=new ServantExperience(this);
     public final PlayerMobTotems totems = new PlayerMobTotems(this);
@@ -449,7 +489,8 @@ public class PlayerMobServant extends Summoned
     public boolean healingCast(){return healingCast;}
     public boolean recoveryActive(){return recoveringHealth;}
     public boolean canRescueSelf(){return potions.canRescueSelf();}
-    public int dangerLevel(){return threat().danger();}
+    int traceDanger=-1;
+    public int dangerLevel(){return traceDanger=threat().danger();}
     public boolean canRegenerate(){return hasEffect(net.minecraft.world.effect.MobEffects.REGENERATION)
             || level().getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_NATURAL_REGENERATION) && servantFood.getFoodLevel()>=18;}
 
@@ -821,6 +862,11 @@ public class PlayerMobServant extends Summoned
             }
         }
         ServantTeleportHelper.tick(this);
+        if(BattleTrace.enabled(this)){
+            if(BattleTrace.enabled(this))BattleTrace.note(this,"盾状态",shieldDisableTicks,forcedStandTicks,shieldBlockCount,crouchGuardNoMeleeBlocks,lastGuardContact,guardHoldSince,repositionGuard,shieldToggleCount);
+            if(BattleTrace.enabled(this))BattleTrace.note(this,"体力与动作",eatingBite,fleeEatActive,recoveringHealth,meleeTiming.waiting(),getAttributeValue(Attributes.ATTACK_SPEED),getAttributeValue(Attributes.MOVEMENT_SPEED));
+            tactics.traceState();BattleTrace.frame(this);
+        }
     }
 
     public Player experienceOwner(){
@@ -1184,6 +1230,7 @@ public class PlayerMobServant extends Summoned
         entityData.define(ARCANE_SCROLL, false);
         entityData.define(DATA_SNEAK_CASTING, false);
         entityData.define(XP_MAGNET,false);
+        entityData.define(FACE_COMBAT,false);
     }
 
     @Override
@@ -1228,7 +1275,9 @@ public class PlayerMobServant extends Summoned
         if (!isValidCombatTargetForGoal(target) || skills.active()) {
             return false;
         }
-        stopShieldGuard();
+        if(!isCastingWand() && !tactics.guardingShot())faceCombat(hit);
+        // 普通主手攻击不重置副手已经积累的格挡时间。跳劈在实际挥击入口单独放盾。
+        if(!isUsingShield() || !isShieldConfiguration() || JerotesItems.isTwoHanded(getMainHandItem()))stopShieldGuard();
         if (isUsingTridentAim()) {
             stopUsingItem();
         }
@@ -1237,7 +1286,10 @@ public class PlayerMobServant extends Summoned
             applyCritModifiers();
         }
         if(target instanceof LivingEntity living)skills.onStrike(living);
+        int shieldBefore=getTicksUsingItem();
         boolean attacked = super.doHurtTarget(hit);
+        if(BattleTrace.enabled(this))BattleTrace.event(this,"挥击盾龄",shieldBefore,getTicksUsingItem(),isBlocking(),critical);
+        if(BattleTrace.enabled(this))BattleTrace.hit(this,hit,attacked);
         if (critical) {
             removeCritModifiers();
         }
@@ -1467,6 +1519,7 @@ public class PlayerMobServant extends Summoned
     }
 
     public void jumpForCrit() {
+        if(BattleTrace.enabled(this))BattleTrace.event(this,"跳劈起跳",getDeltaMovement().toString());
         meleeTiming.takeOff();
         servantFood.addExhaustion(.05F);
         setCombatChaseSprint(false);
@@ -1486,8 +1539,13 @@ public class PlayerMobServant extends Summoned
         return owner.distanceToSqr(Vec3.atBottomCenterOf(path.getTarget()))<distanceToSqr(owner);
     }
     public float stridePower(){return getJumpPower();}
+    public float strideFriction(){
+        var ground=getBlockPosBelowThatAffectsMyMovement();
+        return level().getBlockState(ground).getFriction(level(),ground,this);
+    }
     @Override public void jumpFromGround(){
-        super.jumpFromGround();
+        Vec3 before=getDeltaMovement();boolean sprint=isSprinting();super.jumpFromGround();if(BattleTrace.enabled(this))BattleTrace.jump(this,sprint,before);
+        if(!level().isClientSide && moveControl instanceof PlayerMobStrafeMoveControl control)control.launched();
         if(!level().isClientSide)servantFood.addExhaustion(isSprinting()?.2F:.05F);
     }
     public boolean canRunJump(){return servantFood.getFoodLevel()>6 && !eatingBite && (!isUsingItem() || isUsingShield() && !isCrouchGuarding() && !tactics.guardingShot())
@@ -1500,6 +1558,7 @@ public class PlayerMobServant extends Summoned
         boolean active = wantSprint && !isPassenger() && !eatingBite && servantFood.getFoodLevel()>6
                 && !isCrouchGuarding() && !isDaggerSneaking();
         if (isSprinting() != active) {
+        if(BattleTrace.enabled(this))BattleTrace.event(this,"疾跑变化",wantSprint,active,BattleTrace.caller());
             setSprinting(active);
         }
         if (entityData.get(CHASE_SPRINTING) != active) {
@@ -1578,6 +1637,7 @@ public class PlayerMobServant extends Summoned
     public boolean hurt(DamageSource source, float amount) {
         boolean shieldUp = !level().isClientSide && amount > 0.0F && isUsingShieldAnyHand();
         boolean blocking = shieldUp && isDamageSourceBlocked(source);
+        if(BattleTrace.enabled(this))BattleTrace.block(this,blocking);if(BattleTrace.enabled(this))BattleTrace.event(this,"受击判定",source.getMsgId(),BattleTrace.id(source.getEntity()),amount,shieldUp,blocking,getTicksUsingItem(),isCrouchGuarding(),source.is(DamageTypeTags.BYPASSES_SHIELD),String.valueOf(source.getSourcePosition()),getLookAngle().toString());
         if (blocking){potions.blocked();lastGuardContact=tickCount;}
         if (blocking && canDisableShield(source)) {
             disableShieldFor(PlayerMobServantConfig.SHIELD_BREAK_DISABLE_TICKS.get());
@@ -1590,10 +1650,17 @@ public class PlayerMobServant extends Summoned
             }
             return broke;
         }
-        if (shieldUp && !blocking && source.is(DamageTypeTags.BYPASSES_SHIELD)) {
+        // 保留直接穿盾攻击的破盾规则。无实体跳伤、药水及间接魔法只扣血，不刷新禁盾。
+        if(BattleTrace.enabled(this))BattleTrace.note(this,"穿盾来源",source.getMsgId(),BattleTrace.id(source.getDirectEntity()),source.is(DamageTypeTags.BYPASSES_SHIELD));
+        if(shieldUp && !blocking && source.is(DamageTypeTags.BYPASSES_SHIELD)
+                && source.getDirectEntity()!=null && source.getDirectEntity()!=this
+                && !source.is(net.minecraft.world.damagesource.DamageTypes.WITHER)
+                && !source.is(net.minecraft.world.damagesource.DamageTypes.MAGIC)
+                && !source.is(net.minecraft.world.damagesource.DamageTypes.INDIRECT_MAGIC)
+                && !(source.getDirectEntity() instanceof net.minecraft.world.entity.projectile.ThrownPotion)
+                && !(source.getDirectEntity() instanceof net.minecraft.world.entity.AreaEffectCloud)){
             disableShieldFor(PlayerMobServantConfig.SHIELD_BREAK_DISABLE_TICKS.get());
         }
-
         float before = getHealth();
         boolean hurt = super.hurt(source, amount);
         if (hurt && before > getHealth()) tactics.hit(source.getEntity());
@@ -1616,14 +1683,14 @@ public class PlayerMobServant extends Summoned
 
     @Override
     public SoundEvent getHurtSound(DamageSource source) {
-        if (isUsingShieldAnyHand()) {
+        if (isUsingShieldAnyHand() && !source.is(DamageTypeTags.BYPASSES_SHIELD)) {
             return SoundEvents.SHIELD_BLOCK;
         }
         return super.getHurtSound(source);
     }
 
     private boolean canDisableShield(DamageSource source) {
-        Entity attackerEntity = source.getEntity();
+        Entity attackerEntity = source.getDirectEntity();
         if (!(attackerEntity instanceof LivingEntity attacker)) {
             return false;
         }
@@ -1703,6 +1770,7 @@ public class PlayerMobServant extends Summoned
 
     private void disableShieldFor(int ticks) {
         boolean wasGuarding = isUsingShieldAnyHand();
+        if(BattleTrace.enabled(this))BattleTrace.event(this,"禁盾",ticks,shieldBlockCount,BattleTrace.caller());
         shieldDisableTicks = Math.max(shieldDisableTicks, Math.max(0, ticks));
         shieldBlockCount = 0;
         stopShieldGuard();
@@ -1752,6 +1820,7 @@ public class PlayerMobServant extends Summoned
             }
         }
         if (isShiftKeyDown() != want) {
+        if(BattleTrace.enabled(this))BattleTrace.event(this,"蹲姿变化",want,isUsingShield(),forcedStandTicks);
             setShiftKeyDown(want);
         }
         updateShieldPose();
@@ -1824,7 +1893,29 @@ public class PlayerMobServant extends Summoned
     private LivingEntity guardFoe;
     public boolean repositionGuard;
     public boolean braceForHit(LivingEntity target){
-        return canGuardWithShield(target) && facingAttack(target) && (PlayerMobBattlefield.heavy(target) || dangerLevel()>=2);
+        if(!canGuardWithShield(target) || nonMeleePhase(target))return false;
+        if(tactics.guardingShot())return true;
+        boolean near=isWithinCrouchRange(target) || PlayerMobMeleeAttackGoal.gapDistanceSqr(this,target)<=meleeAttackReachSqr();
+        // 重击也会波及副目标，不能仅因敌人锁定了队友就贸然跳劈。
+        return (near || facingAttack(target)) && (PlayerMobBattlefield.heavy(target) || dangerLevel()>=2
+                || CombatObservations.areaThreat(target) || CombatObservations.powerful(target));
+    }
+    private int restoredJumpShield=-1;
+    public void restoreJumpShield(LivingEntity target){
+        if(!isAlive() || eatingBite || isCastingWand() || isUsingItem() && !isUsingShield() || !isShieldConfiguration()
+                || !canGuardWithShield(target))return;
+        restoredJumpShield=tickCount;
+        startShieldGuard(target);
+        if(BattleTrace.enabled(this))BattleTrace.event(this,"跳劈重举",isUsingShield(),getTicksUsingItem(),shieldDisableTicks);
+    }
+    public boolean closePursuit(LivingEntity threat){
+        return threat instanceof Mob enemy && enemy.isAlive() && enemy.getTarget()==this && !nonMeleePhase(enemy)
+                && (enemy.isWithinMeleeAttackRange(this) || isWithinCrouchRange(threat)) && enemy.hasLineOfSight(this);
+    }
+    public void retreatGuard(LivingEntity threat){
+        if(closePursuit(threat) && !pearlFlying() && !eatingBite && !isCastingWand() && !skills.active()
+                && !isUsingItem() && isShieldConfiguration())startShieldGuard(threat);
+        else if(isUsingShield() && !closePursuit(threat))stopShieldGuard();
     }
     private boolean heavyGuard(LivingEntity target){
         if(!facingAttack(target) || tactics.onCircuit() || tactics.retreating() || repositionGuard || !onGround()
@@ -1836,6 +1927,8 @@ public class PlayerMobServant extends Summoned
                 PlayerMobArmor.estimate(this,damageSources().mobAttack(target),(float)damage.getValue())>=getMaxHealth()*.2F;
     }
     public boolean guardApproach(LivingEntity target){
+        if(restoredJumpShield==tickCount && isUsingShield() && canGuardWithShield(target))return true;
+        if(meleeTiming.waiting() && isUsingShield() && canGuardWithShield(target))return true;
         if(target==null || skills.active() || eatingBite || isCastingWand() || meleeTiming.waiting() || tactics.kiting()
                 || isUsingItem() && !isUsingShield() && !isUsingTwoHandedBlock())return false;
         if(!canGuardWithShield(target))return false;
@@ -1848,7 +1941,8 @@ public class PlayerMobServant extends Summoned
     }
 
      public boolean canGuardWithShield(Entity target) {
-        if (tactics.onCircuit() || tactics.retreating() || !Boolean.TRUE.equals(PlayerMobServantConfig.SHIELD_ENABLED.get())
+        if (tactics.onCircuit() || tactics.retreating() && (!(target instanceof LivingEntity foe) || !closePursuit(foe))
+                || !Boolean.TRUE.equals(PlayerMobServantConfig.SHIELD_ENABLED.get())
                 || shieldDisableTicks > 0 || !(target instanceof LivingEntity living)
                 || !isValidCombatTargetForGoal(living)
                 || !(isShieldConfiguration() || isTwoHandedBlockConfiguration())) {
@@ -1862,6 +1956,7 @@ public class PlayerMobServant extends Summoned
     }
 
      public void startShieldGuard(Entity target) {
+        if(BattleTrace.enabled(this))BattleTrace.note(this,"请求举盾",BattleTrace.id(target),shieldDisableTicks);
         if (level().isClientSide || !canGuardWithShield(target)) {
             return;
         }
@@ -1884,6 +1979,7 @@ public class PlayerMobServant extends Summoned
     }
 
      public void stopShieldGuard() {
+        if(isUsingShield())if(BattleTrace.enabled(this))BattleTrace.event(this,"放盾",getTicksUsingItem(),BattleTrace.caller());
         if (isUsingShield() || isUsingTwoHandedBlock()) {
             stopUsingItem();
         }
@@ -2084,7 +2180,7 @@ public class PlayerMobServant extends Summoned
 
     private boolean isShieldConfiguration() {
         ItemStack main = getMainHandItem();
-        return (isMeleeWeapon(main) || isTridentLike(main)) && isShieldItem(getOffhandItem());
+        return (main.isEmpty() || isMeleeWeapon(main) || isTridentLike(main)) && isShieldItem(getOffhandItem());
     }
 
     boolean isTwoHandedBlockConfiguration() {
@@ -2209,9 +2305,12 @@ public class PlayerMobServant extends Summoned
 
     public boolean tryRetreat(Vec3 dir,double travel,@Nullable LivingEntity threat,String source) {
         if(level().isClientSide || pearlFlying() || !isAlive() || isPassenger())return false;
-        stopShieldGuard();
+        // 空背包或位移失败不应反复清零已建立的格挡；真正使用物品时才让出手。
+        if(!isUsingShield() || !closePursuit(threat))stopShieldGuard();
         if(isUsingItem() && PlayerMobCombatProfile.ranged(getUseItem())) {stopUsingItem();setChargingCrossbow(false);}
-        return skills.backstep(threat,dir) || PlayerMobWandSpellGoal.tryBurst(this,dir,travel,source) || enderPearl.retreat(dir,travel,threat);
+        boolean moved=skills.backstep(threat,dir) || PlayerMobWandSpellGoal.tryBurst(this,dir,travel,source) || enderPearl.retreat(dir,travel,threat);
+        if(moved && isUsingShield())stopShieldGuard();
+        return moved;
     }
 
     public boolean isTrappedInHazard() {

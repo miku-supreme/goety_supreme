@@ -1,5 +1,6 @@
 package cn.blockforge.generated.goetysupreme.util;
 
+import cn.blockforge.generated.goetysupreme.entity.BattleTrace;
 import com.Polarice3.Goety.api.entities.ally.IServant;
 import com.Polarice3.Goety.api.items.IPersist;
 import com.Polarice3.Goety.api.items.ISoulRepair;
@@ -258,7 +259,7 @@ public final class PlayerMobServantGoals {
                         }
                         return valid;
                     },
-                    servant::stopShieldGuard,
+                    ()->{if(!servant.isUsingShield() || JerotesItems.isTwoHanded(servant.getMainHandItem()))servant.stopShieldGuard();},
                     () -> {
                         if (isBetterCombatAttackValid(token, target, weapon)) {
                             betterCombatAttackQueued = false;
@@ -291,6 +292,7 @@ public final class PlayerMobServantGoals {
             betterCombatAttackTarget = oldTarget;
             betterCombatAttackWeapon = oldWeapon;
             if(result==BetterMobCombatCompat.AttackResult.OUT_OF_REACH){
+        if(BattleTrace.enabled(servant))BattleTrace.note(servant,"BMC拒绝","原生武器范围不足");
                 if(PlayerMobMeleeAttackGoal.gapDistanceSqr(servant,target)<=getAttackReachSqr(target))reposition();
                 return true;
             }
@@ -311,7 +313,7 @@ public final class PlayerMobServantGoals {
             super.stop();
             jumpCritPending = false;
             jumpCritHoldTicks = 0;
-            servant.stopShieldGuard();
+            if(!servant.isUsingShield() || !servant.closePursuit(servant.getTarget()) || !servant.recoveryActive() && !servant.isUnderFocusFire())servant.stopShieldGuard();
             servant.setCombatChaseSprint(false);
         }
 
@@ -327,7 +329,7 @@ public final class PlayerMobServantGoals {
             LivingEntity target = servant.getTarget();
             boolean mobile = target != null && !servant.tactics.profile().caster()
                     && (servant.tactics.locked(target) || servant.getNavigation() instanceof cn.blockforge.generated.goetysupreme.ai.PlayerMobHazards nav && nav.preferRange(target));
-            if (!betterCombatAttackQueued && !(betterCombatUpswingStarted && BetterMobCombatCompat.windingUp(servant)) && servant.guardApproach(target)) {
+            if ((servant.isUsingShield() || !betterCombatAttackQueued && !(betterCombatUpswingStarted && BetterMobCombatCompat.windingUp(servant))) && servant.guardApproach(target)) {
                 servant.startShieldGuard(target);
             } else {
                 servant.stopShieldGuard();
@@ -351,6 +353,7 @@ public final class PlayerMobServantGoals {
 
         @Override
         public void checkAndPerformAttack(LivingEntity target, double distanceSqr) {
+        if(BattleTrace.enabled(servant))BattleTrace.note(servant,"出刀检查",distanceSqr,getAttackReachSqr(target),getTicksUntilNextAttack(),jumpCritPending,betterCombatAttackQueued,betterCombatUpswingStarted);
             if(servant.skills.active())return;
             // 切目标导致目标任务重启时，仍按实体保存的起跳状态等待下落。
             if(timing().waiting() && !servant.onGround())jumpCritPending=true;
@@ -383,6 +386,7 @@ public final class PlayerMobServantGoals {
                 if (servant.onGround() || ++jumpCritHoldTicks > JUMP_CRIT_HOLD_LIMIT_TICKS) {
                     jumpCritPending = false;
                     if (servant.onGround() && inMelee && isTimeToAttack())performAttack(target);
+                    else servant.restoreJumpShield(target);
                 }
                 return;
             }
@@ -403,8 +407,10 @@ public final class PlayerMobServantGoals {
         public void performJumpHit(LivingEntity target) {
             timing().swing(mob.level().getGameTime(),true);
             servant.stopShieldGuard();
-            this.mob.swing(InteractionHand.MAIN_HAND);
-            finishStrike(target);
+            try{
+                this.mob.swing(InteractionHand.MAIN_HAND);
+                finishStrike(target);
+            }finally{servant.restoreJumpShield(target);}
         }
 
         private void finishStrike(LivingEntity target){
@@ -414,7 +420,6 @@ public final class PlayerMobServantGoals {
 
         public void performAttack(LivingEntity target) {
             resetAttackCooldown();
-            servant.stopShieldGuard();
             this.mob.swing(InteractionHand.MAIN_HAND);
             finishStrike(target);
         }
@@ -660,7 +665,7 @@ public final class PlayerMobServantGoals {
             displacementSettle = 0;
             displacementDelay = 0;
             servant.fleeEatActive = true;
-            servant.stopShieldGuard();
+            if(!servant.closePursuit(servant.getTarget()))servant.stopShieldGuard();
             servant.setCombatChaseSprint(true);
         }
 
@@ -694,7 +699,8 @@ public final class PlayerMobServantGoals {
             LivingEntity pursuer=servant.tactics.pursuingBoss();
             if(pursuer!=null && (target==null || servant.distanceToSqr(pursuer)<servant.distanceToSqr(target)))target=pursuer;
             boolean incoming=pursuer!=null && pursuer.hasLineOfSight(servant) && servant.dangerLevel()>0;
-            if (target==null || servant.distanceToSqr(target) >= ESCAPE_DISTANCE_SQR && (!incoming || fleeTicks>=FLEE_REPATH_TICKS)
+            servant.retreatGuard(target);
+            if (target==null || !servant.closePursuit(target) && PlayerMobMeleeAttackGoal.gapDistanceSqr(servant,target) >= ESCAPE_DISTANCE_SQR && (!incoming || fleeTicks>=FLEE_REPATH_TICKS)
                     || fleeTicks >= MAX_FLEE_TICKS) {
                 if(servant.hasFleeEatFood())servant.startEatBite(PlayerMobEatMode.FLEE);
                 eating=servant.eatingBite;

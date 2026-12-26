@@ -91,7 +91,7 @@ public final class PlayerMobFocusFireEscapeGoal extends Goal {
         mob.setAggressive(true);
         mob.markFocusFireEscaped();
         mob.tactics.setRetreating(true);
-        mob.stopShieldGuard();
+        if(!mob.closePursuit(mob.getTarget()))mob.stopShieldGuard();
         awaitingPearl = false;
         fleeTicks = 0;
         fleeRepath = 0;
@@ -123,11 +123,13 @@ public final class PlayerMobFocusFireEscapeGoal extends Goal {
     public void tick() {
         fleeTicks++;
         // 首次立即撤离；前一秒内仍连续挨打才补位移。珍珠飞行期间只走路。
-        if (!mob.pearlFlying() && fleeTicks>=SECOND_WINDOW_TICKS && !mob.isUnderFocusFire()) {
+        LivingEntity threat = mob.nearestThreat(mob.getTarget(), THREAT_RADIUS);
+        if(mob.closePursuit(mob.getTarget()))threat=mob.getTarget();
+        if (!mob.pearlFlying() && fleeTicks>=SECOND_WINDOW_TICKS && !mob.isUnderFocusFire()
+                && !(mob.recoveryActive() && mob.closePursuit(threat))) {
             expired = true;
             return;
         }
-        LivingEntity threat = mob.nearestThreat(mob.getTarget(), THREAT_RADIUS);
         if (!mob.pearlFlying() && (mob.isUnderPanicEscape() || --displacementDelay <= 0 && (fleeTicks==1 || mob.isUnderFocusFire()))) {
             boolean panic = panicEscape || mob.isUnderPanicEscape();
             double distance = threat == null ? Double.MAX_VALUE : mob.distanceTo(threat);
@@ -145,6 +147,7 @@ public final class PlayerMobFocusFireEscapeGoal extends Goal {
             }
             displacementDelay = 10;
         }
+        mob.retreatGuard(threat);
         if (fleePos == null || --fleeRepath <= 0) {
             fleePos = LandRandomPos.getPosAway(mob, 16, 7,
                     threat != null ? threat.position() : mob.position());
