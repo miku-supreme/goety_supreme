@@ -301,7 +301,6 @@ public class SerponCombatExecuter extends AbstractSerpon {
 
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
-        if(refusesCooperation())return InteractionResult.FAIL;
         LivingEntity owner = getTrueOwner();
         if (owner == player && isAlive() && !player.isSpectator()) {
             ItemStack held = player.getItemInHand(hand);

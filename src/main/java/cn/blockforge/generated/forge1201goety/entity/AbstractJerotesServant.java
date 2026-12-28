@@ -87,13 +87,19 @@ import cn.blockforge.generated.goetysupreme.util.ServantMoveModes;
 import cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper;
 import cn.blockforge.generated.goetysupreme.entity.SnowGolemServant;
 
-public abstract class AbstractJerotesServant extends Summoned implements IServant, OwnableEntity {
+public abstract class AbstractJerotesServant extends Summoned implements IServant, OwnableEntity,
+        cn.blockforge.generated.goetysupreme.data.SerponRelations.SummonTrust {
 
     public static final int JEROTES_SERVANT_LIFESPAN_TICKS = 60 * 20;
 
     private static final int WANDERING_FLAG = 1;
     private static final int STAYING_FLAG = 2;
     private static final int NATURAL_FLAG = 4;
+    // 只同步召唤来源，当前主人由 Goety 自己的同步 UUID 决定，换主人时不残留旧授权。
+    private static final int TRUST_SUMMONER = 8;
+    @Override public boolean trustsSummoner(UUID playerId) {
+        return playerId != null && getFlag(TRUST_SUMMONER) && playerId.equals(getOwnerId());
+    }
 
     private static final EntityDataAccessor<Byte> SERVANT_FLAGS =
             SynchedEntityData.defineId(AbstractJerotesServant.class, EntityDataSerializers.BYTE);
@@ -539,6 +545,7 @@ public abstract class AbstractJerotesServant extends Summoned implements IServan
     public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty,
             MobSpawnType spawnType, SpawnGroupData spawnData, CompoundTag tag) {
         SpawnGroupData result = super.finalizeSpawn(level, difficulty, spawnType, spawnData, tag);
+        if (spawnType == MobSpawnType.MOB_SUMMONED) setFlag(TRUST_SUMMONER, true);
         setConfigurableAttributes();
         equipDefaultGear(random);
         setHealth(getMaxHealth());
@@ -562,8 +569,16 @@ public abstract class AbstractJerotesServant extends Summoned implements IServan
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         UUID owner = getOwnerId();
+        tag.putBoolean("SupremeTrustSummoner",getFlag(TRUST_SUMMONER));
         if (owner != null) {
             tag.putUUID("Owner", owner);
+            // J 系列背包在客户端调用 saveWithoutId，读取根级 Trusted，不读取 ForgeData。
+            if (trustsSummoner(owner)) {
+                var trusted=tag.getList("Trusted",net.minecraft.nbt.Tag.TAG_INT_ARRAY);
+                var uuid=NbtUtils.createUUID(owner);
+                if (!trusted.contains(uuid)) trusted.add(uuid);
+                tag.put("Trusted",trusted);
+            }
         }
         tag.putBoolean("wandering", isWandering());
         tag.putBoolean("staying", isStaying());
@@ -584,6 +599,7 @@ public abstract class AbstractJerotesServant extends Summoned implements IServan
         if (tag.hasUUID("Owner")) {
             setOwnerId(tag.getUUID("Owner"));
         }
+        setFlag(TRUST_SUMMONER,tag.getBoolean("SupremeTrustSummoner"));
         setWandering(tag.getBoolean("wandering"));
         setStaying(tag.getBoolean("staying"));
         summonPotency = tag.contains("SummonPotency") ? Math.max(0, tag.getInt("SummonPotency")) : 0;

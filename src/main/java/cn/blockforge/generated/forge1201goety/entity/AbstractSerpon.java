@@ -98,17 +98,9 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
     private MerchantOffers serponOffers;
     private MerchantOffers customerView;
     private int quoteTier;
-    private boolean cooperationPaused;
-
-    public boolean refusesCooperation(){return cooperationPaused;}
-    @Override public boolean canBeCommanded(){return !cooperationPaused && super.canBeCommanded();}
-    @Override public boolean canFollow(){return !cooperationPaused && super.canFollow();}
-    @Override public boolean altStaying(){return cooperationPaused || super.altStaying();}
-    @Override public boolean canAttack(LivingEntity target){
-        return (!cooperationPaused || (target!=getTrueOwner() && target==getLastHurtByMob())) && super.canAttack(target);
-    }
+    // 文明关系限制交易；个体与召唤者的合作、指令和装备由原仆从机制管理。
     private boolean canTrade(Player p){
-        return !cooperationPaused && SerponRules.trade(SerponRelations.get(p),this instanceof SerponCombatExecuter);
+        return SerponRules.trade(SerponRelations.get(p),this instanceof SerponCombatExecuter);
     }
 
     private final java.util.List<Integer> tradeCooldownTicks = new java.util.ArrayList<>();
@@ -627,12 +619,7 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
 
     @Override
     public void tick() {
-        if(level() instanceof net.minecraft.server.level.ServerLevel server){
-            boolean pause=getOwnerId()!=null && SerponRelations.get(server,getOwnerId()) < -500;
-            if(pause!=cooperationPaused){
-                cooperationPaused=pause;getNavigation().stop();setTarget(null);
-                if(pause){if(isCommanded()){setCommandPos(null,true);setCommandTick(0);}stopUsingItem();}
-            }
+        if(!level().isClientSide){
             if(tradingPlayer!=null && (!canTrade(tradingPlayer) || !tradingPlayer.isAlive() || tradingPlayer.level()!=level()
                     || SerponRules.tier(SerponRelations.get(tradingPlayer))!=quoteTier)){
                 var previous=tradingPlayer;setTradingPlayer(null);
@@ -1046,7 +1033,6 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(this))return InteractionResult.CONSUME;
-        if (refusesCooperation()) return InteractionResult.FAIL;
         ItemStack held = player.getItemInHand(hand);
         LivingEntity owner = getTrueOwner();
         if (owner != null && owner != player) {

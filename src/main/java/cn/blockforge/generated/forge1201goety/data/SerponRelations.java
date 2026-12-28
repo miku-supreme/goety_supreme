@@ -48,7 +48,11 @@ public final class SerponRelations extends SavedData {
         if(d.entry(p.getUUID()).getBoolean(key))return;
         add(p,reward);d.entry(p.getUUID()).putBoolean(key,true);d.setDirty();
     }
-    public static boolean trusts(LivingEntity e,Player p){return e.getPersistentData().getCompound(TRUST).getBoolean(p.getStringUUID());}
+    public interface SummonTrust { boolean trustsSummoner(UUID playerId); }
+    public static boolean trusts(LivingEntity e,Player p){
+        return e instanceof SummonTrust summoned && summoned.trustsSummoner(p.getUUID())
+                || e.getPersistentData().getCompound(TRUST).getBoolean(p.getStringUUID());
+    }
     public static boolean trust(LivingEntity e,Player p){
         if(e.level().isClientSide || trusts(e,p))return false;
         var tag=e.getPersistentData().getCompound(TRUST);tag.putBoolean(p.getStringUUID(),true);

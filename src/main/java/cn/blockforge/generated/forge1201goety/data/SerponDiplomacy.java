@@ -18,7 +18,9 @@ import net.minecraftforge.registries.ForgeRegistries;
 
 @Mod.EventBusSubscriber(modid="goety_supreme")
 public final class SerponDiplomacy {
-    private static final String NOT_WILD="goety_supreme:serpon_not_wild";
+    // 旧版因出生方式漏奖。旧标记只用于补领，不能在首位玩家补领后删除。
+    private static final String LEGACY_SKIPPED="goety_supreme:serpon_not_wild";
+    private static final String REWARDED="goety_supreme:serpon_trust_rewarded";
     private static boolean wildType(Entity e){
         return SerponEvents.member(e) && "jerotesvillage".equals(ForgeRegistries.ENTITY_TYPES.getKey(e.getType()).getNamespace());
     }
@@ -53,11 +55,19 @@ public final class SerponDiplomacy {
                 || victim.getTarget()==source || source.getTarget()==victim)return;
         if(wildType(victim)&&attitude(victim,source)>0 || wildType(source)&&attitude(source,victim)>0)e.setCanceled(true);
     }
-    @SubscribeEvent public static void spawn(MobSpawnEvent.FinalizeSpawn e){
-        if(wildType(e.getEntity()))switch(e.getSpawnType()){
-            case SPAWN_EGG, COMMAND, DISPENSER, MOB_SUMMONED -> e.getEntity().getPersistentData().putBoolean(NOT_WILD,true);
-            default -> { }
-        }
+    private static boolean claimTrustReward(Mob mob,Player player,boolean fresh){
+        if(!wildType(mob) || mob instanceof OwnableEntity pet && pet.getOwnerUUID()!=null
+                || mob instanceof com.Polarice3.Goety.api.entities.IOwned owned && owned.getOwnerId()!=null)return false;
+        var data=mob.getPersistentData();
+        if(data.hasUUID(SerponRelations.BATTLE))return false;
+        var paid=data.getCompound(REWARDED);
+        String id=player.getStringUUID();
+        if(paid.getBoolean(id))return false;
+        // 原版 74 已信服且未被出生来源过滤的个体当时已经给过分，不重复发放。
+        if(!fresh && !data.getBoolean(LEGACY_SKIPPED))return false;
+        paid.putBoolean(id,true);
+        data.put(REWARDED,paid);
+        return true;
     }
     @SubscribeEvent(priority=EventPriority.HIGH) public static void offer(PlayerInteractEvent.EntityInteract e){
         var id=ForgeRegistries.ITEMS.getKey(e.getItemStack().getItem());
@@ -73,8 +83,7 @@ public final class SerponDiplomacy {
         if(!p.level().isClientSide){
             if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(m)||!SerponHornItem.prepareOne(m))return;
             boolean fresh=SerponRelations.trust(m,p);
-            if(fresh && wildType(m) && !m.getPersistentData().getBoolean(NOT_WILD) && !m.getPersistentData().hasUUID(SerponRelations.BATTLE))
-                SerponRelations.add(p,5);
+            if(claimTrustReward(m,p,fresh))SerponRelations.add(p,5);
             if(m.getTarget()==p)m.setTarget(null);
             p.getCooldowns().addCooldown(e.getItemStack().getItem(),480);
             p.displayClientMessage(Component.translatable("message.goety_supreme.serpon_trust",m.getDisplayName()),true);

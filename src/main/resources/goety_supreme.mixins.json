@@ -13,6 +13,7 @@
     "JvSerponSignalMixin",
     "JvSerponWaveMixin",
     "JvSerponFactionMixin",
+    "JvSerponAssistMixin",
     "FocusIssuedMenuMixin",
     "FocusIssuedSlotMixin",
     "PlayerMobTotemMixin",

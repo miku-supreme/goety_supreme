@@ -23,7 +23,7 @@
     },
     {
       "type":"patchouli:text",
-      "text":"Check your relations with the Carved Contacter. Above 500, ordinary Serpons recognize you without a writ. Below -500, a writ no longer protects you from the faction. Summoned partners suspend cooperation and inventory access until relations recover. War Pythons, Chariots and Crossbow Turrets are exempt."
+      "text":"Check relations with the Carved Contacter. Above 500, ordinary Serpons recognize you without a writ. Below -500, a writ no longer protects you from the faction and trade stops. Trusted allies still fight alongside you. Commands and inventory access remain available. Rituals and foci earn a summoned Serpon’s trust without triggering battle preparation."
     },
     {
       "type":"patchouli:text",
