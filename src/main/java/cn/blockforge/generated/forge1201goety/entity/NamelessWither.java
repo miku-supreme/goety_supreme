@@ -546,6 +546,16 @@ public class NamelessWither extends NamelessWitherBase {
         this.summonBloodMinions();
     }
 
+    private boolean laserInProgress() {
+        return laserWindup > 0 || laserTicks > 0;
+    }
+
+    @Override protected boolean deferRamStart() {
+        // 父类先于 tickSkills 运行：为本刻即将就绪的激光保留优先权。
+        return laserInProgress() || entityData.get(DATA_SLAM_CHARGE) > 0
+                || (laserCooldown <= 1 && isHoveringAtStation() && getTarget() != null && getTarget().isAlive());
+    }
+
     private void tickSkills() {
         if (this.laserCooldown > 0) {
             --this.laserCooldown;
@@ -572,6 +582,11 @@ public class NamelessWither extends NamelessWitherBase {
         if (this.laserWindup > 0 && --this.laserWindup == 0) {
             this.castCorruptedLaser();
         }
+        // 仅互斥两种主体动作；上面的无名束、侧头和被动仍正常更新。
+        if (laserInProgress() || this.ramTicks > 0) return;
+        if (isShellActive() && this.entityData.get(DATA_SLAM_CHARGE) == 0) {
+            this.entityData.set(DATA_SHELL_ACTIVE, false);
+        }
         int slamCharge = this.entityData.get(DATA_SLAM_CHARGE);
         if (slamCharge > 0) {
             if (this.level() instanceof ServerLevel server) {
@@ -584,6 +599,7 @@ public class NamelessWither extends NamelessWitherBase {
             if (slamCharge == 1) {
                 this.beginRamCharge();
             }
+            return;
         }
         LivingEntity target = this.getTarget();
         if (target == null || !target.isAlive()) {
@@ -593,6 +609,7 @@ public class NamelessWither extends NamelessWitherBase {
             this.laserCooldown = 1200;
             this.laserWindup = LASER_WINDUP;
             this.playSound(GreenSmithFx.sound("corrupt_beam_start"), 1.4F, 0.8F);
+            return;
         }
         if (!isStaying() && this.slamCooldown <= 0) {
             this.slamCooldown = 600;

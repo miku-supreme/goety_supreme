@@ -262,6 +262,8 @@ public final class ClientLayers {
         event.registerLayerDefinition(
                 PrisonGolemModel.LAYER,
                 PrisonGolemModel::createBodyLayer);
+        event.registerLayerDefinition(cn.blockforge.generated.goetysupreme.model.PrisonDetectorModel.LAYER,
+                cn.blockforge.generated.goetysupreme.model.PrisonDetectorModel::layer);
         event.registerLayerDefinition(
                 WitherWarlordModel.LAYER,
                 WitherWarlordModel::createBodyLayer);

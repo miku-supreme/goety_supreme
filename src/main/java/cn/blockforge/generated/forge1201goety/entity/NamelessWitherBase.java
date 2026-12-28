@@ -418,6 +418,11 @@ public class NamelessWitherBase extends AbstractWitherServantBase
         playSound(SoundEvents.BEACON_DEACTIVATE, 1.5F, 0.7F);
     }
 
+    /** 仅拦截新冲锋，不冻结冷却或消耗待执行的必冲。 */
+    protected boolean deferRamStart() {
+        return false;
+    }
+
     protected boolean updateCharge() {
         LivingEntity target = getTarget();
         if (ramTicks > 0) {
@@ -448,6 +453,7 @@ public class NamelessWitherBase extends AbstractWitherServantBase
             if (ramCooldown > 0) {
                 --ramCooldown;
             }
+            if (deferRamStart()) return false;
             if (forceRamNext || ramCooldown <= 0) {
                 double distance = distanceToSqr(target);
                 if (forceRamNext || (distance > 64.0D && distance < TARGET_RANGE_SQR)) {

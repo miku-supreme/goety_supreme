@@ -29,9 +29,12 @@ final class LaserScatter {
     private long emitted=Long.MIN_VALUE;
     private Vec3 side;
     LaserScatter(UUID id,boolean green){
+        this(id,green?0xCFFF85:0xCAAFFF,green?0x8AFA36:0x8655FF);
+    }
+    LaserScatter(UUID id,int bright,int mid){
         rng=new SplittableRandom(id.getMostSignificantBits()^id.getLeastSignificantBits());
-        bright=green?0xCFFF85:0xCAAFFF;
-        mid=green?0x8AFA36:0x8655FF;
+        this.bright=bright;
+        this.mid=mid;
     }
     private static final class Mote {
         double born,life,along,cos,sin,speed,drift,size,x,y,z,dx,dy,dz;

@@ -36,6 +36,21 @@ public final class PrisonGolemModel extends AbstractGolemServantModel<PrisonGole
         super(root);
     }
 
+    @Override public void setupAnim(PrisonGolem entity, float swing, float amount, float age, float yaw, float pitch) {
+        int action = entity.prisonAction();
+        float partial = net.minecraft.util.Mth.frac(age);
+        if (action < 0) {
+            PrisonActions.apply(this, PrisonActions.WAKE, (PrisonGolem.WAKE_TICKS + action + partial) / 20F);
+        } else if (action > 0) {
+            PrisonActions.apply(this, PrisonActions.DEPLOY, (PrisonGolem.DEPLOY_TICKS - action + partial) / 20F);
+        } else if (entity.isCharging() && !entity.isAttackAnimating()) {
+            float phase = net.minecraft.util.Mth.frac(swing / (2F * (float)Math.PI));
+            PrisonActions.apply(this, PrisonActions.CHARGE, phase * CHARGE_LENGTH / 20F);
+        } else {
+            super.setupAnim(entity,swing,amount,age,yaw,pitch);
+        }
+    }
+
     public static LayerDefinition createBodyLayer() {
         MeshDefinition mesh = new MeshDefinition();
         PartDefinition root = mesh.getRoot();

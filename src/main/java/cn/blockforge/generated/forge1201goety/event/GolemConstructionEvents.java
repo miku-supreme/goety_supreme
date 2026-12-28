@@ -101,6 +101,7 @@ public final class GolemConstructionEvents {
         golem.setPersistenceRequired();
         golem.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(pos),
                 MobSpawnType.MOB_SUMMONED, null, null);
+        if (golem instanceof cn.blockforge.generated.goetysupreme.entity.PrisonGolem prison) prison.awakenBuilt();
         if (!serverLevel.addFreshEntity(golem)) {
             return false;
         }

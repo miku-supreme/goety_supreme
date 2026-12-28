@@ -100,7 +100,8 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
     private int quoteTier;
     // 文明关系限制交易；个体与召唤者的合作、指令和装备由原仆从机制管理。
     private boolean canTrade(Player p){
-        return SerponRules.trade(SerponRelations.get(p),this instanceof SerponCombatExecuter);
+        return isAlive() && !p.isSpectator() && getTarget()!=p
+                && SerponRules.trade(SerponRelations.get(p),this instanceof SerponCombatExecuter);
     }
 
     private final java.util.List<Integer> tradeCooldownTicks = new java.util.ArrayList<>();
@@ -1035,7 +1036,9 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
         if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(this))return InteractionResult.CONSUME;
         ItemStack held = player.getItemInHand(hand);
         LivingEntity owner = getTrueOwner();
-        if (owner != null && owner != player) {
+        // 访客仅通过普通双手空手右键进入交易；离线雇主不能使背包或换装权限失效。
+        boolean visitor = owner != player && (owner != null || getOwnerId() != null);
+        if (visitor && (hand != InteractionHand.MAIN_HAND || player.isSecondaryUseActive() || !bothHandsEmpty(player))) {
             return super.mobInteract(player, hand);
         }
         if (owner == player && ServantFeedHeal.tryBlazeFeed(this, player, held)) {

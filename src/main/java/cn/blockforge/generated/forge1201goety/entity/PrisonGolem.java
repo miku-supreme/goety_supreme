@@ -154,6 +154,66 @@ public class PrisonGolem extends AbstractGolemServant {
             SynchedEntityData.defineId(PrisonGolem.class, EntityDataSerializers.INT);
 
     public static final int SUMMON_TICKS = 60;
+    public static final int WAKE_TICKS = 65, DEPLOY_TICKS = 52;
+    private static final EntityDataAccessor<Integer> DATA_ACTION =
+            SynchedEntityData.defineId(PrisonGolem.class, EntityDataSerializers.INT);
+    private final java.util.Set<java.util.UUID> detectors = new java.util.HashSet<>();
+    private int deployCooldown, deployLeft;
+
+    public int prisonAction() { return entityData.get(DATA_ACTION); }
+
+    public void awakenBuilt() {
+        entityData.set(DATA_SUMMON_TICK, 0);
+        entityData.set(DATA_ACTION, -WAKE_TICKS);
+    }
+
+    boolean hasDetector(java.util.UUID id) { return detectors.contains(id); }
+    void forgetDetector(java.util.UUID id) { detectors.remove(id); }
+
+    @Override public void onAddedToWorld() {
+        super.onAddedToWorld();
+        if (level() instanceof net.minecraft.server.level.ServerLevel server && !detectors.isEmpty())
+            detectors.removeAll(DetectorLinks.get(server).take(getUUID()));
+    }
+
+    @Override public void remove(Entity.RemovalReason reason) {
+        if (reason.shouldDestroy() && level() instanceof net.minecraft.server.level.ServerLevel server) {
+            for (var id:java.util.Set.copyOf(detectors)) {
+                if (server.getEntity(id) instanceof PrisonDetector drone) drone.retire();
+                else DetectorLinks.get(server).notify(id,getUUID());
+            }
+            detectors.clear();
+        }
+        super.remove(reason);
+    }
+
+    private void tickDeployment(net.minecraft.server.level.ServerLevel server) {
+        if (deployCooldown > 0) --deployCooldown;
+        int action = prisonAction();
+        if (action < 0) {
+            entityData.set(DATA_ACTION, action + 1);
+        } else if (action > 0) {
+            int elapsed = DEPLOY_TICKS - action + 1;
+            // 墓灵巨像：第 27 刻起，每 4 刻放出一个，每只独立检查落点及名额。
+            if (elapsed >= 27 && elapsed % 4 == 0 && deployLeft > 0 && detectors.size() < 6) {
+                PrisonDetector detector = PrisonDetector.spawn(server, this);
+                if (detector != null) {
+                    detectors.add(detector.getUUID());
+                    --deployLeft;
+                }
+            }
+            entityData.set(DATA_ACTION, action - 1);
+            if (action == 1) { deployCooldown = 15 * 20; deployLeft = 0; }
+        } else {
+            var target = getTarget();
+            if (isSummoning() || isAttackAnimating() || isCharging() || deployCooldown > 0
+                    || detectors.size() >= 6 || target == null || !target.isAlive() || !canAttack(target)) return;
+            deployLeft = Math.min(6 - detectors.size(), 2 + random.nextInt(2));
+            entityData.set(DATA_ACTION, DEPLOY_TICKS);
+        }
+        getNavigation().stop();
+        setDeltaMovement(0, getDeltaMovement().y, 0);
+    }
 
     private final List<PrisonBind> prisonBinds = new ArrayList<>();
 
@@ -240,12 +300,31 @@ public class PrisonGolem extends AbstractGolemServant {
 
         @Override
         public boolean canUse() {
-            return !golem.isAttackAnimating() && super.canUse();
+            return golem.prisonAction()==0 && !golem.isSummoning() && !golem.isAttackAnimating()
+                    && (golem.isStaying() ? inReach() : super.canUse());
         }
 
         @Override
         public boolean canContinueToUse() {
-            return golem.isAttackAnimating() || super.canContinueToUse();
+            return golem.prisonAction()==0 && !golem.isSummoning()
+                    && (golem.isAttackAnimating() || (golem.isStaying() ? inReach() : super.canContinueToUse()));
+        }
+
+        private boolean inReach() {
+            var enemy = golem.getTarget();
+            return enemy != null && enemy.isAlive() && golem.canAttack(enemy)
+                    && meleeGapDistanceSqr(golem, enemy) <= golem.meleeAnticipatedReachSqr(enemy);
+        }
+
+        @Override public void start() { if (!golem.isStaying()) super.start(); }
+
+        @Override public void tick() {
+            if (!golem.isStaying()) { super.tick(); return; }
+            var enemy = golem.getTarget();
+            if (enemy != null && inReach() && !golem.isAttackAnimating()) {
+                golem.getLookControl().setLookAt(enemy);
+                golem.doHurtTarget(enemy);
+            }
         }
 
         @Override
@@ -313,6 +392,7 @@ public class PrisonGolem extends AbstractGolemServant {
         super.defineSynchedData();
         this.entityData.define(DATA_VARIANT, VARIANT_RED);
         this.entityData.define(DATA_SUMMON_TICK, 0);
+        this.entityData.define(DATA_ACTION, 0);
     }
 
     public boolean isPink() {
@@ -408,6 +488,7 @@ public class PrisonGolem extends AbstractGolemServant {
         super.tick();
         if (!this.level().isClientSide) {
             migrateLegacyPrisonBind();
+            if (isAlive() && level() instanceof net.minecraft.server.level.ServerLevel server) tickDeployment(server);
             int remaining = this.entityData.get(DATA_SUMMON_TICK);
             if (remaining > 0) {
                 this.entityData.set(DATA_SUMMON_TICK, remaining - 1);
@@ -422,6 +503,12 @@ public class PrisonGolem extends AbstractGolemServant {
         super.addAdditionalSaveData(tag);
         tag.putInt("Variant", this.entityData.get(DATA_VARIANT));
         tag.putInt("SweepStreak", this.sweepStreak);
+        tag.putInt("DeployCooldown", deployCooldown);
+        tag.putInt("PrisonAction", prisonAction());
+        tag.putInt("DeployLeft", deployLeft);
+        ListTag linked = new ListTag();
+        for (var id:detectors) linked.add(NbtUtils.createUUID(id));
+        tag.put("PrisonDetectors",linked);
         if (!prisonBinds.isEmpty()) {
             ListTag list = new ListTag();
             for (PrisonBind bind : prisonBinds) {
@@ -442,6 +529,11 @@ public class PrisonGolem extends AbstractGolemServant {
         super.readAdditionalSaveData(tag);
         this.entityData.set(DATA_VARIANT, tag.getInt("Variant"));
         this.sweepStreak = tag.getInt("SweepStreak");
+        deployCooldown = tag.getInt("DeployCooldown");
+        entityData.set(DATA_ACTION, Mth.clamp(tag.getInt("PrisonAction"),-WAKE_TICKS,DEPLOY_TICKS));
+        deployLeft = Mth.clamp(tag.getInt("DeployLeft"),0,3);
+        detectors.clear();
+        for (var id:tag.getList("PrisonDetectors",11)) detectors.add(NbtUtils.loadUUID(id));
         this.prisonBinds.clear();
         ListTag list = tag.getList("PrisonAnchors", 10);
         for (int i = 0; i < list.size(); i++) {
@@ -461,6 +553,7 @@ public class PrisonGolem extends AbstractGolemServant {
 
     @Override
     public boolean doHurtTarget(Entity target) {
+        if (prisonAction()!=0 || isSummoning() || isAttackAnimating()) return false;
         boolean smash = this.sweepStreak >= SWEEP_STREAK_BEFORE_SMASH
                 || this.random.nextDouble() * 100.0D < SMASH_CHANCE_PERCENT;
         this.sweepStreak = smash ? 0 : this.sweepStreak + 1;
