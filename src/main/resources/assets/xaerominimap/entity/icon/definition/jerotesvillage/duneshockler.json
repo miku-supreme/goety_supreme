@@ -1,0 +1,14 @@
+{
+  "variants": {
+    "default": "model:0"
+  },
+  "modelConfigs": [
+    {
+      "baseScale": 0.47619,
+      "modelMainPartFieldAliases": [
+        "com.jerotes.jerotesvillage.client.model.Modelduneshockler;head"
+      ],
+      "modelPartsFields": []
+    }
+  ]
+}

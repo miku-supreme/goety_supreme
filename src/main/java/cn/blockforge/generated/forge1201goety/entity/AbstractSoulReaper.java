@@ -33,7 +33,6 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.control.FlyingMoveControl;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
@@ -208,7 +207,7 @@ public abstract class AbstractSoulReaper extends Summoned {
     public AbstractSoulReaper(EntityType<? extends AbstractSoulReaper> entityType, Level level) {
         super(entityType, level);
         this.xpReward = 60;
-        this.moveControl = new FlyingMoveControl(this, 10, true);
+        this.moveControl = new ServantFlightControl(this, 10, true);
         this.setNoGravity(true);
     }
 
@@ -1025,6 +1024,7 @@ public abstract class AbstractSoulReaper extends Summoned {
     }
 
     void tryGapClose(LivingEntity target, double distSqr) {
+        if (isStaying()) return;
         if (this.level().isClientSide || this.isCasting() || this.gapCloseCooldown > 0
                 || this.dashSharedCooldown > 0) {
             return;
@@ -1038,6 +1038,7 @@ public abstract class AbstractSoulReaper extends Summoned {
     }
 
     private void tryHurtPursuit(LivingEntity attacker) {
+        if (isStaying()) return;
         if (this.level().isClientSide || this.hurtPursuitCooldown > 0
                 || this.dashSharedCooldown > 0) {
             return;
@@ -1067,6 +1068,12 @@ public abstract class AbstractSoulReaper extends Summoned {
 
     private void tickDash() {
         if (!this.dashing || this.level().isClientSide) {
+            return;
+        }
+        if (isStaying()) {
+            dashing = false;
+            dashTargetId = null;
+            dashOrigin = null;
             return;
         }
         if (!(this.level() instanceof ServerLevel server) || this.dashTargetId == null) {

@@ -943,7 +943,7 @@ public abstract class AbstractGolemServant extends Summoned implements IServant,
         if (!level().isClientSide) {
             updateCommand();
             updateGuardPosition();
-            if (isStaying() && getTarget() == null) getNavigation().stop();
+            if (isStaying()) getNavigation().stop();
             updateChargingFlag();
         }
         ServantTeleportHelper.tick(this);

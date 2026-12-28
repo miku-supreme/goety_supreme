@@ -88,7 +88,7 @@ public final class PlayerMobCrossbowAttackGoal extends Goal {
         if (target == null || !isHoldingCrossbow()) {
             return;
         }
-        if (mob.tactics.kiting()) {
+        if (mob.tactics.kiting() && !mob.readiness.movingShot()) {
             if (state==State.CHARGING) {
                 mob.stopUsingItem();
                 mob.setChargingCrossbow(false);
@@ -106,7 +106,7 @@ public final class PlayerMobCrossbowAttackGoal extends Goal {
         if (!hold && !tooFar && standingOnSolidGround()) {
             mob.getMoveControl().strafe(mob.isInWater() ? BACK_UP_IN_WATER : BACK_UP_ON_LAND, 0.0F);
         }
-        boolean positioning = !hold && (tooFar || seeTime < 5);
+        boolean positioning = !hold && (tooFar || seeTime < 5 && !mob.readiness.movingShot() && !mob.readiness.support());
         if (positioning && state != State.CHARGED) {
             if (--updatePathDelay <= 0) {
                 double speed = state == State.UNCHARGED ? speedModifier : speedModifier * 0.5D;

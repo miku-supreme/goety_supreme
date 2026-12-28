@@ -180,7 +180,7 @@ final class WarlordBlockCounter {
     static void startBlockDash(AbstractWitherWarlord warlord) {
         LivingEntity target = warlord.lastHurtBy instanceof LivingEntity living && living.isAlive()
                 ? living : warlord.getTarget();
-        if (target == null || !target.isAlive()) {
+        if (warlord.isStaying() || target == null || !target.isAlive()) {
             warlord.beginBlockEnd();
             return;
         }
@@ -212,7 +212,7 @@ final class WarlordBlockCounter {
             return;
         }
         LivingEntity target = warlord.dashTarget;
-        if (target == null || !target.isAlive()) {
+        if (warlord.isStaying() || target == null || !target.isAlive()) {
             warlord.endSkill(80);
             return;
         }

@@ -154,8 +154,13 @@ public class NamelessWitherBase extends AbstractWitherServantBase
     }
 
     protected void runCombatBranch() {
+        if (isStaying()) {
+            ramTicks = 0;
+            ramHits.clear();
+            updateFlightAndSalvo();
+            return;
+        }
         if (this.ramTicks > 0) {
-            // 已经冲出去了：必须让它飞完，不能因为待命就中断（否则停在半空）
             this.updateCharge();
             return;
         }

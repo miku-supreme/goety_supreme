@@ -34,6 +34,227 @@ public final class PlayerMobHazards extends GroundPathNavigation {
     private static final boolean DEBUG = Boolean.getBoolean("goety_supreme.hazardDebug");
     private static final double WATCH_RANGE_SQR = cn.blockforge.generated.goetysupreme.util.PlayerMobServantGoals.PlayerMobTridentAttackGoal.MAX_THROW_RANGE_SQR;
     private String lastAction = "";
+    private final PlayerMobCover cover=new PlayerMobCover();
+    // 追杀者不随 Goal 切换而改变。只继承仍有出口、不会重新靠近射手的撤离路线。
+    private LivingEntity runnerFrom;
+    private LivingEntity circuitEnemy;
+    private Vec3 circuitHeading=Vec3.ZERO;
+    void circuitIntent(LivingEntity hunter,Vec3 heading){
+        circuitEnemy=hunter;circuitHeading=heading.multiply(1,0,1).normalize();
+    }
+    public boolean keepCircuit(LivingEntity hunter,double pace){
+        var p=(PlayerMobServant)mob;
+        if(hunter==null || hunter!=circuitEnemy || hunter!=p.tactics.pursuingBoss() || p.isStaying() || p.isCommanded()
+                || p.isPassenger() || p.pearlFlying() || trapped() || escapingFire() || isDone())return false;
+        var next=getPath().getNextEntityPos(p);
+        if(crosses(next.subtract(p.position())) || !p.isWithinRestriction(getPath().getTarget())
+                || cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper.isDangerousBlockLanding(level,p,next.x,next.y,next.z))return false;
+        setSpeedModifier(pace);trace("进食牵制续路");return true;
+    }
+    // 飞行中只补空缺的输入，不改速度、不请求跳跃；按剩余重力轨迹检查方块和落点。
+    Vec3 circuitAir(double speed){
+        var p=(PlayerMobServant)mob;
+        if(circuitEnemy==null || circuitEnemy!=p.tactics.pursuingBoss() || (!p.tactics.onCircuit() && !p.eatingBite)
+                || p.onGround() || p.isInWater() || p.isInLava() || p.isNoGravity() || p.onClimbable() || p.isFallFlying()
+                || p.isPassenger() || p.isCommanded() || p.horizontalCollision || p.hurtTime>0 || trapped() || escapingFire()
+                || p.projectileDangerUntil>=p.tickCount)return Vec3.ZERO;
+        Vec3 v=p.getDeltaMovement(),delta=Vec3.ZERO;
+        Vec3 dir=circuitHeading.lengthSqr()>0?circuitHeading:v.multiply(1,0,1).normalize();
+        if(dir.dot(v)<0)dir=v.multiply(1,0,1).normalize();
+        if(dir.lengthSqr()==0)return Vec3.ZERO;
+        double gravity=p.getAttributeValue(net.minecraftforge.common.ForgeMod.ENTITY_GRAVITY.get());
+        for(int t=1;t<=20;t++){
+            Vec3 step=v.add(dir.scale(.02F*.98F*speed));Vec3 next=delta.add(step);
+            var box=p.getBoundingBox().move(next);var at=p.position().add(next);var pos=BlockPos.containing(at);
+            if(!level.hasChunkAt(pos) || !p.isWithinRestriction(pos) || !level.getWorldBorder().isWithinBounds(box) || unsafe(box) || crosses(next))return Vec3.ZERO;
+            if(!level.noCollision(p,box)){
+                var feet=pos.above();
+                if(step.y>=0 || !level.noCollision(p,p.getBoundingBox().move(next.x,delta.y,next.z)) || !PlayerMobCover.viable(p,this,feet))return Vec3.ZERO;
+                if(BattleTrace.enabled(p))BattleTrace.note(p,"牵制腾空接续",circuitEnemy.getId(),dir.toString(),feet.toShortString(),t);
+                return dir.scale(speed);
+            }
+            delta=next;v=new Vec3(step.x*.91F,(step.y-gravity)*.98F,step.z*.91F);
+        }
+        return Vec3.ZERO;
+    }
+    private LivingEntity returningFrom;
+    private BlockPos rallyPoint;
+    private int rallyReview;
+    public boolean rallyAfterKite(double pace){
+        var p=(PlayerMobServant)mob;var former=p.tactics.formerHunter();
+        if(former==null || p.tactics.pursuingBoss()!=null || p.isStaying() || p.isPassenger() || p.isCommanded()
+                || p.isLeashed() || p.pearlFlying() || trapped() || escapingFire() || p.isUnderPanicEscape())return false;
+        if(returningFrom!=former){
+            returningFrom=former;cover.release(former);rallyReview=0;rallyPoint=null;
+            if(!isDone())stop();
+        }
+        // 只认实际追兵，不能把自己仍想攻击的首领作为继续逃跑的理由。
+        if(p.nearestThreat(null,PlayerMobWandSpellGoal.THREAT_SCAN_RADIUS)!=null){
+            if(rallyPoint!=null && !isDone() && rallyPoint.equals(getPath().getTarget()))stop();
+            rallyPoint=null;rallyReview=0;return false;
+        }
+        if(p.projectileDangerUntil>=p.tickCount || p.tactics.guardingShot()){
+            if(!isDone())stop();rallyPoint=null;rallyReview=0;trace("归队让行残弹");return true;
+        }
+        var anchor=p.tactics.rallyAnchor();
+        if(anchor==null || !anchor.isAlive() || anchor.level()!=level)return false;
+        Vec3 home=anchor.position();double radius=PlayerMobServant.HAZARD_ESCAPE_MIN_RADIUS;
+        double clearance=cn.blockforge.generated.goetysupreme.util.PlayerMobServantGoals.PlayerMobFleeEatGoal.ESCAPE_DISTANCE_SQR;
+        if(former.isAlive() && home.distanceToSqr(former.position())<Math.pow(Math.sqrt(clearance)+radius,2)){
+            // 队友贴脸时只回到靠近自己的安全后排，不穿过首领去找队友。
+            Vec3 out=p.position().subtract(former.position()).multiply(1,0,1).normalize();
+            home=former.position().add(out.scale(Math.sqrt(clearance)+radius));
+        }
+        double dist=home.subtract(p.position()).horizontalDistance();
+        if(BattleTrace.enabled(p))BattleTrace.note(p,"恢复归队",former.getId(),anchor.getId(),dist,p.eatingBite,p.getHealth());
+        if(dist<=radius && (!former.isAlive() || p.distanceToSqr(former)>=clearance)){
+            if(!isDone())stop();rallyPoint=null;trace("已回安全后排");return true;
+        }
+        boolean continuing=rallyPoint!=null && !isDone() && rallyPoint.equals(getPath().getTarget())
+                && !crosses(getPath().getNextEntityPos(p).subtract(p.position())) && Vec3.atBottomCenterOf(rallyPoint).subtract(home).horizontalDistance()<dist
+                && (!former.isAlive() || getPath().getNextEntityPos(p).distanceToSqr(former.position())>=clearance);
+        if(continuing){setSpeedModifier(pace);return true;}
+        if(!isDone())stop();
+        if(!p.onGround())return true;
+        Vec3 dir=home.subtract(p.position()).multiply(1,0,1).normalize();
+        if(former.isAlive() && p.distanceToSqr(former)<clearance)return escapeStep(p,former,pace);
+        if(p.tickCount>=rallyReview){
+            rallyReview=p.tickCount+PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL;
+            var goals=new java.util.LinkedHashSet<BlockPos>();
+            for(int turn:new int[]{0,1,-1,2,-2,3,-3}){
+                Vec3 at=p.position().add(dir.yRot((float)(turn*Math.PI/8)).scale(Math.min(dist,PlayerMobWandSpellGoal.THREAT_SCAN_RADIUS)));
+                BlockPos base=BlockPos.containing(at);if(!level.hasChunkAt(base))continue;
+                for(var pos:java.util.List.of(base,base.above(),base.below(),level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,base))){
+                    if(Vec3.atBottomCenterOf(pos).subtract(home).horizontalDistance()>=dist || !PlayerMobCover.viable(p,this,pos))continue;
+                    if(!former.isAlive() || Vec3.atBottomCenterOf(pos).distanceToSqr(former.position())>=clearance)goals.add(pos);
+                }
+            }
+            Path path=goals.isEmpty()?null:createPath(goals,0);
+            if(path!=null && !path.isDone() && path.canReach() && goals.contains(path.getTarget())){
+                boolean ok=true;
+                for(int i=path.getNextNodeIndex();i<path.getNodeCount();i++){
+                    var point=path.getEntityPosAtNode(p,i);
+                    if(former.isAlive() && point.distanceToSqr(former.position())<clearance || unsafe(p.getBoundingBox().move(point.subtract(p.position())))
+                            || cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper.isDangerousBlockLanding(level,p,point.x,point.y,point.z)){ok=false;break;}
+                }
+                if(ok && moveTo(path,pace)){rallyPoint=path.getTarget();trace("边恢复边归队");return true;}
+            }
+        }
+        for(int turn:new int[]{0,1,-1,2,-2,3,-3}){
+            Vec3 delta=dir.yRot((float)(turn*Math.PI/8)).scale(p.getBbWidth()+p.getDeltaMovement().horizontalDistance());
+            Vec3 end=p.position().add(delta);
+            if(former.isAlive() && end.distanceToSqr(former.position())<clearance || !p.isWithinRestriction(BlockPos.containing(end)) || !safeStep(delta))continue;
+            p.getMoveControl().setWantedPosition(end.x,end.y,end.z,pace);trace("归队短步");return true;
+        }
+        trace("归队无安全入口");return true;
+    }
+    private Vec3 escapeHeading=Vec3.ZERO;
+    private int retryEscape,routeSince,stanceTick=-1,stepAttempt=-1;
+    public boolean stanceControlsMovement(){return stanceTick==mob.tickCount;}
+    public boolean followingIntercept(LivingEntity e){
+        return mob.getTarget()==e && approachingEdge() && !crosses(getPath().getNextEntityPos(mob).subtract(mob.position()));
+    }
+    public boolean canIntercept(LivingEntity target){
+        if(trapped() || escapingFire() || !needsStance(target))return false;
+        Path route=alternativeAttackPath(target);
+        return route!=null && route.canReach() && !route.isDone() && !crosses(route.getNextEntityPos(mob).subtract(mob.position()));
+    }
+    public boolean retainEscape(){
+        var p=(PlayerMobServant)mob;LivingEntity hunter=p.tactics.pursuingBoss();
+        if(hunter==null || !p.isAlive() || !p.recoveryActive() || p.isStaying() || p.isPassenger() || p.isCommanded()
+                || p.pearlFlying() || trapped() || escapingFire() || isDone())return false;
+        var path=getPath();Vec3 end=Vec3.atBottomCenterOf(path.getTarget());
+        boolean ok=usableEscape(path,hunter) && (end.distanceToSqr(hunter.position())>=p.distanceToSqr(hunter)
+                || cover.active(hunter,path.getTarget()));
+        if(ok){
+            runnerFrom=hunter;escapeHeading=end.subtract(p.position()).multiply(1,0,1).normalize();
+            if(BattleTrace.enabled(p))BattleTrace.event(p,"继承撤离",hunter.getId(),path.getTarget().toShortString(),path.getNextNodeIndex());
+        }
+        return ok;
+    }
+    private boolean usableEscape(Path route,LivingEntity hunter){
+        if(route==null || route.isDone() || !route.canReach())return false;
+        var next=route.getNextEntityPos(mob);var end=Vec3.atBottomCenterOf(route.getTarget());
+        return level.hasChunkAt(route.getTarget()) && mob.isWithinRestriction(route.getTarget()) && !crosses(next.subtract(mob.position()))
+                && level.hasChunkAt(BlockPos.containing(next)) && level.getWorldBorder().isWithinBounds(route.getTarget())
+                && !cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper.isDangerousBlockLanding(level,mob,next.x,next.y,next.z)
+                && !unsafe(mob.getBoundingBox().move(end.subtract(mob.position()))) && !cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper.isDangerousBlockLanding(level,mob,end.x,end.y,end.z)
+                && (next.distanceToSqr(hunter.position())>=Math.pow(Math.max(0,mob.distanceTo(hunter)-mob.getBbWidth()),2) || cover.active(hunter,route.getTarget()));
+    }
+    public boolean escapePursuit(LivingEntity hunter,double pace){
+        var p=(PlayerMobServant)mob;
+        if(hunter==null || !hunter.isAlive() || hunter!=p.tactics.pursuingBoss() || !p.recoveryActive() || p.isStaying() || p.isPassenger()
+                || p.isCommanded() || p.pearlFlying() || trapped() || escapingFire())return false;
+        if(runnerFrom!=hunter){runnerFrom=hunter;retryEscape=0;escapeHeading=Vec3.ZERO;}
+        Vec3 away=p.position().subtract(hunter.position()).multiply(1,0,1).normalize();
+        if(away.lengthSqr()==0)return false;
+        if(seekCover(hunter,away,pace,true))return true;
+        if(!isDone() && usableEscape(getPath(),hunter) && (cover.active(hunter,getPath().getTarget())
+                || Vec3.atBottomCenterOf(getPath().getTarget()).distanceToSqr(hunter.position())>=p.distanceToSqr(hunter))){
+            setSpeedModifier(pace);escapeHeading=getPath().getNextEntityPos(p).subtract(p.position()).multiply(1,0,1).normalize();return true;
+        }
+        if(!isDone())stop();
+        // 不在腾空时把临时不可寻路当成原目标失效；落地后再搜，搜不到也持续按安全短步脱离。
+        if(!p.onGround()){
+            if(escapeHeading.lengthSqr()>0){
+                Vec3 aim=p.position().add(escapeHeading.scale(p.getBbWidth()+p.getDeltaMovement().horizontalDistance()));
+                if(!crosses(aim.subtract(p.position())) && p.isWithinRestriction(BlockPos.containing(aim)))p.getMoveControl().setWantedPosition(aim.x,p.getY(),aim.z,pace);
+            }
+            return true;
+        }
+        int side=escapeHeading.lengthSqr()==0?((p.getId()&1)==0?1:-1):away.cross(escapeHeading).y>=0?1:-1;
+        if(p.tickCount>=retryEscape){
+            retryEscape=p.tickCount+PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL;
+            var goals=new java.util.LinkedHashSet<BlockPos>();
+            for(int turn:new int[]{2,3,1,-2,-3,-1,0}){
+                Vec3 delta=away.yRot((float)(side*turn*Math.PI/8)).scale(PlayerMobServant.HAZARD_ESCAPE_MIN_RADIUS);
+                BlockPos base=BlockPos.containing(p.position().add(delta));
+                for(int dy:new int[]{0,1,-1}){
+                    var pos=base.offset(0,dy,0);
+                    if(PlayerMobCover.viable(p,this,pos) && Vec3.atBottomCenterOf(pos).distanceToSqr(hunter.position())>p.distanceToSqr(hunter)){goals.add(pos);break;}
+                }
+            }
+            Path candidate=goals.isEmpty()?null:createPath(goals,0);
+            if(usableEscape(candidate,hunter) && goals.contains(candidate.getTarget()) && moveTo(candidate,pace)){
+                escapeHeading=candidate.getNextEntityPos(p).subtract(p.position()).multiply(1,0,1).normalize();trace("接续追杀撤离");return true;
+            }
+        }
+        escapeStep(p,hunter,pace);
+        return true;
+    }
+    boolean escapeStep(PlayerMobServant p,LivingEntity hunter,double pace){
+        if(hunter==null || stepAttempt==p.tickCount || !p.onGround() || p.isStaying() || p.pearlFlying() || p.isPassenger() || p.isCommanded() || trapped() || escapingFire())return false;
+        stepAttempt=p.tickCount;
+        Vec3 away=p.position().subtract(hunter.position()).multiply(1,0,1).normalize();
+        if(away.lengthSqr()==0)return false;
+        int side=escapeHeading.lengthSqr()==0?((p.getId()&1)==0?1:-1):away.cross(escapeHeading).y>=0?1:-1;
+        for(int turn:new int[]{2,3,1,4,0,-2,-3,-1,-4}){
+            Vec3 dir=away.yRot((float)(side*turn*Math.PI/8));Vec3 step=dir.scale(p.getBbWidth()+p.getDeltaMovement().horizontalDistance());
+            Vec3 end=p.position().add(step);
+            if(!p.isWithinRestriction(BlockPos.containing(end)) || !safeStep(step))continue;
+            p.getMoveControl().setWantedPosition(end.x,end.y,end.z,pace);escapeHeading=dir;trace("追杀撤离短步");return true;
+        }
+        // 平地短步被台阶阻住时交回原生寻路；不拿直线移动强行越过地形或危险区。
+        if(p.projectileDangerUntil<p.tickCount && p.tickCount>=detourReview){
+            detourReview=p.tickCount+PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL;
+            var exits=new java.util.LinkedHashSet<BlockPos>();
+            for(var face:net.minecraft.core.Direction.Plane.HORIZONTAL){
+                var base=p.blockPosition().relative(face);
+                for(var pos:java.util.List.of(base.above(),base,base.below())){
+                    var at=Vec3.atBottomCenterOf(pos);
+                    if(at.subtract(p.position()).multiply(1,0,1).dot(away)<0 || crosses(at.subtract(p.position())) || !PlayerMobCover.viable(p,this,pos))continue;
+                    exits.add(pos);break;
+                }
+            }
+            Path path=exits.isEmpty()?null:createPath(exits,0);
+            if(usableEscape(path,hunter) && exits.contains(path.getTarget()) && moveTo(path,pace)){trace("撤离地形绕步");return true;}
+        }
+        trace("无安全撤离短步");return false;
+    }
+    private int detourReview;
+    public boolean seekCover(LivingEntity threat,Vec3 dir,double pace,boolean recovery){
+        return !level.isClientSide && cover.use((PlayerMobServant)mob,this,threat,dir,pace,recovery);
+    }
 
     void trace(String action) {
         if(BattleTrace.enabled(mob))BattleTrace.note(mob,"导航行为",action,zones.size());
@@ -223,7 +444,9 @@ public final class PlayerMobHazards extends GroundPathNavigation {
 
     public boolean positionForAttack(LivingEntity target, double speed) {
         refresh();
-        return mob.distanceToSqr(target) <= WATCH_RANGE_SQR && stance.position((PlayerMobServant)mob, target, zones, speed);
+        boolean handled=mob.distanceToSqr(target) <= WATCH_RANGE_SQR && stance.position((PlayerMobServant)mob, target, zones, speed);
+        if(handled && !stance.approachingEdge())stanceTick=mob.tickCount;
+        return handled;
     }
 
     void obstructed() { stance.obstructed(); }
@@ -289,9 +512,22 @@ public final class PlayerMobHazards extends GroundPathNavigation {
                 usePath ? offset->!crosses(offset) : this::safeStep);
     }
 
-    @Override public void stop(){if(!isDone())if(BattleTrace.enabled(mob))BattleTrace.event(mob,"停止导航",BattleTrace.caller());super.stop();}
+    @Override public void stop(){if(!isDone() && BattleTrace.enabled(mob))BattleTrace.event(mob,"停止导航",BattleTrace.caller(),getPath().getTarget().toShortString(),getPath().getNextNodeIndex(),mob.tickCount-routeSince);super.stop();}
+    @Override public boolean moveTo(Path next,double pace){
+        Path old=getPath();boolean active=!isDone();
+        boolean ok=super.moveTo(next,pace);
+        if(ok && (!active || getPath()!=old)){
+            routeSince=mob.tickCount;
+            if(BattleTrace.enabled(mob))BattleTrace.event(mob,"导航接续",active?old.getTarget().toShortString():"无",getPath().getTarget().toShortString(),BattleTrace.caller());
+        }
+        return ok;
+    }
     @Override public void tick() {
         refresh();
+        if(returningFrom!=null && ((PlayerMobServant)mob).tactics.formerHunter()!=returningFrom){
+            if(rallyPoint!=null && !isDone() && rallyPoint.equals(getPath().getTarget()))stop();
+            returningFrom=null;rallyPoint=null;
+        }
         if (!isDone() && crosses(getPath().getNextEntityPos(mob).subtract(mob.position()))) {
             // 先抛弃危险路径，不能在原版重算延迟期间继续前进。
             BlockPos destination = getPath().getTarget();
@@ -306,7 +542,13 @@ public final class PlayerMobHazards extends GroundPathNavigation {
                 trace("停止危险路径");
             }
         }
-        super.tick();
+        Path before=isDone()?null:getPath();super.tick();
+        if(circuitEnemy!=null && ((PlayerMobServant)mob).tactics.pursuingBoss()!=circuitEnemy){circuitEnemy=null;circuitHeading=Vec3.ZERO;}
+        if(before!=null && isDone()){
+            retryEscape=0;
+            if(BattleTrace.enabled(mob))BattleTrace.event(mob,"导航结束",before.getTarget().toShortString(),before.getNextNodeIndex(),before.getNodeCount(),mob.tickCount-routeSince);
+        }
+        if(runnerFrom!=null && ((PlayerMobServant)mob).tactics.pursuingBoss()!=runnerFrom){runnerFrom=null;escapeHeading=Vec3.ZERO;}
     }
 
     @Override protected PathFinder createPathFinder(int limit) {

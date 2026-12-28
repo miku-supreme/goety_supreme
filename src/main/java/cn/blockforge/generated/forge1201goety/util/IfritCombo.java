@@ -269,7 +269,7 @@ final class IfritCombo {
                 }
             }
             case MELEE, DODGE_SLASH -> {
-                if (tick == 5) {
+                if (tick == 5 && !IfritMovement.holdingPosition(mob)) {
                     Vec3 look = mob.getLookAngle();
                     mob.setDeltaMovement(look.x * 0.5D, 0.45D, look.z * 0.5D);
                     mob.hasImpulse = true;
@@ -484,6 +484,7 @@ final class IfritCombo {
     }
 
     static void launchCombo1(Ifrit mob) {
+        if (IfritMovement.holdingPosition(mob)) return;
         Vec3 back = mob.getLookAngle().scale(-0.55D);
         mob.setDeltaMovement(back.x, 0.62D, back.z);
         mob.hasImpulse = true;
@@ -491,6 +492,7 @@ final class IfritCombo {
     }
 
     static void launchCombo2(Ifrit mob) {
+        if (IfritMovement.holdingPosition(mob)) return;
         LivingEntity target = mob.getTarget();
         if (target == null || !target.isAlive()) {
             mob.setDeltaMovement(0.0D, -0.55D, 0.0D);
@@ -503,6 +505,7 @@ final class IfritCombo {
     }
 
     static void combo2Dive(Ifrit mob) {
+        if (IfritMovement.holdingPosition(mob)) return;
         LivingEntity target = mob.getTarget();
         if (target == null || !target.isAlive()) {
             return;

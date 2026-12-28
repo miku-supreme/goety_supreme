@@ -81,7 +81,7 @@ public final class PlayerMobBowAttackGoal extends Goal {
     @Override
     public void tick() {
         LivingEntity target = mob.getTarget();
-        if (target == null || mob.tactics.kiting() || !isHoldingBow()) {
+        if (target == null || mob.tactics.kiting() && !mob.readiness.movingShot() || !isHoldingBow()) {
             if (mob.getUseItem().getItem() instanceof BowItem) mob.stopUsingItem();
             return;
         }
@@ -96,7 +96,7 @@ public final class PlayerMobBowAttackGoal extends Goal {
 
         if (distance <= attackRadiusSqr && mob.getNavigation() instanceof PlayerMobHazards hazards && hazards.holdRanged(target)) {
             strafingTime = -1;
-        } else if (distance <= attackRadiusSqr && seeTime >= 20) {
+        } else if (distance <= attackRadiusSqr && (seeTime >= 20 || mob.readiness.movingShot() || mob.readiness.support())) {
             mob.getNavigation().stop();
             strafingTime++;
             mob.setCombatChaseSprint(false);

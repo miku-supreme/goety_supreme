@@ -6,6 +6,13 @@
   "plugin": "cn.blockforge.generated.goetysupreme.mixin.GoetySupremeMixinPlugin",
   "defaultRequire": 1,
   "mixins": [
+    "SerponSummonRewardMixin",
+    "SerponFocusRewardMixin",
+    "SerponCombatLogAccessor",
+    "JvSerponMenuMixin",
+    "JvSerponSignalMixin",
+    "JvSerponWaveMixin",
+    "JvSerponFactionMixin",
     "FocusIssuedMenuMixin",
     "FocusIssuedSlotMixin",
     "PlayerMobTotemMixin",

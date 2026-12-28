@@ -147,6 +147,10 @@ public class SerponIntruder extends AbstractSerpon implements EliteServant {
         if (rushCooldown > 0) {
             --rushCooldown;
         }
+        if (isStaying()) {
+            rushTick = 0;
+            return;
+        }
         if (rushTick > 0) {
             --rushTick;
             if (getTarget() != null) {

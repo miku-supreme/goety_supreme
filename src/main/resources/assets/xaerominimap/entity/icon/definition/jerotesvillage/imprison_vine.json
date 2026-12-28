@@ -1,0 +1,14 @@
+{
+  "variants": {
+    "default": "model:0"
+  },
+  "modelConfigs": [
+    {
+      "baseScale": 0.15385,
+      "modelMainPartFieldAliases": [
+        "com.jerotes.jerotesvillage.client.model.Modelimprison_vine;root"
+      ],
+      "modelPartsFields": []
+    }
+  ]
+}

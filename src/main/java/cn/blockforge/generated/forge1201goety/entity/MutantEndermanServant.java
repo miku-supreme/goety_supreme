@@ -835,7 +835,7 @@ public class MutantEndermanServant extends AbstractMutantServant implements ISer
             if (!isNoAi()) {
                 updateBlockGrab();
             }
-            if (isStaying() && getTarget() == null) {
+            if (isStaying()) {
                 getNavigation().stop();
             }
             if (!isAnimationPlaying()) {
@@ -1102,7 +1102,7 @@ public class MutantEndermanServant extends AbstractMutantServant implements ISer
         if (animation == Animation.NONE || animation == DEATH_ANIMATION) {
             return;
         }
-        if (isNoAi()) {
+        if (isNoAi() || (isStaying() && animation == TELEPORT_ANIMATION)) {
             finishAnimation(false);
             return;
         }
@@ -1137,7 +1137,7 @@ public class MutantEndermanServant extends AbstractMutantServant implements ISer
 
     private void finishAnimation(boolean resolve) {
         Animation animation = getAnimation();
-        if (animation == TELEPORT_ANIMATION && resolve) {
+        if (animation == TELEPORT_ANIMATION && resolve && !isStaying()) {
             this.teleportRaidInvulnUntil = level().getGameTime() + 20L;
             getTeleportPosition().ifPresent(pos -> {
                 Vec3 destination = Vec3.atBottomCenterOf(pos);
@@ -1598,7 +1598,7 @@ public class MutantEndermanServant extends AbstractMutantServant implements ISer
             if (landing == null) {
                 landing = findLanding(this, this, 3, 12, blockPosition().getY(), 6);
             }
-            if (landing != null) {
+            if (landing != null && !isStaying()) {
                 super.teleportTo(landing.getX() + 0.5D, landing.getY(), landing.getZ() + 0.5D);
                 sendSoulParticles(position(), 256);
             }
@@ -1698,7 +1698,7 @@ public class MutantEndermanServant extends AbstractMutantServant implements ISer
                 }
             } else if (getAnimation() == STARE_ANIMATION) {
                 finishAnimation(false);
-            } else if (!forcedRaid && !isAnimationPlaying() && !isNoAi()
+            } else if (!isStaying() && !forcedRaid && !isAnimationPlaying() && !isNoAi()
                     && MutantEndermanServantConfig.TELEPORT_ENABLED.get() && teleportCooldown == 0
                     && (source.is(DamageTypeTags.IS_PROJECTILE) || random.nextInt(3) != 0)) {
                 LivingEntity target = getTarget();
@@ -1716,6 +1716,7 @@ public class MutantEndermanServant extends AbstractMutantServant implements ISer
     }
 
     private boolean startVoidEyeRaid(DamageSource source) {
+        if (isStaying()) return false;
         LivingEntity target = getTarget();
         if (target == null && source.getEntity() instanceof LivingEntity attacker && canAttack(attacker)) {
             target = attacker;
@@ -1817,7 +1818,7 @@ public class MutantEndermanServant extends AbstractMutantServant implements ISer
                     && servant.getFavorableHand() >= 0
                     && distSqr >= square(MutantEndermanServantConfig.BLOCK_THROW_MIN_DISTANCE.get())
                     && distSqr <= square(MutantEndermanServantConfig.BLOCK_THROW_MAX_DISTANCE.get()) && visible);
-            teleportReadyTicks = readyTicks(teleportReadyTicks, MutantEndermanServantConfig.TELEPORT_ENABLED.get()
+            teleportReadyTicks = readyTicks(teleportReadyTicks, !servant.isStaying() && MutantEndermanServantConfig.TELEPORT_ENABLED.get()
                     && servant.teleportCooldown == 0
                     && distSqr >= square(MutantEndermanServantConfig.TELEPORT_MIN_DISTANCE.get())
                     && distSqr <= square(MutantEndermanServantConfig.TELEPORT_MAX_DISTANCE.get()));

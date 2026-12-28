@@ -1,0 +1,14 @@
+{
+  "variants": {
+    "default": "model:0"
+  },
+  "modelConfigs": [
+    {
+      "baseScale": 0.45455,
+      "modelMainPartFieldAliases": [
+        "com.jerotes.jerotesvillage.client.model.Modeldust_moth;root"
+      ],
+      "modelPartsFields": []
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "variants": {
+    "default": "model:0"
+  },
+  "modelConfigs": [
+    {
+      "baseScale": 0.83333,
+      "modelMainPartFieldAliases": [
+        "com.jerotes.jerotesvillage.client.model.Modelfrost_yeti;head"
+      ],
+      "modelPartsFields": []
+    }
+  ]
+}

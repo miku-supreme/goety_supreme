@@ -23,7 +23,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.control.FlyingMoveControl;
 import net.minecraft.world.entity.ai.goal.LeapAtTargetGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomFlyingGoal;
@@ -77,7 +76,7 @@ public class WarPythonServant extends AbstractJerotesServant {
         super(entityType, level);
         this.xpReward = 30;
         setMaxUpStep(2.1F);
-        this.moveControl = new FlyingMoveControl(this, 10, true);
+        this.moveControl = new ServantFlightControl(this, 10, true);
     }
 
     public static AttributeSupplier.Builder createAttributes() {

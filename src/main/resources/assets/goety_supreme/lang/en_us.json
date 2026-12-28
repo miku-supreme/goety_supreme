@@ -1,4 +1,6 @@
 {
+  "message.goety_supreme.serpon_faction": "Serpon Civilization",
+  "message.goety_supreme.serpon_trust": "%s trusts you and prepares for battle.",
   "squad.goety_supreme.flag": "⚑",
   "squad.goety_supreme.duplicate": "This servant is still in the world. Try again later.",
   "squad.goety_supreme.join": "%1$s joined %2$s's squad",
@@ -366,6 +368,7 @@
   "item.goety_supreme.haunted_armor_focus": "Haunted Armor Focus",
   "item.goety_supreme.haunted_armor_focus_alt": "Haunted Armor Focus (Old)",
   "item.goety_supreme.haunted_armor_focus.info": "Summons Haunted Armor servants of your own, already clad in a full Cursed Knight set with a Fell Blade and shield; sneak-cast to call them over.",
+  "item.goety_supreme.haunted_armor_focus_alt.info": "Summons Haunted Armor servants of your own, already clad in a full Cursed Knight set with a Fell Blade and shield; sneak-cast to call them over.",
   "item.goety_supreme.corrosive_ice_spike_focus": "Corrosive Ice Spike Focus",
   "item.goety_supreme.corrosive_ice_spike_focus.info": "Fires the Corrosiver's corrosive ice spikes, freezing and corroding enemies ahead.",
   "item.goety_supreme.bitter_cold_wind_focus": "Bitter Cold Wind Focus",

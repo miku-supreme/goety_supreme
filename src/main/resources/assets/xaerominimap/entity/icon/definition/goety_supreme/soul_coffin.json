@@ -1,0 +1,14 @@
+{
+  "variants": {
+    "default": "model:0"
+  },
+  "modelConfigs": [
+    {
+      "baseScale": 0.35714,
+      "modelMainPartFieldAliases": [
+        "cn.blockforge.generated.goetysupreme.model.SoulCoffinModel;root"
+      ],
+      "modelPartsFields": []
+    }
+  ]
+}

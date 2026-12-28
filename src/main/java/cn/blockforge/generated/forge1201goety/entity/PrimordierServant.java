@@ -451,13 +451,17 @@ public class PrimordierServant extends AbstractJerotesServant {
                 this.rushFindYRot = this.getYRot();
                 this.lookAt(target, 360.0F, 360.0F);
             }
-            if (this.getShockUseTick() == 73 && target != null) {
+            if (this.getShockUseTick() == 73 && target != null && !isStaying()) {
                 this.getNavigation().stop();
                 this.setShockJump(true);
                 this.setAttackUse(3);
                 this.trueHurt();
                 this.jumpToTarget(target);
             }
+        }
+        if (isStaying() && isShockJump()) {
+            setShockJump(false);
+            setShockUseTick(0);
         }
         if (this.isShockJump() && this.getShockUseTick() < 60
                 && (this.onGround() || this.getShockUseTick() <= 0)) {
@@ -637,7 +641,7 @@ public class PrimordierServant extends AbstractJerotesServant {
     }
 
     public void jumpToTarget(LivingEntity target) {
-        if (target == null) {
+        if (isStaying() || target == null) {
             return;
         }
         float yaw = this.getYRot();
@@ -655,6 +659,7 @@ public class PrimordierServant extends AbstractJerotesServant {
     }
 
     public boolean rushAttack() {
+        if (isStaying()) return false;
         if (!this.level().isClientSide) {
             this.setXRot(this.rushFindXRot);
             this.setYRot(this.rushFindYRot);

@@ -341,7 +341,7 @@ public class SerponFireApostle extends AbstractSerpon implements EliteServant {
                 lookAt(getTarget(), 360.0F, 360.0F);
                 getLookControl().setLookAt(getTarget(), 360.0F, 360.0F);
             }
-            if (attackUse == 2 && attackTick <= 20 && attackTick > 15) {
+            if (!isStaying() && attackUse == 2 && attackTick <= 20 && attackTick > 15) {
                 float yaw = getYRot() * ((float) Math.PI / 180.0F);
                 float pitch = getXRot() * ((float) Math.PI / 180.0F);
                 double dx = -Mth.sin(yaw) * Mth.cos(pitch);
@@ -447,7 +447,7 @@ public class SerponFireApostle extends AbstractSerpon implements EliteServant {
         }
         //位移
         {
-            if (attackUse == 2) {
+            if (!isStaying() && attackUse == 2) {
                 float f = this.getYRot();
                 float f2 = this.getXRot();
                 float f3 = -Mth.sin(f * 0.017453292f) * Mth.cos(f2 * 0.017453292f);

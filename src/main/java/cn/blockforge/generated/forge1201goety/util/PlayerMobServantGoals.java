@@ -154,6 +154,7 @@ public final class PlayerMobServantGoals {
         final PlayerMobServant servant;
 
         boolean jumpCritPending;
+        private LivingEntity groundStrikeDue;
         int jumpCritHoldTicks;
 
         private long betterCombatAttackToken;
@@ -348,11 +349,13 @@ public final class PlayerMobServantGoals {
             boolean outOfMelee = target != null && target.isAlive() && !jumpCritPending
                     && PlayerMobMeleeAttackGoal.gapDistanceSqr(servant, target)
                     > servant.meleeAttackReachSqr();
-            servant.setCombatChaseSprint(outOfMelee || mobile && servant.tactics.locked(target));
+            if(!(servant.getNavigation() instanceof cn.blockforge.generated.goetysupreme.ai.PlayerMobHazards nav && nav.stanceControlsMovement()))
+                servant.setCombatChaseSprint(outOfMelee || mobile && servant.tactics.locked(target));
         }
 
         @Override
         public void checkAndPerformAttack(LivingEntity target, double distanceSqr) {
+            if(groundStrikeDue!=target || distanceSqr>getAttackReachSqr(target))groundStrikeDue=null;
         if(BattleTrace.enabled(servant))BattleTrace.note(servant,"出刀检查",distanceSqr,getAttackReachSqr(target),getTicksUntilNextAttack(),jumpCritPending,betterCombatAttackQueued,betterCombatUpswingStarted);
             if(servant.skills.active())return;
             // 切目标导致目标任务重启时，仍按实体保存的起跳状态等待下落。
@@ -366,33 +369,46 @@ public final class PlayerMobServantGoals {
                     jumpCritPending = false;
                     return;
                 }
-                // BMC 已装但主手没有有效 BC attack 时，保留普通单体攻击；不恢复跳劈。
-                boolean inMelee = distanceSqr <= getAttackReachSqr(target);
-                if (!inMelee || !isTimeToAttack()) {
-                    return;
-                }
-                performAttack(target);
-                return;
+                // 仅当外部武器接口没有接管时回到同一套攻击时序。
             }
 
             boolean inMelee = distanceSqr <= getAttackReachSqr(target);
+            if(!jumpCritPending && inMelee && servant.airborneStrike(target) && !servant.jumpUnsafe(target)){
+                if(servant.fallDistance>0 && isTimeToAttack()){
+                    if(BattleTrace.enabled(servant))BattleTrace.event(servant,"下落接刀",target.getId(),servant.isSprinting());
+                    performJumpHit(target);return;
+                }
+                if(servant.fallDistance<=0 && fallingInReach(target)){
+                    if(BattleTrace.enabled(servant))BattleTrace.note(servant,"跳劈窗口","普通跑跳等待下落");
+                    return;
+                }
+            }
             if (jumpCritPending) {
                 boolean falling = !servant.onGround() && servant.fallDistance > 0.0F;
-                if (falling && inMelee && isTimeToAttack()) {
+                if (falling && inMelee && isTimeToAttack() && !servant.jumpUnsafe(target) && servant.airborneStrike(target)) {
                     jumpCritPending = false;
                     performJumpHit(target);
                     return;
                 }
                 if (servant.onGround() || ++jumpCritHoldTicks > JUMP_CRIT_HOLD_LIMIT_TICKS) {
                     jumpCritPending = false;
+                    if(inMelee && !isTimeToAttack())groundStrikeDue=target;
                     if (servant.onGround() && inMelee && isTimeToAttack())performAttack(target);
                     else servant.restoreJumpShield(target);
                 }
                 return;
             }
-            if(inMelee && !servant.braceForHit(target) && !servant.isNoGravity() && servant.shouldAttemptJumpAttack(target)
-                    && timing().launch(getTicksUntilNextAttack(),cn.blockforge.generated.goetysupreme.ai.MeleeTiming.fallingAfter(
-                        servant.getAttributeValue(ForgeMod.ENTITY_GRAVITY.get()),JUMP_CRIT_HOLD_LIMIT_TICKS))){
+            if(groundStrikeDue==target && servant.onGround()){
+                if(BattleTrace.enabled(servant))BattleTrace.note(servant,"跳劈窗口","上次下落错过保护窗口，等首个合法平砍",getTicksUntilNextAttack());
+                if(isTimeToAttack())performAttack(target);
+                return;
+            }
+            boolean safe=inMelee && !servant.jumpUnsafe(target);
+            boolean eligible=safe && !servant.isStaying() && !servant.isNoGravity() && servant.shouldAttemptJumpAttack(target);
+            int lead=cn.blockforge.generated.goetysupreme.ai.MeleeTiming.fallingAfter(servant.getAttributeValue(ForgeMod.ENTITY_GRAVITY.get()),JUMP_CRIT_HOLD_LIMIT_TICKS);
+            boolean launch=eligible && timing().launch(getTicksUntilNextAttack(),lead) && clearJump(lead);
+            if(BattleTrace.enabled(servant))BattleTrace.note(servant,"跳劈窗口",!inMelee?"距离":!safe?"即时威胁或恢复":!eligible?"姿态武器或横扫":launch?"主动起跳":"冷却或碰撞",lead,getTicksUntilNextAttack());
+            if(launch){
                 jumpCritPending = true;
                 jumpCritHoldTicks = 0;
                 servant.jumpForCrit();
@@ -404,16 +420,43 @@ public final class PlayerMobServantGoals {
             performAttack(target);
         }
 
+        private boolean clearJump(int lead){
+            double dy=cn.blockforge.generated.goetysupreme.ai.MeleeTiming.JUMP,h=0,g=servant.getAttributeValue(ForgeMod.ENTITY_GRAVITY.get());
+            Vec3 prior=Vec3.ZERO,drift=servant.getDeltaMovement().multiply(1,0,1);
+            for(int i=0;i<lead;i++){
+                h+=dy;dy=(dy-g)*.98F;
+                Vec3 step=prior.add(drift.x,h-prior.y,drift.z);
+                if(servant.getMoveControl() instanceof cn.blockforge.generated.goetysupreme.ai.PlayerMobStrafeMoveControl control && control.jumpIntersects(i+1,prior,step))return false;
+                if(!servant.level().noCollision(servant,servant.getBoundingBox().move(step)))return false;
+                prior=step;drift=drift.scale(.91F);
+            }
+            return servant.level().noCollision(servant,servant.getBoundingBox().expandTowards(0,h,0));
+        }
+        private boolean fallingInReach(LivingEntity target){
+            var v=servant.getDeltaMovement();double dy=v.y,g=servant.getAttributeValue(ForgeMod.ENTITY_GRAVITY.get());
+            var box=servant.getBoundingBox();var foe=PlayerMobMeleeAttackGoal.nearestBox(servant,target);
+            if(g<=0)return false;
+            for(int t=1;t<=JUMP_CRIT_HOLD_LIMIT_TICKS;t++){
+                box=box.move(v.x,dy,v.z);foe=foe.move(target.getDeltaMovement());
+                if(!servant.level().noCollision(servant,box))return false;
+                if(dy<0)return getTicksUntilNextAttack()<=t && PlayerMobMeleeAttackGoal.gapDistanceSqr(box,foe)<=getAttackReachSqr(target);
+                dy=(dy-g)*.98F;v=v.scale(.91F);
+            }
+            return false;
+        }
         public void performJumpHit(LivingEntity target) {
+            boolean sprint=servant.isSprinting();
+            if(sprint)servant.setCombatChaseSprint(false);
             timing().swing(mob.level().getGameTime(),true);
             servant.stopShieldGuard();
             try{
                 this.mob.swing(InteractionHand.MAIN_HAND);
                 finishStrike(target);
-            }finally{servant.restoreJumpShield(target);}
+            }finally{servant.restoreJumpShield(target);if(sprint)servant.setCombatChaseSprint(true);}
         }
 
         private void finishStrike(LivingEntity target){
+            groundStrikeDue=null;
             if(servant.strikeReachablePart(target))accepted();
             else if(target.isAlive() && cn.blockforge.generated.goetysupreme.entity.PlayerMobAttackValue.protection(target)==0)reposition();
         }
@@ -642,7 +685,7 @@ public final class PlayerMobServantGoals {
 
         @Override
         public boolean canUse() {
-            return !servant.level().isClientSide && servant.isEffectiveAi() && servant.recoveryActive() && !servant.healingCast() && !servant.isUnderPanicEscape()
+            return !servant.level().isClientSide && servant.isEffectiveAi() && servant.readiness.needsEscape() && !servant.healingCast() && !servant.isUnderPanicEscape()
                     && !servant.hasCastableHeal() && !servant.canRescueSelf()
                     && (servant.hasFleeEatFood() || servant.canRegenerate());
         }
@@ -672,8 +715,10 @@ public final class PlayerMobServantGoals {
         @Override
         public void stop() {
             servant.fleeEatActive = false;
-            servant.setCombatChaseSprint(false);
-            servant.getNavigation().stop();
+            if(!(servant.getNavigation() instanceof cn.blockforge.generated.goetysupreme.ai.PlayerMobHazards nav && nav.retainEscape())){
+                servant.setCombatChaseSprint(false);
+                servant.getNavigation().stop();
+            }
             if (servant.eatingBite) {
                 servant.cancelEatBite();
             }
@@ -687,7 +732,7 @@ public final class PlayerMobServantGoals {
 
         @Override
         public void tick() {
-            LivingEntity target = servant.nearestThreat(servant.getTarget(),PlayerMobWandSpellGoal.THREAT_SCAN_RADIUS);
+            LivingEntity target = servant.nearestThreat(servant.tactics.formerHunter()!=null?null:servant.getTarget(),PlayerMobWandSpellGoal.THREAT_SCAN_RADIUS);
             if (!eating && !servant.eatingBite && !done) {
                 tickFlee(target);
                 return;
@@ -698,14 +743,19 @@ public final class PlayerMobServantGoals {
         public void tickFlee(LivingEntity target) {
             LivingEntity pursuer=servant.tactics.pursuingBoss();
             if(pursuer!=null && (target==null || servant.distanceToSqr(pursuer)<servant.distanceToSqr(target)))target=pursuer;
-            boolean incoming=pursuer!=null && pursuer.hasLineOfSight(servant) && servant.dangerLevel()>0;
+            boolean incoming=pursuer!=null && pursuer.hasLineOfSight(servant) && (servant.dangerLevel()>0 || servant.recoveryActive());
             servant.retreatGuard(target);
-            if (target==null || !servant.closePursuit(target) && PlayerMobMeleeAttackGoal.gapDistanceSqr(servant,target) >= ESCAPE_DISTANCE_SQR && (!incoming || fleeTicks>=FLEE_REPATH_TICKS)
+            LivingEntity shooter=pursuer!=null?pursuer:target;
+            if(pursuer==null && shooter!=null && fleeTicks<MAX_FLEE_TICKS && servant.getNavigation() instanceof cn.blockforge.generated.goetysupreme.ai.PlayerMobHazards nav
+                    && nav.seekCover(shooter,servant.position().subtract(shooter.position()),1.2D,true) && !nav.isDone()){
+                fleeTicks++;servant.setCombatChaseSprint(true);return;
+            }
+            if (target==null || !servant.closePursuit(target) && PlayerMobMeleeAttackGoal.gapDistanceSqr(servant,target) >= ESCAPE_DISTANCE_SQR && (!incoming || fleeTicks>=FLEE_REPATH_TICKS && servant.projectileDangerUntil<servant.tickCount)
                     || fleeTicks >= MAX_FLEE_TICKS) {
-                if(servant.hasFleeEatFood())servant.startEatBite(PlayerMobEatMode.FLEE);
+                if(servant.hasFleeEatFood() && !servant.pearlFlying() && !servant.readiness.interruptSnack())servant.startEatBite(PlayerMobEatMode.FLEE);
                 eating=servant.eatingBite;
-                servant.setCombatChaseSprint(!eating && target!=null);
-                if(eating || target!=null)servant.walkWhileRecovering(target);
+                if(eating || target!=null || servant.tactics.formerHunter()!=null)servant.walkWhileRecovering(target);
+                else servant.setCombatChaseSprint(false);
                 return;
             }
             if (displacementSettle > 0) {
@@ -727,6 +777,8 @@ public final class PlayerMobServantGoals {
                 if (servant.tryRetreat(away,travel,target,"残血撤离进食")) fleePos=null;
                 displacementDelay = 10;
             }
+            if(servant.pearlFlying())return;
+            if(pursuer!=null && servant.getNavigation() instanceof cn.blockforge.generated.goetysupreme.ai.PlayerMobHazards nav && nav.escapePursuit(pursuer,1.2D))return;
             if (fleePos == null || --fleeRepath <= 0) {
                 fleePos = LandRandomPos.getPosAway(servant, 16, 7, target.position());
                 fleeRepath = FLEE_REPATH_TICKS;
@@ -777,7 +829,7 @@ public final class PlayerMobServantGoals {
 
         @Override
         public boolean canUse() {
-            if(servant.recoveryActive() || servant.isUnderPanicEscape())return false;
+            if(servant.recoveryActive() || servant.isUnderPanicEscape() || servant.readiness.interruptSnack())return false;
             if (servant.isCastingWand() && !servant.eatingBite) {
                 return false;
             }
@@ -786,7 +838,7 @@ public final class PlayerMobServantGoals {
 
         @Override
         public boolean canContinueToUse() {
-            if(servant.isUnderPanicEscape())return false;
+            if(servant.isUnderPanicEscape() || servant.readiness.interruptSnack())return false;
             if (servant.eatingBite) return true;
             return !servant.recoveryActive() && servant.canStartEatBite();
         }

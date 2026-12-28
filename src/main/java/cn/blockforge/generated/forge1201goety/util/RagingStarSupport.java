@@ -78,8 +78,7 @@ public final class RagingStarSupport {
             return;
         }
         DamageSource source = event.getSource();
-        if (source.is(DamageTypes.WITHER)
-                || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             return;
         }
         long now = entity.level().getGameTime();

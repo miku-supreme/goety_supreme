@@ -1,0 +1,14 @@
+{
+  "variants": {
+    "default": "model:0"
+  },
+  "modelConfigs": [
+    {
+      "baseScale": 0.27778,
+      "modelMainPartFieldAliases": [
+        "com.jerotes.jerotesvillage.client.model.Modelbright_land_beast;head"
+      ],
+      "modelPartsFields": []
+    }
+  ]
+}

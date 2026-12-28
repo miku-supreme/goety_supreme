@@ -1,0 +1,14 @@
+{
+  "variants": {
+    "default": "model:0"
+  },
+  "modelConfigs": [
+    {
+      "baseScale": 0.58824,
+      "modelMainPartFieldAliases": [
+        "cn.blockforge.generated.goetysupreme.model.SoarWingModel;head"
+      ],
+      "modelPartsFields": []
+    }
+  ]
+}

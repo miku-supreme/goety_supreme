@@ -1,0 +1,15 @@
+{
+  "variants": {
+    "default": "model:0"
+  },
+  "modelConfigs": [
+    {
+      "baseScale": 0.625,
+      "modelMainPartFieldAliases": [
+        "com.jerotes.jerotesvillage.client.model.Modelredstone_golem;head"
+      ],
+      "modelPartsFields": [],
+      "layersAllowed": false
+    }
+  ]
+}

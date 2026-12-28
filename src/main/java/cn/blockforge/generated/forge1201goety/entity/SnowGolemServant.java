@@ -387,7 +387,7 @@ public class SnowGolemServant extends Summoned implements IServant, OwnableEntit
         if (!level().isClientSide && supportCooldown > 0) supportCooldown--;
         updateCommand();
         updateGuardPosition();
-        if (isStaying() && getTarget() == null) getNavigation().stop();
+        if (isStaying()) getNavigation().stop();
         ServantTeleportHelper.tick(this);
     }
 

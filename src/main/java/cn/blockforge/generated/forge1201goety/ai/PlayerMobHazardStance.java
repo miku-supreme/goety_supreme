@@ -23,6 +23,7 @@ final class PlayerMobHazardStance {
     private Mode mode = Mode.NORMAL;
     private int retryAt;
     private int approachUntil;
+    private int progressNode;
     private boolean blocked;
 
     void obstructed() { if (mode == Mode.APPROACH) blocked = true; }
@@ -46,6 +47,10 @@ final class PlayerMobHazardStance {
             remember(target, zones, Mode.HOLD);
             return mode;
         }
+        if(same && approachingEdge() && nav.getPath().getNextNodeIndex()>progressNode){
+            progressNode=nav.getPath().getNextNodeIndex();
+            approachUntil=mob.tickCount+PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL;
+        }
         if (same && mode == Mode.APPROACH && (blocked || mob.tickCount >= approachUntil)) {
             remember(target, zones, Mode.RANGED);
             retryAt = mob.tickCount + PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL;
@@ -60,7 +65,7 @@ final class PlayerMobHazardStance {
         retryAt = mob.tickCount + PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL;
         Path path=attackPath(mob,target);
         if(path!=null){
-            approach=path;destination=path.getTarget();
+            approach=path;destination=path.getTarget();progressNode=path.getNextNodeIndex();
             approachUntil=mob.tickCount+PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL;
             mode=Mode.APPROACH;
         }
@@ -98,6 +103,14 @@ final class PlayerMobHazardStance {
 
     boolean position(PlayerMobServant mob, LivingEntity target, List<AABB> zones, double speed) {
         Mode current = plan(mob, target, zones);
+        if(current==Mode.RANGED && mob.tactics.limited(target)){
+            mob.tactics.waitForOpening(target);
+            if(!nav.isDone())nav.stop();
+            circle(mob,target);
+            if(!mob.tactics.guardingShot())mob.faceCombat(PlayerMobMeleeAttackGoal.nearest(mob,target));
+            nav.trace("外围寻找进攻位置");return true;
+        }
+        mob.tactics.clearOpening(target);
         if (current == Mode.NORMAL) return false;
         if (current == Mode.APPROACH) {
             if (approach != null) {
@@ -107,9 +120,8 @@ final class PlayerMobHazardStance {
             nav.trace("绕到安全攻击位");
         } else {
             nav.stop();
-            if (current == Mode.HOLD) mob.getMoveControl().strafe(0, 0);
+            if (current == Mode.HOLD) {mob.getMoveControl().strafe(0, 0);mob.setCombatChaseSprint(false);}
             else circle(mob, target);
-            mob.setCombatChaseSprint(false);
             nav.trace(current == Mode.HOLD ? "柱外攻击" : "柱外防御机动");
         }
         return true;

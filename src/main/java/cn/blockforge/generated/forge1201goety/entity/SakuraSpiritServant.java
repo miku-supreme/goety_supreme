@@ -57,6 +57,8 @@ public class SakuraSpiritServant extends Summoned implements ISakuraSpirit, ISak
     private int lastMeleeHitTick;
     private int airTime;
     private int teleportCooldownUntil;
+    private final cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper.StayReturn stayReturn =
+            new cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper.StayReturn();
 
     public SakuraSpiritServant(EntityType<? extends Summoned> type, Level level) {
         super(type, level);
@@ -224,6 +226,7 @@ public class SakuraSpiritServant extends Summoned implements ISakuraSpirit, ISak
         }
         BlockPos pos = this.findSafePosAround();
         if (pos != null) {
+            if (isStaying()) stayReturn.escaping();
             this.teleportWithFx(pos);
             return true;
         }
@@ -239,6 +242,7 @@ public class SakuraSpiritServant extends Summoned implements ISakuraSpirit, ISak
 
     @Override
     public boolean tryTeleportAwayFrom(LivingEntity target, double minDistance) {
+        if (isStaying()) return false;
         if (this.teleportCooldownUntil > this.tickCount) {
             return false;
         }
@@ -253,6 +257,7 @@ public class SakuraSpiritServant extends Summoned implements ISakuraSpirit, ISak
 
     @Override
     public boolean tryTeleportNearTo(LivingEntity target, double minDistance, double maxDistance) {
+        if (isStaying()) return false;
         if (this.teleportCooldownUntil > this.tickCount) {
             return false;
         }
@@ -284,6 +289,7 @@ public class SakuraSpiritServant extends Summoned implements ISakuraSpirit, ISak
 
     @Override
     public void aiStep() {
+        stayReturn.tick(this);
         if (!this.onGround() && this.getDeltaMovement().y() < 0.0D) {
             Vec3 motion = this.getDeltaMovement();
             this.setDeltaMovement(motion.x(), motion.y() * FALL_DRAG, motion.z());
@@ -301,7 +307,7 @@ public class SakuraSpiritServant extends Summoned implements ISakuraSpirit, ISak
 
             LivingEntity target = this.getTarget();
             LivingEntity owner = this.getTrueOwner();
-            if (owner != null && owner.isAlive()) {
+            if (!isStaying() && owner != null && owner.isAlive()) {
                 LivingEntity ownerHurtBy = owner.getLastHurtByMob();
                 if (ownerHurtBy != null && ownerHurtBy.isAlive() && ownerHurtBy != this
                         && this.distanceToSqr(ownerHurtBy) > 36.0D && this.random.nextInt(20) == 0) {
@@ -312,7 +318,7 @@ public class SakuraSpiritServant extends Summoned implements ISakuraSpirit, ISak
                     }
                 }
             }
-            if (target != null && target.isAlive()) {
+            if (!isStaying() && target != null && target.isAlive()) {
                 double distSqr = this.distanceToSqr(target);
                 if (distSqr > 256.0D && this.random.nextInt(20) == 0) {
                     BlockPos targetPos = target.blockPosition();
@@ -324,8 +330,10 @@ public class SakuraSpiritServant extends Summoned implements ISakuraSpirit, ISak
                     this.tryTeleport();
                 }
             }
-            this.evadeProjectiles();
-            this.spaceOutSiblings();
+            if (!isStaying()) {
+                this.evadeProjectiles();
+                this.spaceOutSiblings();
+            }
 
             BlockState under = this.level().getBlockState(this.blockPosition());
             if ((under.is(BlockTags.FIRE) || under.is(Blocks.CACTUS) || under.is(Blocks.MAGMA_BLOCK)

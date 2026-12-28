@@ -124,6 +124,7 @@ public final class EndersoulCloneServant extends Summoned {
     }
 
     private void teleportAround(LivingEntity target) {
+        if (isStaying()) return;
         BlockPos landing = MutantEndermanServant.findLanding(this, target, 2, 12,
                 target.blockPosition().getY(), 6);
         if (landing == null) {

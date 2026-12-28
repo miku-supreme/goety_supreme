@@ -34,6 +34,33 @@ final class PlayerMobWeaponSwitch {
         this.mob = mob;
     }
 
+    void prepareSupport(LivingEntity target){
+        if(mob.potions.busy() || mob.isUsingItem() || mob.eatingBite || mob.getTarget()!=target || mob.tickCount<review)return;
+        review=mob.tickCount+20;
+        double distance=mob.distanceToSqr(target);
+        if(stowedSlot>=0){if(distance<=PlayerMobCombatReadiness.range(stowed))restore();return;}
+        var bag=mob.getServantStorage();var evaluator=new PlayerMobRangedWeaponEvaluator(mob,target);
+        int slot=-1;PlayerMobRangedWeaponEvaluator.Score best=null;
+        for(int i=0;i<mob.getActiveStorageSize();i++){
+            var stack=bag.getItem(i);
+            if(!ranged(stack) || distance>PlayerMobCombatReadiness.range(stack) || stack.isDamageableItem() && stack.getDamageValue()>=stack.getMaxDamage())continue;
+            var score=evaluator.score(stack);
+            if(best==null || score.compareTo(best)>0){slot=i;best=score;}
+        }
+        if(slot>=0)borrow(bag,slot,mob.getMainHandItem());
+    }
+    void defend(LivingEntity threat){
+        if(mob.eatingBite || mob.potions.busy() || mob.isCastingWand() || mob.isWandInMainHand() || mob.isUsingItem() && !mob.isUsingShield())return;
+        ItemStack held=mob.getMainHandItem();
+        if(!(held.getItem() instanceof BowItem || held.getItem() instanceof CrossbowItem))return;
+        if(stowedSlot>=0){restore();held=mob.getMainHandItem();}
+        if(!(held.getItem() instanceof BowItem || held.getItem() instanceof CrossbowItem))return;
+        int sword=bestSword();
+        if(sword>=0 && surrounded(threat))borrow(mob.getServantStorage(),sword,held);
+        else selectBossWeapon(threat,held);
+        if(BattleTrace.enabled(mob))BattleTrace.note(mob,"自卫换装",threat.getId(),mob.getMainHandItem().toString());
+    }
+
     void tick() {
         if (mob.eatingBite || mob.potions.busy() || mob.isCastingWand() || mob.isWandInMainHand()) return;
         LivingEntity target = mob.getTarget();

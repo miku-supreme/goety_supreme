@@ -1,0 +1,14 @@
+{
+  "variants": {
+    "default": "model:0"
+  },
+  "modelConfigs": [
+    {
+      "baseScale": 0.32258,
+      "modelMainPartFieldAliases": [
+        "cn.blockforge.generated.goetysupreme.model.PrimordierServantModel;head"
+      ],
+      "modelPartsFields": []
+    }
+  ]
+}

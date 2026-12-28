@@ -1,0 +1,24 @@
+{
+  "variants": {
+    "default": "model:0"
+  },
+  "modelConfigs": [
+    {
+      "baseScale": 1,
+      "modelMainPartFieldAliases": [
+        "net.minecraft.client.model.geom.ModelPart;f_104213_['head']",
+        "net.minecraft.client.model.geom.ModelPart;children['head']"
+      ],
+      "modelPartsFields": [],
+      "modelRootPath": [
+        [
+          "cn.blockforge.generated.goetysupreme.model.PrisonGuardModel;root"
+        ],
+        [
+          "net.minecraft.client.model.geom.ModelPart;f_104213_['body']",
+          "net.minecraft.client.model.geom.ModelPart;children['body']"
+        ]
+      ]
+    }
+  ]
+}

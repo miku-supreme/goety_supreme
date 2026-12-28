@@ -1,0 +1,15 @@
+{
+  "variants": {
+    "default": "model:0"
+  },
+  "modelConfigs": [
+    {
+      "baseScale": 0.25,
+      "modelMainPartFieldAliases": [
+        "com.jerotes.jerotesvillage.client.model.Modelredstone_monstrosity;head"
+      ],
+      "modelPartsFields": [],
+      "layersAllowed": false
+    }
+  ]
+}

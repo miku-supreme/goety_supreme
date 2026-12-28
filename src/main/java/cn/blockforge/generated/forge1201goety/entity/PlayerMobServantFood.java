@@ -63,6 +63,11 @@ final class PlayerMobServantFood {
         if (!this.mob.survivalInitialized) {
             this.initServantSurvival();
         }
+        // 主手被占且背包满时保留禁掉落武器；腾出位置再归还，不覆盖新主手。
+        if (!mob.eatingBite && !mob.eatWeaponStash.isEmpty() && mob.isAlive()
+                && (mob.getMainHandItem().isEmpty() || mob.tickCount % 20 == 0)) {
+            restoreEatWeapon();
+        }
         if (this.mob.eatRestartCooldown > 0) {
             this.mob.eatRestartCooldown--;
         }
@@ -357,7 +362,7 @@ final class PlayerMobServantFood {
     }
 
     public void startEatBite(PlayerMobEatMode mode) {
-        if (mob.eatingBite || isEatCooldownActive()) {
+        if (mob.eatingBite || !mob.eatWeaponStash.isEmpty() || isEatCooldownActive()) {
             return;
         }
         int slot = findBestFoodSlot(mode);
@@ -399,12 +404,21 @@ final class PlayerMobServantFood {
         if(mob.isStaying() || mob.isPassenger() || mob.level().isClientSide)return;
         var nav=mob.getNavigation();
         LivingEntity boss=mob.tactics.pursuingBoss();
+        if(boss==null && mob.tactics.formerHunter()!=null && nav instanceof cn.blockforge.generated.goetysupreme.ai.PlayerMobHazards route){
+            boolean run=!mob.eatingBite && !mob.isUsingItem();
+            if(route.rallyAfterKite(run?1.2D:EAT_WALK_SPEED)){mob.setCombatChaseSprint(run && !nav.isDone());return;}
+            threat=null;
+        }
         if(boss!=null && (threat==null || mob.distanceToSqr(boss)<mob.distanceToSqr(threat)))threat=boss;
         threat=mob.nearestThreat(threat,cn.blockforge.generated.goetysupreme.ai.PlayerMobWandSpellGoal.THREAT_SCAN_RADIUS);
         boolean sprint=!mob.eatingBite && !mob.isUsingItem() && threat!=null;
         mob.setCombatChaseSprint(sprint);
         double pace=sprint?1.2D:EAT_WALK_SPEED;
         nav.setSpeedModifier(pace);
+        LivingEntity shooter=boss!=null?boss:threat;
+        if(boss!=null && mob.eatingBite && !mob.recoveryActive() && nav instanceof cn.blockforge.generated.goetysupreme.ai.PlayerMobHazards route && route.keepCircuit(boss,pace))return;
+        if(boss!=null && nav instanceof cn.blockforge.generated.goetysupreme.ai.PlayerMobHazards hazard && hazard.escapePursuit(boss,pace))return;
+        if(shooter!=null && nav instanceof cn.blockforge.generated.goetysupreme.ai.PlayerMobHazards hazard && hazard.seekCover(shooter,mob.position().subtract(shooter.position()),pace,true))return;
         if(side==0)side=(mob.getId()&1)==0?1:-1;
         if(lastWalk!=null && lastWalk.subtract(mob.position()).horizontalDistanceSqr()<1.0E-4D)stalled++;else stalled=0;
         lastWalk=mob.position();
@@ -526,13 +540,27 @@ final class PlayerMobServantFood {
 
     void restoreEatWeapon() {
         ItemStack current=mob.getMainHandItem();
-        if(!current.isEmpty() && !current.isEdible()) {
-            if(!mob.addStackToStorage(mob.eatWeaponStash))mob.spawnAtLocation(mob.eatWeaponStash);
+        if (!current.isEmpty() && (!current.isEdible() || mob.eatReturnPending)) {
+            ItemStack weapon = mob.eatWeaponStash;
+            boolean returnable = mob.canReturnEatWeapon();
+            // 换到背包时不能丢掉主手原有的禁掉落资格。聚晶锁仍由原标记控制。
+            if (!weapon.isEmpty() && !returnable && !cn.blockforge.generated.goetysupreme.util.FocusIssued.locked(weapon)) {
+                weapon.getOrCreateTag().putBoolean(PlayerMobServant.NO_DROP_TAG, true);
+            }
+            if (!mob.addStackToStorage(weapon)) {
+                if (!returnable) {
+                    mob.eatReturnPending = true;
+                    return;
+                }
+                mob.spawnAtLocation(weapon);
+            }
         } else {
             mob.setItemSlot(EquipmentSlot.MAINHAND, mob.eatWeaponStash);
-            if(mob.eatWeaponExternal)mob.markEquipDropOnDeath(EquipmentSlot.MAINHAND);
+            if (mob.canReturnEatWeapon()) mob.markEquipDropOnDeath(EquipmentSlot.MAINHAND);
+            else mob.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
         }
         mob.eatWeaponExternal=false;
+        mob.eatReturnPending=false;
         mob.eatWeaponStash = ItemStack.EMPTY;
     }
 }

@@ -5,7 +5,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.control.FlyingMoveControl;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
@@ -30,7 +29,7 @@ public class FlyingFireballServant extends AbstractJerotesServant {
     public FlyingFireballServant(EntityType<? extends FlyingFireballServant> entityType, Level level) {
         super(entityType, level);
         this.xpReward = 10;
-        this.moveControl = new FlyingMoveControl(this, 10, true);
+        this.moveControl = new ServantFlightControl(this, 10, true);
         setPathfindingMalus(BlockPathTypes.WATER, -1.0F);
         setPathfindingMalus(BlockPathTypes.LAVA, 8.0F);
         setPathfindingMalus(BlockPathTypes.DAMAGE_FIRE, 0.0F);

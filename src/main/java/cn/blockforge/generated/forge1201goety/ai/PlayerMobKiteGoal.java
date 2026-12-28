@@ -17,7 +17,6 @@ public final class PlayerMobKiteGoal extends Goal {
     private LivingEntity boss;
     private Vec3 anchor,previous=Vec3.ZERO;
     private boolean boundary;
-    private final PlayerMobProjectileAvoidance dodge=new PlayerMobProjectileAvoidance();
 
     public PlayerMobKiteGoal(PlayerMobServant mob){
         this.mob=mob;
@@ -25,7 +24,7 @@ public final class PlayerMobKiteGoal extends Goal {
     }
     @Override public boolean requiresUpdateEveryTick(){return true;}
     @Override public boolean canUse(){
-        return mob.tactics.kiting() && !mob.isCastingWand() && !mob.isUsingFood()
+        return !mob.isStaying() && mob.tactics.kiting() && !mob.readiness.movingShot() && !mob.isCastingWand() && !mob.isUsingFood()
                 && mob.getNavigation() instanceof PlayerMobHazards && !mob.isTrappedInHazard();
     }
     @Override public boolean canContinueToUse(){return canUse() && boss==mob.tactics.kiteTarget();}
@@ -33,13 +32,19 @@ public final class PlayerMobKiteGoal extends Goal {
         boss=mob.tactics.kiteTarget();
         side=(mob.getId()&1)==0?1:-1;
         reverseAt=retry=0;anchor=null;previous=Vec3.ZERO;
-        mob.getNavigation().stop();
+        if(mob.getNavigation() instanceof PlayerMobHazards nav && (nav.retainEscape() || nav.keepCircuit(boss,1.25D))){
+            anchor=boss.position();boundary=nav.needsStance(boss);
+            previous=nav.getPath().getNextEntityPos(mob).subtract(mob.position()).multiply(1,0,1).normalize();
+        }else mob.getNavigation().stop();
         mob.stopShieldGuard();
         mob.tactics.runningCircuit(true);
     }
     @Override public void stop(){
         mob.tactics.runningCircuit(false);
-        mob.getNavigation().stop();mob.setCombatChaseSprint(false);boss=null;
+        if(!(mob.getNavigation() instanceof PlayerMobHazards nav && (nav.retainEscape() || !mob.recoveryActive() && nav.keepCircuit(boss,1.0D)))){
+            mob.getNavigation().stop();mob.setCombatChaseSprint(false);
+        }else if(!mob.recoveryActive())mob.setCombatChaseSprint(false);
+        boss=null;
     }
 
     static Vec3 heading(Vec3 from,Vec3 center,int sign,double radius,double stride){
@@ -55,20 +60,23 @@ public final class PlayerMobKiteGoal extends Goal {
         if(boss==null || !canContinueToUse())return;
         PlayerMobHazards nav=(PlayerMobHazards)mob.getNavigation();
         mob.stopShieldGuard();mob.setCombatChaseSprint(true);
+        if(mob.recoveryActive() && nav.escapePursuit(boss,1.25D))return;
         boolean edge=nav.needsStance(boss);
         if(BattleTrace.enabled(mob))BattleTrace.note(mob,"牵制",edge,side,retry-mob.tickCount,previous.toString(),String.valueOf(anchor));
         double stride=PlayerMobServant.HAZARD_ESCAPE_MIN_RADIUS;
-        Vec3 evasion=dodge.movement(mob,nav);
-        Vec3 warning=PlayerMobSpellWarnings.steer(mob,nav,evasion,previous,mob.getBbWidth()+mob.getDeltaMovement().horizontalDistance());
+        Vec3 warning=PlayerMobSpellWarnings.steer(mob,nav,Vec3.ZERO,previous,mob.getBbWidth()+mob.getDeltaMovement().horizontalDistance());
         if(warning.lengthSqr()>0 && warning.dot(previous)<=0 && !nav.isDone())nav.stop();
         if(anchor==null || boundary!=edge || boss.position().distanceToSqr(anchor)>stride*stride) {
             if(anchor==null || boundary!=edge || !nav.isDone() && nav.crosses(nav.getPath().getNextEntityPos(mob).subtract(mob.position())))nav.stop();
             anchor=boss.position();boundary=edge;
         }
         Path current=nav.getPath();
-        boolean finishing=current!=null && !current.isDone() && current.getNextNodeIndex()+1==current.getNodeCount()
-                && current.getNextEntityPos(mob).distanceToSqr(mob.position())<=mob.getBbWidth()*mob.getBbWidth();
-        if((nav.isDone() || finishing) && mob.tickCount>=retry){
+        double launchDistance=mob.getDeltaMovement().horizontalDistance()*PlayerMobStride.flight(mob.stridePower(),
+                mob.getAttributeValue(net.minecraftforge.common.ForgeMod.ENTITY_GRAVITY.get()),0);
+        double lead=Math.min(stride/2,Math.max(mob.getBbWidth(),launchDistance));
+        boolean finishing=mob.onGround() && current!=null && !current.isDone() && current.getEndNode()!=null
+                && Vec3.atBottomCenterOf(current.getEndNode().asBlockPos()).subtract(mob.position()).horizontalDistanceSqr()<=lead*lead;
+        if((nav.isDone() || finishing) && mob.onGround() && mob.tickCount>=retry){
             anchor=boss.position();boundary=edge;
             Vec3 dir=edge?nav.contour(boss,previous,-side,stride,true):Vec3.ZERO;
             if(dir.lengthSqr()==0){
@@ -84,13 +92,22 @@ public final class PlayerMobKiteGoal extends Goal {
                 }
             }
             if(warning.lengthSqr()>0 && warning.dot(dir)>=0)dir=dir.add(warning).normalize();
-            if(!route(nav,dir,stride) && !route(nav,dir,stride/2)) {
+            if(warning.lengthSqr()==0 && nav.seekCover(boss,dir,1.25D,false))previous=dir.normalize();
+            else if(!route(nav,dir,stride) && (finishing || !route(nav,dir,stride/2))) {
+                if(finishing && !nav.isDone()){
+                    retry=mob.tickCount+Math.max(1,(int)Math.ceil(lead/Math.max(mob.getBbWidth(),mob.getDeltaMovement().horizontalDistance())));
+                    nav.circuitIntent(boss,previous);return;
+                }
                 retry=mob.tickCount+PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL;
         if(BattleTrace.enabled(mob))BattleTrace.event(mob,"牵制路径失败",dir.toString());
                 if(mob.tickCount>=reverseAt && (route(nav,dir.reverse(),stride) || route(nav,dir.reverse(),stride/2))) {
                     side=-side;reverseAt=mob.tickCount+PlayerMobMeleeAttackGoal.CAN_USE_CHECK_INTERVAL;retry=0;
                 }
             }
+        }
+        if(!mob.onGround()){
+            Vec3 glide=warning.lengthSqr()>0?warning:previous.lengthSqr()>0?previous:mob.getDeltaMovement();
+            nav.circuitIntent(boss,glide);return;
         }
         if(nav.isDone()){
             // 完整路径搜索限频不等于停步。只按脚下安全检查补短步，不在冷却内反复创建路径。
@@ -111,7 +128,10 @@ public final class PlayerMobKiteGoal extends Goal {
             for(int i=path.getNextNodeIndex()+1;i<path.getNodeCount() && next.subtract(mob.position()).dot(previous)<=0;i++)
                 next=path.getEntityPosAtNode(mob,i);
             mob.getLookControl().setLookAt(next.x,mob.getEyeY(),next.z,30,30);
+            Vec3 forward=next.subtract(mob.position()).multiply(1,0,1);
+            if(forward.lengthSqr()>0)previous=forward.normalize();
         }
+        nav.circuitIntent(boss,previous);
     }
 
     private boolean route(PlayerMobHazards nav,Vec3 dir,double stride){

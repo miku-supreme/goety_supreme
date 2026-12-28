@@ -1,0 +1,14 @@
+{
+  "variants": {
+    "default": "model:0"
+  },
+  "modelConfigs": [
+    {
+      "baseScale": 0.45455,
+      "modelMainPartFieldAliases": [
+        "cn.blockforge.generated.goetyalliance.client.model.BlackGoldWarHoglinServantModel;head"
+      ],
+      "modelPartsFields": []
+    }
+  ]
+}

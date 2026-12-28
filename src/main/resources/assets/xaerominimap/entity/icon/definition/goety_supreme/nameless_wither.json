@@ -1,0 +1,15 @@
+{
+  "variants": {
+    "default": "model:0"
+  },
+  "modelConfigs": [
+    {
+      "baseScale": 1,
+      "modelMainPartFieldAliases": [
+        "cn.blockforge.generated.goetysupreme.model.NamelessWitherModel;mainHead"
+      ],
+      "modelPartsFields": [],
+      "layersAllowed": false
+    }
+  ]
+}

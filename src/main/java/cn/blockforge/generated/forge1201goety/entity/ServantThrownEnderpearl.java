@@ -16,6 +16,7 @@ public final class ServantThrownEnderpearl extends ThrownEnderpearl {
 
     @Nullable
     private Vec3 pearlLanding;
+    boolean rescue;
 
     public ServantThrownEnderpearl(Level level, LivingEntity owner) {
         super(level, owner);
@@ -42,8 +43,10 @@ public final class ServantThrownEnderpearl extends ThrownEnderpearl {
         }
         if (!level().isClientSide) {
             Entity owner = getOwner();
-            if (owner instanceof PlayerMobServant servant && servant.isAlive()) {
-                servant.arriveByEnderPearl(pearlLanding != null ? pearlLanding : position());
+            if (owner instanceof PlayerMobServant servant) {
+                if (servant.isAlive() && (rescue || !servant.isStaying())) {
+                    servant.arriveByEnderPearl(pearlLanding != null ? pearlLanding : position());
+                }
             } else if (owner != null) {
                 owner.teleportTo(getX(), getY(), getZ());
                 owner.resetFallDistance();

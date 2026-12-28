@@ -27,7 +27,6 @@ import net.minecraft.world.entity.MobType;
 import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.control.FlyingMoveControl;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RangedAttackGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomFlyingGoal;
@@ -95,7 +94,7 @@ public class LightningWormServant extends AbstractJerotesServant implements Rang
         super(entityType, level);
         this.setMaxUpStep(2.6F);
         this.setNoGravity(true);
-        this.moveControl = new FlyingMoveControl(this, 10, true);
+        this.moveControl = new ServantFlightControl(this, 10, true);
         this.navigation = new FlyingPathNavigation(this, level);
         this.setPersistenceRequired();
     }

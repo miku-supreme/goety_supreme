@@ -1326,6 +1326,7 @@ public class SedimentLordServant extends AbstractSedimentServant {
     }
 
     private void rushAttack() {
+        if (isStaying()) return;
         if (getTarget() != null) {
             lookAt(getTarget(), 360.0F, 360.0F);
         }

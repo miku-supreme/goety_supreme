@@ -42,7 +42,6 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.control.FlyingMoveControl;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
@@ -361,7 +360,7 @@ public abstract class AbstractReaperNecromancer extends Summoned implements Unde
             Level level) {
         super(entityType, level);
         this.xpReward = 40;
-        this.moveControl = new FlyingMoveControl(this, 10, true);
+        this.moveControl = new ServantFlightControl(this, 10, true);
         this.setNoGravity(true);
     }
 

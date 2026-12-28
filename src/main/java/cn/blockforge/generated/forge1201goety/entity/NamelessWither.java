@@ -221,6 +221,11 @@ public class NamelessWither extends NamelessWitherBase {
             return;
         }
         super.customServerAiStep();
+        if (isStaying()) {
+            entityData.set(DATA_SLAM_CHARGE, 0);
+            entityData.set(DATA_SHELL_ACTIVE, false);
+            diveTicks = 0;
+        }
         this.tickPassives();
         this.tickSkills();
         this.entityData.set(DATA_CHARGING, this.ramTicks > 0);
@@ -590,7 +595,7 @@ public class NamelessWither extends NamelessWitherBase {
             this.laserCooldown = 1200;
             this.castCorruptedLaser();
         }
-        if (this.slamCooldown <= 0) {
+        if (!isStaying() && this.slamCooldown <= 0) {
             this.slamCooldown = 600;
             this.castWitherSlam();
         }

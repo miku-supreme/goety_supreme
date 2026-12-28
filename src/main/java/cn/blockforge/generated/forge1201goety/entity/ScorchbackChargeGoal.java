@@ -14,7 +14,7 @@ final class ScorchbackChargeGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        if (this.mob.isBusy() || this.mob.chargeCooldown > 0) {
+        if (this.mob.isStaying() || this.mob.isBusy() || this.mob.chargeCooldown > 0) {
             return false;
         }
         LivingEntity target = this.mob.getTarget();

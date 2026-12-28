@@ -1,0 +1,14 @@
+{
+  "variants": {
+    "default": "model:0"
+  },
+  "modelConfigs": [
+    {
+      "baseScale": 0.76923,
+      "modelMainPartFieldAliases": [
+        "cn.blockforge.generated.goetyalliance.client.model.BlackGoldButcherServantModel;head"
+      ],
+      "modelPartsFields": []
+    }
+  ]
+}

@@ -58,22 +58,48 @@ final class ProjectileForecast {
     private boolean emergencyUsed;
     private Vec3 direction=Vec3.ZERO;
     private final Set<Integer> reacted=new HashSet<>();
+    private String reason="无碰撞";
+    String reason(){return reason;}
+
+    // 已规避弹体还没通过时，先模拟恢复原线路。延续同一次规避不重置冷却，也不豁免新弹体。
+    Vec3 guardReturn(List<Shot> shots,AABB body,Vec3 intended,double speed,int duration,Predicate<Vec3> safe){
+        if(reacted.isEmpty() || shots.isEmpty() || speed<=0 || direction.lengthSqr()==0)return Vec3.ZERO;
+        Vec3 route=intended.normalize().scale(speed);
+        Shot crossing=null;
+        for(Shot s:shots)if(!s.guarded && reacted.contains(s.id) && s.hit(body,route,s.points.length)>0){crossing=s;break;}
+        if(crossing==null)return Vec3.ZERO;
+        Vec3 line=crossing.points[crossing.points.length-1].subtract(crossing.points[0]);
+        Vec3 normal=new Vec3(-line.z,0,line.x).normalize();
+        double best=risk(shots,body,route,crossing.points.length).loss;
+        Vec3 keep=Vec3.ZERO;
+        for(Vec3 dir:List.of(direction,normal,normal.reverse())){
+            if(dir.lengthSqr()==0)continue;
+            Vec3 move=dir.scale(speed);
+            double loss=risk(shots,body,move,crossing.points.length).loss;
+            if(loss>=best || !safe.test(move.scale(duration)))continue;
+            keep=dir;best=loss;
+        }
+        if(keep.lengthSqr()>0){direction=keep;reason="回原路会重入弹道";}
+        return keep;
+    }
 
     Vec3 choose(int now, List<Shot> shots, AABB body, Vec3 motion, Vec3 advance, double speed,
                 double health, int duration, int cooldown, int threshold, boolean emergency,
                 Predicate<Vec3> safe) {
+        reason="无碰撞";
         if (now<until) {
             if (!shots.isEmpty() && risk(shots,body,Vec3.ZERO,duration).hits()>0
-                    && safe.test(direction.scale(speed*(until-now)))) return direction;
+                    && safe.test(direction.scale(speed*(until-now)))) {reason="持续侧闪";return direction;}
             until=now;
         }
         reacted.removeIf(id -> shots.stream().noneMatch(s -> s.id==id));
         if (shots.isEmpty() || speed<=0) return Vec3.ZERO;
         Risk base=risk(shots,body,motion,duration);
         boolean lethal=base.loss>=health;
-        if (base.worst==null || now<ready && (!emergency || emergencyUsed || !lethal)) return Vec3.ZERO;
-        if (shots.stream().noneMatch(s -> !s.guarded && !reacted.contains(s.id) && s.hit(body,motion,duration)>0)) return Vec3.ZERO;
-        if (now<ready && reacted.contains(base.worst.id)) return Vec3.ZERO;
+        if(base.worst==null)return Vec3.ZERO;
+        if(now<ready && (!emergency || emergencyUsed || !lethal)){reason="新闪避冷却";return Vec3.ZERO;}
+        if(shots.stream().noneMatch(s -> !s.guarded && !reacted.contains(s.id) && s.hit(body,motion,duration)>0)
+                || now<ready && reacted.contains(base.worst.id)){reason="已响应，复核返程";return Vec3.ZERO;}
         Vec3[] points=base.worst.points;
         Vec3 line=points[points.length-1].subtract(points[0]);
         Vec3 side=new Vec3(-line.z,0,line.x).normalize();
@@ -91,12 +117,13 @@ final class ProjectileForecast {
             bestLoss=loss;
             best=dir;
         }
-        if (best.lengthSqr()==0) return Vec3.ZERO;
+        if (best.lengthSqr()==0){reason="无安全减伤方向";return Vec3.ZERO;}
         for (Shot s:shots) if (s.hit(body,motion,duration)>0) reacted.add(s.id);
         emergencyUsed=now<ready;
         until=now+duration;
         ready=(long)until+cooldown;
         direction=best;
+        reason="新弹道侧闪";
         return best;
     }
 }

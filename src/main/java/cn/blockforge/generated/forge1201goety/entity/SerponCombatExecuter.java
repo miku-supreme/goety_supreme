@@ -301,6 +301,7 @@ public class SerponCombatExecuter extends AbstractSerpon {
 
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if(refusesCooperation())return InteractionResult.FAIL;
         LivingEntity owner = getTrueOwner();
         if (owner == player && isAlive() && !player.isSpectator()) {
             ItemStack held = player.getItemInHand(hand);
@@ -1384,6 +1385,7 @@ public class SerponCombatExecuter extends AbstractSerpon {
     }
 
     private void rushAttack(boolean forward) {
+        if (isStaying()) return;
         if (level() instanceof ServerLevel serverLevel) {
             for (int i = 0; i < 5; ++i) {
                 Vec3 movement = getDeltaMovement();

@@ -34,13 +34,19 @@ final class IfritMovement {
     private IfritMovement() {
     }
 
+    static boolean holdingPosition(Ifrit mob) {
+        return mob instanceof com.Polarice3.Goety.api.entities.ally.IServant servant && servant.isStaying();
+    }
+
     static void leapOff(Ifrit mob) {
+        if (holdingPosition(mob)) return;
         Vec3 movement = mob.getDeltaMovement();
         mob.setDeltaMovement(movement.x, 0.6D, movement.z);
         mob.hasImpulse = true;
     }
 
     static void waltzLeapStep(Ifrit mob, boolean takeOff) {
+        if (holdingPosition(mob)) return;
         mob.getNavigation().stop();
         if (takeOff) {
             leapOff(mob);
@@ -60,6 +66,7 @@ final class IfritMovement {
     }
 
     static void dashStep(Ifrit mob, double strength, SimpleParticleType trail) {
+        if (holdingPosition(mob)) return;
         mob.getNavigation().stop();
         Vec3 look = mob.getLookAngle();
         Vec3 movement = mob.getDeltaMovement();
@@ -72,6 +79,7 @@ final class IfritMovement {
     }
 
     static void chaseStep(Ifrit mob) {
+        if (holdingPosition(mob)) return;
         LivingEntity target = mob.chaseTarget;
         if (target == null || !target.isAlive()) {
             return;
@@ -94,6 +102,7 @@ final class IfritMovement {
     }
 
     static void sideStep(Ifrit mob, double side) {
+        if (holdingPosition(mob)) return;
         if (mob.dodgeOrigin == Vec3.ZERO) {
             mob.dodgeOrigin = mob.position();
         }
@@ -125,6 +134,7 @@ final class IfritMovement {
     }
 
     static void comboAdvance(Ifrit mob) {
+        if (holdingPosition(mob)) return;
         if (mob.getTarget() != null && mob.getTarget().isAlive()
                 && mob.distanceTo(mob.getTarget()) <= COMBO_ADVANCE_STOP_RANGE) {
             holdStill(mob);

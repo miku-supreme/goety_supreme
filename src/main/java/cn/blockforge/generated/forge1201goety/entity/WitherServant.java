@@ -193,6 +193,10 @@ public class WitherServant extends AbstractWitherServantBase
         holdMainTarget();
         updateHeadTargets();
 
+        if (isStaying() && ramTicks > 0) {
+            ramTicks = 0;
+            ramHits.clear();
+        }
         if (updateAnnihilation()) {
             fireSideHeads();
         } else if (!this.isStaying() && isRaging() && updateCharge()) {

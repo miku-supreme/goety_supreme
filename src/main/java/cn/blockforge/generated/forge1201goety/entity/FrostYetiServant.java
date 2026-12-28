@@ -434,7 +434,7 @@ public class FrostYetiServant extends AbstractJerotesServant {
                 this.setJumpTick(this.getJumpTick() + 1);
             }
         }
-        if (this.horizontalCollision && this.getJumpTick() < 40 && this.onGround()) {
+        if (!isStaying() && this.horizontalCollision && this.getJumpTick() < 40 && this.onGround()) {
             this.setDeltaMovement(0.1D, 0.8D, 0.1D);
             if (!this.level().isClientSide) {
                 this.setJumpTick(0);

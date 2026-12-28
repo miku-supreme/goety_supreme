@@ -197,15 +197,18 @@ public final class PrisonGuard extends Summoned {
         LivingEntity victim=event.getEntity();
         if(victim instanceof Player || victim.isRemoved() || victim==guard || guard.ally(victim) || guard.getTrueOwner()==null
                 || victim.getMaxHealth()>=LIMIT.get() || RagingStarSupport.isBossLike(victim) || guard.random.nextInt(100)>=CHANCE.get())return;
+        var ownerId=cn.blockforge.generated.goetysupreme.util.ServantFaction.ownerId(guard);
+        var master=ownerId==null?null:level.getServer().getPlayerList().getPlayer(ownerId);
+        if(master==null)return;
         var id=BuiltInRegistries.ENTITY_TYPE.getKey(victim.getType());if(PrisonGolem.isCaptureBanned(id))return;
         EntityType<?> type=victim.getType()==EntityType.ZOMBIE || victim instanceof PrisonZombie ? ModEntityTypes.PRISON_ZOMBIE_SERVANT.get():
                 PrisonServantResolver.resolve(level,id,victim.getMaxHealth());
         if(type==null || !(type.create(level) instanceof Mob servant) || !(servant instanceof IOwned owned))return;
         servant.moveTo(victim.getX(),victim.getY(),victim.getZ(),victim.getYRot(),victim.getXRot());
-        owned.setTrueOwner(guard);owned.setOwnerId(guard.getUUID());
+        owned.setTrueOwner(master);owned.setOwnerId(master.getUUID());
         servant.finalizeSpawn(level,level.getCurrentDifficultyAt(victim.blockPosition()),MobSpawnType.MOB_SUMMONED,null,null);
         PrisonGolem.transferVictimNbt(victim,servant);
-        owned.setTrueOwner(guard);owned.setOwnerId(guard.getUUID());owned.setHostile(false);owned.setNatural(false);
+        owned.setTrueOwner(master);owned.setOwnerId(master.getUUID());owned.setHostile(false);owned.setNatural(false);
         servant.setHealth(servant.getMaxHealth()*LIFE.get()/100F);servant.setPersistenceRequired();
         if(guard.prison!=null && guard.dimension.equals(level.dimension().location().toString()) && level.hasChunkAt(guard.prison)){
             var anchor=MobilePrisonBlockEntity.findAnchor(level,guard.prison);

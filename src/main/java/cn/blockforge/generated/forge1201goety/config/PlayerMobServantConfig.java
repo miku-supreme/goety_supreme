@@ -41,7 +41,9 @@ public final class PlayerMobServantConfig {
             "Xueyuefeng", "Wu1wu2", "Uufggtydthd", "Zara_i", "TaoSu233", "Xian_ren2",
             "Rozaliya1", "Simulink__1", "Xin_tiris", "Qoocies", "Crystalskeleton9", "jakioverlord233",
             "Kingjade1", "laowang237", "toi_et_moi", "CLPOM", "1122xiaold", "Crystal", "Lynette",
-            "Elysifall", "Player_VI", "advcage", "T0346", "lll252");
+            "Elysifall", "Player_VI", "advcage", "T0346", "lll252", "xf_lynette", "miku39super", "Akizuki_Ayane");
+
+    private static final List<String> DEFAULTS_BEFORE_LYNETTE = DEFAULT_MOB_NAMES.subList(0, 30);
 
     /** 上一版默认名单（29 项，末位 T0346，还没有 lll252）。 */
     private static final List<String> PREVIOUS_DEFAULT_MOB_NAMES = List.of(
@@ -182,7 +184,7 @@ public final class PlayerMobServantConfig {
         SKIN = builder
                 .define("skin", DEFAULT_SKIN, PlayerMobServantConfig::isResourceLocation);
         MODEL = builder
-                .defineEnum("model", ModelType.DEFAULT);
+                .defineEnum("model", ModelType.SLIM);
         SLIM_ARMS = builder
                 .define("slim_arms", false);
         COPY_OWNER_SKIN = builder
@@ -463,7 +465,9 @@ public final class PlayerMobServantConfig {
                 && !matchesDefaultMobNames(current, PREVIOUS4_DEFAULT_MOB_NAMES)
                 && !matchesDefaultMobNames(current, PREVIOUS3_DEFAULT_MOB_NAMES)
                 && !matchesDefaultMobNames(current, PREVIOUS2_DEFAULT_MOB_NAMES)
-                && !matchesDefaultMobNames(current, PREVIOUS_DEFAULT_MOB_NAMES)) {
+                && !matchesDefaultMobNames(current, PREVIOUS_DEFAULT_MOB_NAMES)
+                && !matchesDefaultMobNames(current, DEFAULTS_BEFORE_LYNETTE)
+                && !matchesDefaultMobNames(current, DEFAULT_MOB_NAMES.subList(0, 32))) {
             return;
         }
         MOB_NAMES.set(DEFAULT_MOB_NAMES);

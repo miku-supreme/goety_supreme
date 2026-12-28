@@ -20,6 +20,22 @@
       "type": "patchouli:crafting",
       "recipe": "goety_supreme:serpon_horn",
       "title": "Serpon Horn"
+    },
+    {
+      "type":"patchouli:text",
+      "text":"Check your relations with the Carved Contacter. Above 500, ordinary Serpons recognize you without a writ. Below -500, a writ no longer protects you from the faction. Summoned partners suspend cooperation and inventory access until relations recover. War Pythons, Chariots and Crossbow Turrets are exempt."
+    },
+    {
+      "type":"patchouli:text",
+      "text":"Use the writ on a Serpon to earn trust and prepare them for battle. First-time trust from a wild Serpon grants 5 points. Harming a trusting individual costs nothing, but killing still costs 10. Your first combat group is exempt. Carry a writ to halve later group penalties."
+    },
+    {
+      "type":"patchouli:text",
+      "text":"Rituals grant 10 for a Colonial Soldier or Pioneer, 20 for a Flame Wizard, 30 for an Intruder or Rioter, 50 for a Fire Apostle and 100 for an Executer. The first Head, Flame and Crown foci grant 20, 40 and 60. Fight beside a Serpon yourself or with another servant for 1 point per shared kill."
+    },
+    {
+      "type":"patchouli:text",
+      "text":"Earn one point per four Serpon alloy ingots paid, rounding up. Each 200 points improves discounts up to 50%. Alloy exchange gets no discount. Negative relations raise prices, and the Executer refuses trade until you recover."
     }
   ],
   "flag": "mod:jerotesvillage",

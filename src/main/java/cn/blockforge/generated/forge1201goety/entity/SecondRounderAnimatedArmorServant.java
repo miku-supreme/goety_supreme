@@ -275,9 +275,7 @@ public class SecondRounderAnimatedArmorServant extends AbstractJerotesServant im
         if (slot == null || !acceptsEquipment(held, slot)) {
             return super.mobInteract(player, hand);
         }
-        // 照 Goety 原版入口：副手法杖施法时，主手武器/副手盾不赠送；护甲仍可给。
-        if (slot.getType() != EquipmentSlot.Type.ARMOR
-                && GoetyStaffGuard.isGoetyStaff(player.getOffhandItem())) {
+        if (GoetyStaffGuard.blocksHandGift(slot, player.getOffhandItem())) {
             return super.mobInteract(player, hand);
         }
         if (!level().isClientSide()) {

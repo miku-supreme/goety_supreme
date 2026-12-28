@@ -1,0 +1,15 @@
+{
+  "variants": {
+    "default": "model:0"
+  },
+  "modelConfigs": [
+    {
+      "baseScale": 0.3125,
+      "modelMainPartFieldAliases": [
+        "com.qiuyue.goetyominous.client.render.model.lm.ShulkerMimicServantModel;head"
+      ],
+      "modelPartsFields": [],
+      "layersAllowed": false
+    }
+  ]
+}

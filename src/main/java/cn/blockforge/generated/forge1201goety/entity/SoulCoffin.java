@@ -312,7 +312,7 @@ public class SoulCoffin extends Summoned {
     }
 
     public void slamAt(LivingEntity target, boolean multi) {
-        if (!(this.level() instanceof ServerLevel server)) {
+        if (isStaying() || !(this.level() instanceof ServerLevel server)) {
             return;
         }
         double y = target.getY() + 0.6D;
@@ -480,6 +480,7 @@ public class SoulCoffin extends Summoned {
     }
 
     private void teleportAboveTarget() {
+        if (isStaying()) return;
         AbstractSoulReaper master = this.getMaster();
         LivingEntity target = master != null ? master.getTarget() : null;
         if (target != null) {

@@ -388,6 +388,11 @@ public final class PlayerMobWandSpellGoal extends Goal {
     }
     @Override
     public void tick() {
+        if (mob.isStaying() && castingDisplacement && state == State.WINDUP) {
+            interruptCast();
+            state = State.IDLE;
+            return;
+        }
         boolean movingSpell=fixedCast();
         tickAction();
         if(cn.blockforge.generated.goetysupreme.entity.BattleTrace.enabled(mob))cn.blockforge.generated.goetysupreme.entity.BattleTrace.note(mob,"法师",state.name(),castingFocusId,castTicks,castTotal,castingDisplacement,closeRangeAssault,fixedCast(),gapTicks);
@@ -724,7 +729,7 @@ public final class PlayerMobWandSpellGoal extends Goal {
     }
 
     private Maneuver resolveManeuver(Layout layout, LivingEntity target) {
-        if (mob.isWeakeningInterlude() || mob.isHealInterlude()) {
+        if (mob.isStaying() || mob.isWeakeningInterlude() || mob.isHealInterlude()) {
             return Maneuver.NONE;
         }
         ItemStack wand = wandOf(layout);
@@ -1069,6 +1074,7 @@ public final class PlayerMobWandSpellGoal extends Goal {
     }
 
     public static boolean canBurstDisplacement(PlayerMobServant mob) {
+        if (mob.isStaying()) return false;
         if (!mob.hasArcaneScroll()) {
             cn.blockforge.generated.goetysupreme.debug.WandCastProbe.log(
                     "[burstCheck] FALSE 没有奥术卷轴");
@@ -1116,6 +1122,14 @@ public final class PlayerMobWandSpellGoal extends Goal {
     }
 
     public static boolean tryBurst(PlayerMobServant mob, Vec3 dir, double travel, String source) {
+        return !mob.isStaying() && castBurst(mob, dir, travel, source);
+    }
+
+    public static boolean tryHazardBurst(PlayerMobServant mob, Vec3 dir, double travel) {
+        return castBurst(mob, dir, travel, "HazardEscape(危险区闪避)");
+    }
+
+    private static boolean castBurst(PlayerMobServant mob, Vec3 dir, double travel, String source) {
         if (mob.pearlFlying()) return false;
         cn.blockforge.generated.goetysupreme.debug.WandCastProbe.log(
                 "[burst] 入口 source=" + source

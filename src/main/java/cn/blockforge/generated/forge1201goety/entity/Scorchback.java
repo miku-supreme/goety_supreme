@@ -487,8 +487,8 @@ public class Scorchback extends Summoned implements SupremeChargeAuraHolder {
                 }
             }
             case CHARGE -> {
-                this.tickCharge(t);
-                if (t >= CHARGE_TICKS) {
+                if (!isStaying()) this.tickCharge(t);
+                if (isStaying() || t >= CHARGE_TICKS) {
                     this.setAction(Action.NONE);
                     this.chargeCooldown = ScorchbackCombatMath.CHARGE_COOLDOWN;
                 }
@@ -1009,7 +1009,7 @@ public class Scorchback extends Summoned implements SupremeChargeAuraHolder {
         if (!this.canAttackTarget(target)) {
             return null;
         }
-        if (this.isStaying() && this.distanceToSqr(target) > STAY_CHASE_RANGE * STAY_CHASE_RANGE) {
+        if (this.isStaying()) {
             return null;
         }
         return target;

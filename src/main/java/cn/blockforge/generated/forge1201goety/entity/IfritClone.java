@@ -315,14 +315,14 @@ public class IfritClone extends Ifrit implements com.Polarice3.Goety.api.entitie
         @Override
         public boolean canUse() {
             LivingEntity owner = this.clone.getMaskOwner();
-            return owner != null && this.clone.getTarget() == null
+            return !clone.isStaying() && owner != null && this.clone.getTarget() == null
                     && this.clone.distanceToSqr(owner) > this.start * this.start;
         }
 
         @Override
         public boolean canContinueToUse() {
             LivingEntity owner = this.clone.getMaskOwner();
-            return owner != null && this.clone.getTarget() == null
+            return !clone.isStaying() && owner != null && this.clone.getTarget() == null
                     && this.clone.distanceToSqr(owner) > this.stop * this.stop;
         }
 

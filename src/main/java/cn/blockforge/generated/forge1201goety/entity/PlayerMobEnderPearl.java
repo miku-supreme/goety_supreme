@@ -77,6 +77,7 @@ final class PlayerMobEnderPearl {
     }
 
     boolean isEnderPearlEngagement() {
+        if (mob.isStaying()) return false;
         if (this.mob.level().isClientSide || this.mob.enderPearlCooldown > 0 || flying() || mob.tactics.kiting() || mob.tactics.retreating()
                 || mob.isUnderFocusFire() || mob.tactics.recovering() || !canSurviveLanding()) {
             return false;

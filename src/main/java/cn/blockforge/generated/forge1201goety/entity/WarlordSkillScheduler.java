@@ -160,7 +160,7 @@ final class WarlordSkillScheduler {
             return;
         }
         LivingEntity leapCandidate = warlord.getTarget();
-        if (leapCandidate != null && leapCandidate.isAlive()
+        if (!warlord.isStaying() && leapCandidate != null && leapCandidate.isAlive()
                 && warlord.greatLeapCooldown <= 0
                 && warlord.distanceTo(leapCandidate) > AbstractWitherWarlord.GREAT_LEAP_MIN_DISTANCE
                 && (warlord.leapIdleTicks >= AbstractWitherWarlord.GREAT_LEAP_FORCE_INTERVAL_TICKS
@@ -210,7 +210,7 @@ final class WarlordSkillScheduler {
             warlord.beginSkill(AbstractWitherWarlord.SKILL_SLASH);
             return;
         }
-        if (dist > AbstractWitherWarlord.GREAT_LEAP_MIN_DISTANCE && warlord.greatLeapCooldown <= 0) {
+        if (!warlord.isStaying() && dist > AbstractWitherWarlord.GREAT_LEAP_MIN_DISTANCE && warlord.greatLeapCooldown <= 0) {
             warlord.beginSkill(AbstractWitherWarlord.SKILL_GREAT_LEAP);
             return;
         }

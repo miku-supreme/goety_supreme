@@ -246,7 +246,7 @@ public final class PlayerMobServantRenderer
 
     private static ResourceLocation resolveNamedSkin(PlayerMobServant servant) {
         String mobName = servant.getMobName();
-        ResourceLocation hit = findNamedSkin(mobName);
+        ResourceLocation hit = skinForInstance(servant, mobName);
         if (hit != null) {
             return hit;
         }
@@ -257,10 +257,31 @@ public final class PlayerMobServantRenderer
         if (customName != null) {
             String matched = PlayerMobServantConfig.matchMobName(customName.getString());
             if (matched != null && !matched.equals(mobName)) {
-                return findNamedSkin(matched);
+                return skinForInstance(servant, matched);
             }
         }
         return null;
+    }
+
+    private static final ResourceLocation LLL_BASE = ResourceLocation.fromNamespaceAndPath(
+            "goety_supreme", "textures/skins/lll252.png");
+    private static final ResourceLocation LYNETTE_BASE = ResourceLocation.fromNamespaceAndPath(
+            "goety_supreme", "textures/skins/lynette.png");
+
+    private static ResourceLocation skinForInstance(PlayerMobServant servant, String name) {
+        ResourceLocation normal = findNamedSkin(name);
+        // 随机实体 UUID 的最低位不属于版本或变体位。重载、联机均按同一 UUID 选择，不增加名字权重。
+        if ((servant.getUUID().getLeastSignificantBits() & 1L) == 0L) return normal;
+        String alternateName;
+        if (LLL_BASE.equals(normal) && "lll252".equalsIgnoreCase(name)) {
+            alternateName = "lll252_alt";
+        } else if (LYNETTE_BASE.equals(normal) && "Lynette".equalsIgnoreCase(name)) {
+            alternateName = "lynette_alt";
+        } else {
+            return normal;
+        }
+        ResourceLocation alternate = findNamedSkin(alternateName);
+        return alternate != null ? alternate : normal;
     }
 
     private static ResourceLocation findNamedSkin(String name) {

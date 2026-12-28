@@ -600,6 +600,14 @@ public class SerponChariotServant extends AbstractJerotesServant implements Sadd
     private void flyAutoPilot() {
         haltAutoMoveControl();
         LivingEntity target = this.getTarget();
+        if (isStaying()) {
+            stationValid = ownerFollowing = false;
+            travelTicks = stationHoldTicks = ownerFollowRecalc = 0;
+            ownerFollowTarget = null;
+            if (target != null) faceTowardsTarget(target);
+            setDeltaMovement(Vec3.ZERO);
+            return;
+        }
         // 空载 = 车上一个乘客都没有。空载时只跟随主人，不绕圈。
         // 非空载（比如驮着弩台）就是飞行坦克，绕圈走位正常保留。
         if (!this.getPassengers().isEmpty() && target != null) {

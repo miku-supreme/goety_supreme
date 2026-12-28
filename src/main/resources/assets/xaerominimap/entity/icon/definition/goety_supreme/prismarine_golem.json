@@ -1,0 +1,14 @@
+{
+  "variants": {
+    "default": "model:0"
+  },
+  "modelConfigs": [
+    {
+      "baseScale": 0.625,
+      "modelMainPartFieldAliases": [
+        "cn.blockforge.generated.goetysupreme.client.model.PrismarineGolemModel;Head"
+      ],
+      "modelPartsFields": []
+    }
+  ]
+}

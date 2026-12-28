@@ -1,0 +1,14 @@
+{
+  "variants": {
+    "default": "model:0"
+  },
+  "modelConfigs": [
+    {
+      "baseScale": 0.5,
+      "modelMainPartFieldAliases": [
+        "com.jerotes.jerotesvillage.client.model.Modeltyrant_of_the_mountain_realm;head"
+      ],
+      "modelPartsFields": []
+    }
+  ]
+}

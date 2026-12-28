@@ -16,6 +16,7 @@ final class PlayerMobServantThreat {
     private static final int FOCUS_FIRE_LONG_WINDOW_TICKS = 40;
     private final PlayerMobRisk risk=new PlayerMobRisk();
     int danger(){return risk.level(mob.tickCount,mob.getMaxHealth(),mob.getHealth()+mob.getAbsorptionAmount());}
+    boolean lethalRepeat(){return risk.lethalRepeat(mob.tickCount,mob.getHealth()+mob.getAbsorptionAmount());}
     private static final int FOCUS_FIRE_COOLDOWN_TICKS = 60;
     private static final int PARTING_SHOT_COOLDOWN_TICKS = 40;
     private static final double ATTACKER_SCAN_RADIUS = 16.0D;

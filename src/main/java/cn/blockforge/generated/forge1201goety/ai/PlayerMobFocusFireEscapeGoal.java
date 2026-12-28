@@ -60,7 +60,7 @@ public final class PlayerMobFocusFireEscapeGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        if (mob.level().isClientSide || !mob.isEffectiveAi()) {
+        if (mob.isStaying() || mob.level().isClientSide || !mob.isEffectiveAi()) {
             return false;
         }
         if(mob.isTrappedInHazard() || mob.getNavigation() instanceof PlayerMobHazards nav && nav.escapingFire())return false;
@@ -78,7 +78,7 @@ public final class PlayerMobFocusFireEscapeGoal extends Goal {
 
     @Override
     public boolean canContinueToUse() {
-        if (yieldForPartingShot || expired || mob.isTrappedInHazard() || mob.getNavigation() instanceof PlayerMobHazards nav && nav.escapingFire()) {
+        if (mob.isStaying() || yieldForPartingShot || expired || mob.isTrappedInHazard() || mob.getNavigation() instanceof PlayerMobHazards nav && nav.escapingFire()) {
             return false;
         }
         return fleeTicks < MAX_FLEE_TICKS && (!awaitingPearl || mob.pearlFlying()
@@ -107,6 +107,7 @@ public final class PlayerMobFocusFireEscapeGoal extends Goal {
 
     @Override
     public void stop() {
+        boolean handoff=!yieldForPartingShot && !mob.healingCast() && mob.getNavigation() instanceof PlayerMobHazards nav && nav.retainEscape();
         mob.tactics.setRetreating(false);
         awaitingPearl = false;
         fleeTicks = 0;
@@ -114,19 +115,26 @@ public final class PlayerMobFocusFireEscapeGoal extends Goal {
         yieldForPartingShot = false;
         expired = false;
         panicEscape = false;
-        mob.setCombatChaseSprint(false);
-        mob.getNavigation().stop();
-        mob.getMoveControl().strafe(0.0F, 0.0F);
+        if(!handoff){
+            mob.setCombatChaseSprint(false);
+            mob.getNavigation().stop();
+            mob.getMoveControl().strafe(0.0F, 0.0F);
+        }
     }
 
     @Override
     public void tick() {
         fleeTicks++;
         // 首次立即撤离；前一秒内仍连续挨打才补位移。珍珠飞行期间只走路。
-        LivingEntity threat = mob.nearestThreat(mob.getTarget(), THREAT_RADIUS);
-        if(mob.closePursuit(mob.getTarget()))threat=mob.getTarget();
+        var hunter=mob.tactics.pursuingBoss();
+        boolean released=hunter==null && mob.tactics.formerHunter()!=null;
+        LivingEntity threat = mob.nearestThreat(hunter!=null?hunter:released?null:mob.getTarget(), THREAT_RADIUS);
+        if(!released && mob.closePursuit(mob.getTarget()))threat=mob.getTarget();
+        if(released && threat==null && !mob.pearlFlying() && !mob.isUnderPanicEscape()){
+            expired=true;return;
+        }
         if (!mob.pearlFlying() && fleeTicks>=SECOND_WINDOW_TICKS && !mob.isUnderFocusFire()
-                && !(mob.recoveryActive() && mob.closePursuit(threat))) {
+                && !(mob.recoveryActive() && (mob.closePursuit(threat) || hunter!=null && hunter.hasLineOfSight(mob) && !mob.hasFleeEatFood() && !mob.canRescueSelf() && !mob.hasCastableHeal()))) {
             expired = true;
             return;
         }
@@ -148,6 +156,9 @@ public final class PlayerMobFocusFireEscapeGoal extends Goal {
             displacementDelay = 10;
         }
         mob.retreatGuard(threat);
+        LivingEntity shooter=hunter!=null?hunter:threat;
+        if(hunter!=null && mob.getNavigation() instanceof PlayerMobHazards nav && nav.escapePursuit(hunter,1.25D))return;
+        if(shooter!=null && mob.getNavigation() instanceof PlayerMobHazards nav && nav.seekCover(shooter,mob.position().subtract(shooter.position()),1.25D,true))return;
         if (fleePos == null || --fleeRepath <= 0) {
             fleePos = LandRandomPos.getPosAway(mob, 16, 7,
                     threat != null ? threat.position() : mob.position());

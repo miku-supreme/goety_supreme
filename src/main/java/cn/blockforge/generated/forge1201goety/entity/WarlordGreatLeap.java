@@ -99,6 +99,11 @@ final class WarlordGreatLeap {
     }
 
     static void tickGreatLeap(AbstractWitherWarlord warlord) {
+        if (warlord.isStaying()) {
+            if (warlord.leaping) warlord.setDeltaMovement(0, Math.min(0, warlord.getDeltaMovement().y), 0);
+            warlord.endSkill(60);
+            return;
+        }
         if (warlord.skillTick == 1) {
             warlord.leapTarget = warlord.pickGreatLeapTarget();
             if (warlord.leapTarget == null) {

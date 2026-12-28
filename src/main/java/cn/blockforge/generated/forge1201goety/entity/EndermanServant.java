@@ -403,7 +403,7 @@ public class EndermanServant extends Summoned implements IServant, OwnableEntity
             }
         }
         boolean hurt = super.hurt(source, amount);
-        if (hurt && !level().isClientSide() && source.getDirectEntity() instanceof Projectile) {
+        if (hurt && !isStaying() && !level().isClientSide() && source.getDirectEntity() instanceof Projectile) {
             if (servantTeleportRandomly()) {
                 teleportCooldown = DODGE_TELEPORT_COOLDOWN;
             }
@@ -437,7 +437,7 @@ public class EndermanServant extends Summoned implements IServant, OwnableEntity
         }
         updateCommand();
         updateGuardPosition();
-        if (isStaying() && getTarget() == null) {
+        if (isStaying()) {
             getNavigation().stop();
         }
         ServantTeleportHelper.tick(this);
@@ -533,6 +533,10 @@ public class EndermanServant extends Summoned implements IServant, OwnableEntity
         if (comboCooldown > 0) {
             --comboCooldown;
         }
+        if (isStaying()) {
+            if (comboActive) finishTeleportCombo();
+            return;
+        }
         if (!comboQueue.isEmpty()) {
             // 每个服务端游戏刻只取一个目标，不在两次攻击之间插入空刻。
             strikeComboVictim(comboQueue.remove(0));
@@ -583,7 +587,7 @@ public class EndermanServant extends Summoned implements IServant, OwnableEntity
         String originDim = comboOriginDim;
         comboOrigin = null;
         comboOriginDim = null;
-        if (level().isClientSide() || !isAlive()) {
+        if (isStaying() || level().isClientSide() || !isAlive()) {
             return;
         }
         comboTrailActive = true;
@@ -900,7 +904,7 @@ public class EndermanServant extends Summoned implements IServant, OwnableEntity
         public boolean canUse() {
             target = servant.getTarget();
             return target != null && target.isAlive() && !servant.isAlliedTo(target)
-                    && !servant.comboActive && servant.teleportCooldown <= 0
+                    && !servant.isStaying() && !servant.comboActive && servant.teleportCooldown <= 0
                     && servant.distanceToSqr(target) > APPROACH_DISTANCE_SQR;
         }
 

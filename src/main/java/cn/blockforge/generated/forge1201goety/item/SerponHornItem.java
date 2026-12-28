@@ -6,6 +6,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -46,6 +47,15 @@ public class SerponHornItem extends Item {
             stack.hurtAndBreak(1, player, p -> p.broadcastBreakEvent(hand));
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+    }
+
+    public static boolean prepareOne(LivingEntity target) {
+        if(target instanceof AbstractSerpon ally){ally.setPrepareTimed(PREPARE_TICKS);return true;}
+        if(!ModList.get().isLoaded("jerotesvillage"))return false;
+        try {
+            target.getClass().getMethod("setPrepare",boolean.class,boolean.class).invoke(target,true,true);
+            return true;
+        } catch(ReflectiveOperationException unavailable){return false;}
     }
 
     private static final class JerotesSerponCompat {

@@ -21,7 +21,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.control.FlyingMoveControl;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.RangedAttackGoal;
 import net.minecraft.world.entity.ai.navigation.FlyingPathNavigation;
@@ -65,7 +64,7 @@ public class DroughtBlazeServant extends AbstractJerotesServant implements Range
     public DroughtBlazeServant(EntityType<? extends DroughtBlazeServant> entityType, Level level) {
         super(entityType, level);
         this.xpReward = 10;
-        this.moveControl = new FlyingMoveControl(this, 20, true);
+        this.moveControl = new ServantFlightControl(this, 20, true);
         this.setPathfindingMalus(BlockPathTypes.WATER, -1.0F);
         this.setPathfindingMalus(BlockPathTypes.LAVA, 8.0F);
         this.setPathfindingMalus(BlockPathTypes.DANGER_FIRE, 0.0F);
@@ -299,7 +298,7 @@ public class DroughtBlazeServant extends AbstractJerotesServant implements Range
             allowedHeightOffset = (float) random.triangle(0.5D, 6.891D);
         }
         LivingEntity target = getTarget();
-        if (target != null && target.getEyeY() > getEyeY() + allowedHeightOffset && canAttack(target)) {
+        if (!isStaying() && target != null && target.getEyeY() > getEyeY() + allowedHeightOffset && canAttack(target)) {
             Vec3 motion = getDeltaMovement();
             setDeltaMovement(motion.x(), motion.y() + (0.3D - motion.y()) * 0.3D, motion.z());
             this.hasImpulse = true;

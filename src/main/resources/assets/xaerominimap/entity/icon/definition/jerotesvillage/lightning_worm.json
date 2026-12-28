@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "default": "model:0"
+  },
+  "modelConfigs": [
+    {
+      "baseScale": 0.90909,
+      "modelMainPartFieldAliases": [
+        "net.minecraft.client.model.geom.ModelPart;f_104213_['head']",
+        "net.minecraft.client.model.geom.ModelPart;children['head']"
+      ],
+      "modelPartsFields": [],
+      "modelRootPath": [
+        [
+          "com.jerotes.jerotesvillage.client.model.Modellightning_worm;root"
+        ]
+      ]
+    }
+  ]
+}

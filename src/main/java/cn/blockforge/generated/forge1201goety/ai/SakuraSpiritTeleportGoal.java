@@ -28,6 +28,10 @@ public class SakuraSpiritTeleportGoal extends Goal {
 
     @Override
     public boolean canUse() {
+        if (mob instanceof com.Polarice3.Goety.api.entities.ally.IServant servant && servant.isStaying()) {
+            returnPending = false;
+            return false;
+        }
         if (!SakuraSpiritConfig.NEAR_DEATH_TELEPORT.get()) {
             return false;
         }

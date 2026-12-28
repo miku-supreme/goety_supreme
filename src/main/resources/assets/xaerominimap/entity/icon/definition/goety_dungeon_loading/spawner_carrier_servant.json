@@ -1,0 +1,14 @@
+{
+  "variants": {
+    "default": "model:0"
+  },
+  "modelConfigs": [
+    {
+      "baseScale": 0.41667,
+      "modelMainPartFieldAliases": [
+        "cn.blockforge.generated.dungeonloading.SpawnerCarrierServantModel;body"
+      ],
+      "modelPartsFields": []
+    }
+  ]
+}

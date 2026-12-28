@@ -753,6 +753,11 @@ public class CorrosiverServant extends AbstractJerotesServant {
         if (this.getSnowUseTick() > 0) {
             this.setSnowUseTick(this.getSnowUseTick() - 1);
         }
+        // 只取消尚未落地的旋风传送，不重置其他法术或传送后的恢复时间。
+        if (isStaying() && getTeleportUseTick() > 60) {
+            setTeleportUseTick(0);
+            setSpellTick(0);
+        }
         if (this.getTeleportUseTick() > 0) {
             this.setTeleportUseTick(this.getTeleportUseTick() - 1);
         }
@@ -811,7 +816,7 @@ public class CorrosiverServant extends AbstractJerotesServant {
             castSnowCloud(target);
         }
 
-        if (this.getTeleportTick() >= teleportCap && this.spellNeed(12.0D, 64.0D, 2)) {
+        if (!isStaying() && this.getTeleportTick() >= teleportCap && this.spellNeed(12.0D, 64.0D, 2)) {
             this.setSpellTick(85);
             this.setTeleportUseTick(80);
         }
@@ -1579,7 +1584,7 @@ public class CorrosiverServant extends AbstractJerotesServant {
     }
 
     private void whirlwindTeleport(LivingEntity target) {
-        if (!(this.level() instanceof ServerLevel server)) {
+        if (isStaying() || !(this.level() instanceof ServerLevel server)) {
             return;
         }
         castFeedback("whirlwind_shroud", SoundEvents.ENDERMAN_TELEPORT,

@@ -150,7 +150,7 @@ public final class GreenSmithDefense {
             return dead;
         }
         boolean witherDamage = source.is(DamageTypes.WITHER);
-        if (smith.hurtInvulnerable > 0 && !witherDamage
+        if (smith.hurtInvulnerable > 0
                 && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             return false;
         }
@@ -170,10 +170,10 @@ public final class GreenSmithDefense {
         if (witherDamage) {
             smith.antiHealTicks = SupremeMobsConfig.GREEN_SMITH_ANTI_HEAL_TICKS.get();
             smith.getEntityData().set(AbstractGreenSmith.DATA_ANTI_HEAL, smith.antiHealTicks);
-        } else {
-            smith.hurtInvulnerable = AbstractGreenSmith.HURT_INVULNERABLE_TICKS;
-            smith.invulnerableTime = 0;
         }
+        // 凋零禁疗与独立受击保护同时生效，不再互斥。
+        smith.hurtInvulnerable = AbstractGreenSmith.HURT_INVULNERABLE_TICKS;
+        smith.invulnerableTime = 0;
         if (AbstractGreenSmith.warlordAttacker(source) != null) {
             smith.warlordHateDamage += capped;
         }

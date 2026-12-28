@@ -116,6 +116,7 @@ public final class GoetySupremeMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.contains(".JvSerpon")) return classPresent(targetClassName);
         if (mixinClassName.endsWith(".JvillageStabilizerMixin")) {
             return classPresent("com.jerotes.jerotes.entity.Interface.WizardEntity")
                     && classPresent("com.jerotes.jerotesvillage.spell.OtherSpellType");

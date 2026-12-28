@@ -24,6 +24,15 @@ final class GiantMoveControl extends MoveControl {
 
     @Override
     public void tick() {
+        if (mob instanceof PrimordierServant servant && servant.isStaying()
+                && !mob.isInWall() && !mob.isInLava() && !mob.isInWater()) {
+            operation = Operation.WAIT;
+            trueSpeed = 0;
+            mob.setSpeed(0);
+            mob.setZza(0);
+            mob.setXxa(0);
+            return;
+        }
         if (this.operation == MoveControl.Operation.STRAFE) {
             float speed = (float) this.mob.getAttributeValue(Attributes.MOVEMENT_SPEED);
             float wanted = (float) this.speedModifier * speed;

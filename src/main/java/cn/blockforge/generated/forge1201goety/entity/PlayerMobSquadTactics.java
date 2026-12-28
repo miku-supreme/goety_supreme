@@ -78,12 +78,20 @@ final class PlayerMobSquadTactics {
         LivingEntity boss=(friends.size()>=4 || (flag!=null || established || owner!=null) && friends.size()>1) && raid ? target : null;
         for(var p:team)p.tactics.trackBoss(boss);
         fighters.removeIf(p->p.tactics.kiting());
+        // 已有远程主攻可以持续输出时，优先把确实打不到首领的纯近战调去清杂。
+        boolean reserveNeeded=boss!=null && team.stream().anyMatch(p->!p.tactics.kiting()
+                && !p.tactics.recovering() && (p.tactics.profile().ranged() || p.tactics.profile().caster()));
+        Set<PlayerMobServant> reserves=new HashSet<>();
+        if(reserveNeeded)for(var p:fighters)if(p.tactics.limited(target)
+                && p.getNavigation() instanceof cn.blockforge.generated.goetysupreme.ai.PlayerMobHazards nav && nav.preferRange(target))reserves.add(p);
         int slots=demand(boss==null?friends.size():Math.max(4,friends.size()),enemies,fighters.size(),existing,area);
         int cleaners=slots;
+        if(!reserves.isEmpty() && enemies>1){cleaners=Math.max(1,cleaners);slots=Math.max(slots,cleaners);}
         // 单个首领也要有人接敌；已有前排或没有合适武器时不硬凑。
         if(boss!=null && existing==0 && !fighters.isEmpty())slots=Math.max(1,slots);
-        fighters.sort(Comparator.comparingDouble((PlayerMobServant p)->p.getHealth()+p.getAbsorptionAmount()
-                -PlayerMobArmor.estimate(p,p.damageSources().mobAttack(target),p.getMaxHealth())).reversed()
+        fighters.sort(Comparator.comparing((PlayerMobServant p)->!reserves.contains(p))
+                .thenComparing(Comparator.comparingDouble((PlayerMobServant p)->p.getHealth()+p.getAbsorptionAmount()
+                -PlayerMobArmor.estimate(p,p.damageSources().mobAttack(target),p.getMaxHealth())).reversed())
                 .thenComparing(p->!p.tactics.profile().shield()).thenComparing(p->!p.tactics.profile().sword())
                 .thenComparing(p->!p.tactics.front()).thenComparingDouble(p->p.distanceToSqr(target)).thenComparing(Entity::getUUID));
         team.sort(Comparator.comparing(Entity::getUUID));
@@ -95,12 +103,12 @@ final class PlayerMobSquadTactics {
                         || p.distanceToSqr(target)>range*range || p.getPriorityTarget()!=null && p.getPriorityTarget()!=target)continue;
                 sum=sum.add(p.position());count++;
                 if(target instanceof Mob m && m.getTarget()==p && PlayerMobBattlefield.heavy(target) && team.size()>1)continue;
-                if(p.tactics.profile().caster())continue;
-                if(main==null || betterStriker(p,main,target))main=p;
+                if(p.tactics.profile().caster() || !p.tactics.canPressure(target))continue;
+                if(main==null || (reserves.contains(p)!=reserves.contains(main)?!reserves.contains(p):betterStriker(p,main,target)))main=p;
             }
             // 仅剩正面承伤者有输出能力时也保留主攻；真正紧急撤离时不强派。
             if(main==null && target instanceof Mob enemy && enemy.getTarget() instanceof PlayerMobServant p && fighters.contains(p)
-                    && !p.tactics.recovering() && (p.getPriorityTarget()==null || p.getPriorityTarget()==target))main=p;
+                    && !p.tactics.recovering() && p.tactics.canPressure(target) && (p.getPriorityTarget()==null || p.getPriorityTarget()==target))main=p;
             if(main!=null) {
                 fighters.remove(main);
                 if(!main.tactics.profile().ranged())slots=cleaners;
@@ -115,6 +123,7 @@ final class PlayerMobSquadTactics {
         }
     }
     private static boolean betterStriker(PlayerMobServant p,PlayerMobServant current,LivingEntity boss){
+        if(p.tactics.inRangeNow(boss)!=current.tactics.inRangeNow(boss))return p.tactics.inRangeNow(boss);
         if(p.hasLineOfSight(boss)!=current.hasLineOfSight(boss))return p.hasLineOfSight(boss);
         if(p.dangerLevel()!=current.dangerLevel())return p.dangerLevel()<current.dangerLevel();
         if(p.tactics.striker()!=current.tactics.striker())return p.tactics.striker();

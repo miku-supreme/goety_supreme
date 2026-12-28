@@ -113,7 +113,12 @@ public class PlayerMobMeleeAttackGoal extends Goal {
         if (target == null) {
             return;
         }
-        if(lastCandidate!=target){accepted();lastCandidate=target;alternativeAt=0;ticksUntilNextPathRecalculation=0;}
+        if(lastCandidate!=target){
+            accepted();lastCandidate=target;alternativeAt=0;ticksUntilNextPathRecalculation=0;
+            // 不让上一个首领路径的终点和冷却阻塞新选中的拦截目标。
+            pathedTargetX=pathedTargetY=pathedTargetZ=0;
+            if(mob.getNavigation() instanceof PlayerMobHazards nav && !nav.isDone() && !nav.trapped() && !nav.escapingFire())nav.stop();
+        }
         Entity part=nearest(mob,target);
         if(part==target && target.getBbWidth()<=mob.getBbWidth())mob.getLookControl().setLookAt(target,30,30);
         else aim(mob,part);

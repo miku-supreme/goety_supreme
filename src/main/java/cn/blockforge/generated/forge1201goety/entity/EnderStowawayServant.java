@@ -78,6 +78,7 @@ public class EnderStowawayServant extends AbstractJerotesServant {
 
     private int hurtsTick;
     private int teleportCooldown;
+    private final ServantTeleportHelper.StayReturn stayReturn = new ServantTeleportHelper.StayReturn();
 
     public EnderStowawayServant(EntityType<? extends AbstractJerotesServant> entityType, Level level) {
         super(entityType, level);
@@ -239,7 +240,7 @@ public class EnderStowawayServant extends AbstractJerotesServant {
         if (level().isClientSide()) {
             return super.hurt(source, amount);
         }
-        if (source.getDirectEntity() instanceof ThrownPotion potion) {
+        if (!isStaying() && source.getDirectEntity() instanceof ThrownPotion potion) {
             var effects = PotionUtils.getMobEffects(potion.getItem());
             if (PotionUtils.getPotion(potion.getItem()) == Potions.WATER && effects.isEmpty()
                     && servantTeleportRandomly()) {
@@ -252,11 +253,12 @@ public class EnderStowawayServant extends AbstractJerotesServant {
                         || source.is(DamageTypes.CACTUS)
                         || source.is(DamageTypes.SWEET_BERRY_BUSH))
                 && servantTeleportRandomly()) {
+            if (isStaying()) stayReturn.escaping();
             return false;
         }
         float applied = isElite() ? amount * 0.5F : amount;
         if (!source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
-                && getTarget() != null && hurtsTick <= 0
+                && !isStaying() && getTarget() != null && hurtsTick <= 0
                 && applied < getHealth() * (isElite() ? 10.0F : 5.0F)) {
             float dodgeChance = isElite() ? 0.75F : 0.3F;
             if (random.nextFloat() < dodgeChance && servantTeleportRandomly()) {
@@ -273,7 +275,7 @@ public class EnderStowawayServant extends AbstractJerotesServant {
     @Override
     public boolean doHurtTarget(Entity target) {
         boolean hit = super.doHurtTarget(target);
-        if (hit && !level().isClientSide()) {
+        if (hit && !isStaying() && !level().isClientSide()) {
             float chance = isElite() ? 0.85F : 0.3F;
             if (random.nextFloat() < chance) {
                 servantTeleportRandomly();
@@ -284,6 +286,7 @@ public class EnderStowawayServant extends AbstractJerotesServant {
 
     @Override
     public void tick() {
+        stayReturn.tick(this);
         super.tick();
         if (level().isClientSide()) {
             spawnPortalParticles();
@@ -373,7 +376,7 @@ public class EnderStowawayServant extends AbstractJerotesServant {
         public boolean canUse() {
             target = servant.getTarget();
             return target != null && target.isAlive() && !servant.isAlliedTo(target)
-                    && servant.teleportCooldown <= 0
+                    && !servant.isStaying() && servant.teleportCooldown <= 0
                     && servant.distanceToSqr(target) > APPROACH_DISTANCE_SQR;
         }
 

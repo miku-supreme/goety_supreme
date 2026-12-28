@@ -45,6 +45,51 @@ public final class ServantTeleportHelper {
     private ServantTeleportHelper() {
     }
 
+    /** 仅供有环境脱险能力的仆从使用，不写存档，也不接管普通击退、指令或骑乘。 */
+    public static final class StayReturn {
+        private BlockPos post;
+        private net.minecraft.resources.ResourceKey<Level> dimension;
+        private boolean escaping;
+
+        public void escaping() {
+            if (post != null) escaping = true;
+        }
+
+        public void tick(Mob mob) {
+            if (!(mob.level() instanceof ServerLevel level)) return;
+            if (dimension != level.dimension()) {
+                dimension = level.dimension();
+                post = null;
+                escaping = false;
+            }
+            if (!(mob instanceof IServant unit) || !unit.isStaying() || unit.isCommanded()
+                    || mob.isPassenger() || mob.isVehicle() || mob.isLeashed() || mob.isNoAi() || !mob.isAlive()) {
+                post = null;
+                escaping = false;
+                return;
+            }
+            if (post == null) {
+                if (mob.onGround()) post = mob.blockPosition().immutable();
+                return;
+            }
+            if (!escaping || !mob.onGround() || mob.tickCount % TELEPORT_CHECK_INTERVAL != 0) return;
+            if (mob instanceof PlayerMobServant player && (player.pearlFlying() || player.isTrappedInHazard()
+                    || player.getNavigation() instanceof cn.blockforge.generated.goetysupreme.ai.PlayerMobHazards nav && nav.escapingFire())) return;
+            // 只尝试回已加载的安全原位；已被召回到远处时不拉回旧坐标。
+            if (mob.blockPosition().equals(post) || !level.hasChunkAt(post)
+                    || mob.distanceToSqr(Vec3.atBottomCenterOf(post)) > MOB_TELEPORT_DISTANCE_SQR) {
+                post = mob.blockPosition().immutable();
+                escaping = false;
+                return;
+            }
+            Vec3 to = Vec3.atBottomCenterOf(post);
+            AABB bounds = mob.getBoundingBox().move(to.subtract(mob.position()));
+            if (!level.hasChunksAt(BlockPos.containing(bounds.minX, bounds.minY, bounds.minZ),
+                    BlockPos.containing(bounds.maxX, bounds.maxY, bounds.maxZ)) || level.containsAnyLiquid(bounds)) return;
+            if (teleportToSafePosition(mob, level, post)) escaping = false;
+        }
+    }
+
     public static void tick(Mob mob) {
         if (mob.level().isClientSide || !mob.isAlive() || mob.isRemoved()
                 || mob.tickCount % TELEPORT_CHECK_INTERVAL != 0) {

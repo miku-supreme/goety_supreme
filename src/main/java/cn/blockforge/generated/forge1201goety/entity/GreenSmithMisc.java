@@ -239,7 +239,7 @@ public final class GreenSmithMisc {
         if (!(smith.level() instanceof ServerLevel server)) {
             return;
         }
-        if (smith.teleportToTargetCooldown > 0 || smith.isCasting()) {
+        if (smith.isStaying() || smith.teleportToTargetCooldown > 0 || smith.isCasting()) {
             return;
         }
         LivingEntity target = smith.getTarget();
@@ -256,6 +256,7 @@ public final class GreenSmithMisc {
     }
 
     public static boolean tryTeleportCloserToTarget(AbstractGreenSmith smith, ServerLevel server, LivingEntity target) {
+        if (smith.isStaying()) return false;
         for (int attempt = 0; attempt < 32; attempt++) {
             double angle = smith.getRandom().nextDouble() * Math.PI * 2.0D;
             double distance = AbstractGreenSmith.APPROACH_TELEPORT_DISTANCE_MIN
@@ -286,6 +287,7 @@ public final class GreenSmithMisc {
     }
 
     public static boolean teleportAway(AbstractGreenSmith smith, ServerLevel server, int radius) {
+        if (smith.isStaying() && !smith.inHazard() && !smith.isInWall()) return false;
         // 由近到远地找落点（菈喵 2026-11-30：掉岩浆池时要找最近的陆地，别在池子里乱瞬移）。
         // 原来是一次性在 4~radius 里随机采样，落点可能很远、也可能贴着岩浆池边。
         for (int ring = 3; ring <= radius; ring += 3) {
@@ -318,6 +320,7 @@ public final class GreenSmithMisc {
                     smith.getNavigation().stop();
                     smith.fallDistance = 0.0F;
                     smith.setDeltaMovement(0.0D, 0.0D, 0.0D);
+                    if (smith.isStaying()) smith.stayReturn.escaping();
                     smith.teleportTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D);
                     server.sendParticles(GreenSmithFx.lich(), smith.getX(), smith.getY() + 1.0D,
                             smith.getZ(), 24, 0.4D, 0.6D, 0.4D, 0.03D);
@@ -347,6 +350,11 @@ public final class GreenSmithMisc {
     }
 
     public static void teleportBackward(AbstractGreenSmith smith, ServerLevel server, double distance, boolean windBlast) {
+        if (smith.isStaying()) {
+            if (windBlast) WindBlastFx.cast(server, smith, smith.getX(), smith.getY() + 0.5D, smith.getZ(),
+                    smith.windBlastRadius(3.0D), 0.6D);
+            return;
+        }
         Vec3 look = smith.getLookAngle();
         for (int attempt = 0; attempt < 12; attempt++) {
             double dist = distance + attempt * 0.75D;

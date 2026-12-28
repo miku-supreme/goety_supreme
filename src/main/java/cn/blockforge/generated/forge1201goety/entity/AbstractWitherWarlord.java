@@ -1083,6 +1083,10 @@ public abstract class AbstractWitherWarlord extends Summoned
     }
 
     private void stepBackstep() {
+        if (isStaying()) {
+            backstepDir = Vec3.ZERO;
+            return;
+        }
         if (this.backstepDir.lengthSqr() < 1.0E-6D) {
             return;
         }

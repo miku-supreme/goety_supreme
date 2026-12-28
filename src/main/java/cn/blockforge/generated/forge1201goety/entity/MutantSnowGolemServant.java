@@ -546,7 +546,7 @@ public class MutantSnowGolemServant extends AbstractMutantServant implements ISe
                 applyNearbyFrostServantChillHide();
             }
         }
-        if (isStaying() && getTarget() == null) {
+        if (isStaying()) {
             getNavigation().stop();
         }
         ServantTeleportHelper.tick(this);

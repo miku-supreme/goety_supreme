@@ -15,5 +15,9 @@ final class PlayerMobRisk {
         if(sum>=max*.20F && window.size()>=2)return 2;
         return sum>=max*.10F?1:0;
     }
-    static boolean recovering(boolean was,float hp,float max){return hp<max*(was?.8F:.5F);}
+    boolean lethalRepeat(int now,float hp){
+        for(Hit h:window)if(now-h.time<40 && h.loss>=hp)return true;
+        return false;
+    }
+    static boolean recovering(boolean was,float hp,float max){return was?hp<max*.8F:hp<=max*.5F;}
 }

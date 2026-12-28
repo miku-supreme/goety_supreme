@@ -33,7 +33,6 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.control.FlyingMoveControl;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
@@ -99,7 +98,7 @@ public class FlamoarServant extends AbstractJerotesServant {
         super(entityType, level);
         this.xpReward = 40;
         setMaxUpStep(2.1F);
-        this.moveControl = new FlyingMoveControl(this, 20, true);
+        this.moveControl = new ServantFlightControl(this, 20, true);
         setPathfindingMalus(BlockPathTypes.LAVA, 0.0F);
         setPathfindingMalus(BlockPathTypes.BLOCKED, 0.0F);
         setPathfindingMalus(BlockPathTypes.FENCE, 0.0F);
@@ -188,11 +187,10 @@ public class FlamoarServant extends AbstractJerotesServant {
         if (!isFlamoarScimitar(held)) {
             return super.mobInteract(player, hand);
         }
-        // 副手法杖施法时右键不把主手弯刀送进仆从副手/主手。
-        if (GoetyStaffGuard.isGoetyStaff(player.getOffhandItem())) {
+        EquipmentSlot slot = player.isShiftKeyDown() ? EquipmentSlot.OFFHAND : EquipmentSlot.MAINHAND;
+        if (GoetyStaffGuard.blocksHandGift(slot, player.getOffhandItem())) {
             return super.mobInteract(player, hand);
         }
-        EquipmentSlot slot = player.isShiftKeyDown() ? EquipmentSlot.OFFHAND : EquipmentSlot.MAINHAND;
         if (!level().isClientSide()) {
             ItemStack old = getItemBySlot(slot).copy();
             setItemSlot(slot, held.copyWithCount(1));
@@ -521,6 +519,7 @@ public class FlamoarServant extends AbstractJerotesServant {
     }
 
     private void rushAttack() {
+        if (isStaying()) return;
         float yaw = this.getYRot();
         float pitch = this.getXRot();
         float fx = -Mth.sin(yaw * ((float) Math.PI / 180.0F)) * Mth.cos(pitch * ((float) Math.PI / 180.0F));
@@ -532,6 +531,7 @@ public class FlamoarServant extends AbstractJerotesServant {
     }
 
     private void dash(float strength) {
+        if (isStaying()) return;
         float yaw = this.getYRot();
         float pitch = this.getXRot();
         float fx = -Mth.sin(yaw * ((float) Math.PI / 180.0F)) * Mth.cos(pitch * ((float) Math.PI / 180.0F));
@@ -573,7 +573,7 @@ public class FlamoarServant extends AbstractJerotesServant {
         if (this.random.nextInt(900) == 1 && this.deathTime == 0) {
             heal(3.0F);
         }
-        if ((blockPosition().getY() < this.level().getMinBuildHeight() && getTarget() == null)
+        if ((blockPosition().getY() < this.level().getMinBuildHeight() && (getTarget() == null || isStaying()))
                 || isInWallSelf()) {
             Vec3 motion = this.getDeltaMovement();
             this.setDeltaMovement(this.getDeltaMovement().add(0.0D, (0.3D - motion.y) * 0.3D, 0.0D));

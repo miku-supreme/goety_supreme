@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "default": "model:0"
+  },
+  "modelConfigs": [
+    {
+      "baseScale": 1,
+      "modelMainPartFieldAliases": [
+        "fuzs.mutantmonsters.client.model.MutantSkeletonModel;head"
+      ],
+      "modelPartsFields": [],
+      "modelRootPath": [
+        [
+          "cn.blockforge.generated.goetysupreme.model.MutantSkeletonServantModel;delegate"
+        ]
+      ]
+    }
+  ]
+}

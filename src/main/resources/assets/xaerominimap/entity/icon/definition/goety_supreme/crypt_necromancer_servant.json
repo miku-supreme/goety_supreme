@@ -1,0 +1,14 @@
+{
+  "variants": {
+    "default": "model:0"
+  },
+  "modelConfigs": [
+    {
+      "baseScale": 0.83333,
+      "modelMainPartFieldAliases": [
+        "cn.blockforge.generated.goetysupreme.model.CryptNecromancerModel;head"
+      ],
+      "modelPartsFields": []
+    }
+  ]
+}

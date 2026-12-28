@@ -1,0 +1,14 @@
+{
+  "variants": {
+    "default": "model:0"
+  },
+  "modelConfigs": [
+    {
+      "baseScale": 0.37313,
+      "modelMainPartFieldAliases": [
+        "com.jerotes.jerotesvillage.client.model.Modeldarisorder;head"
+      ],
+      "modelPartsFields": []
+    }
+  ]
+}

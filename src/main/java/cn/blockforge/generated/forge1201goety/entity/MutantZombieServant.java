@@ -527,7 +527,7 @@ public class MutantZombieServant extends AbstractMutantServant implements IServa
         } else {
             updateThrowClientTicks();
         }
-        if (isStaying() && getTarget() == null) {
+        if (isStaying()) {
             getNavigation().stop();
         }
         ServantTeleportHelper.tick(this);
@@ -1198,7 +1198,7 @@ public class MutantZombieServant extends AbstractMutantServant implements IServa
             getNavigation().stop();
             getLookControl().setLookAt(target, 30.0F, 30.0F);
         }
-        if (currentTick == duration) {
+        if (currentTick == duration && !isStaying()) {
             this.stuckSpeedMultiplier = Vec3.ZERO;
             double x;
             double y;

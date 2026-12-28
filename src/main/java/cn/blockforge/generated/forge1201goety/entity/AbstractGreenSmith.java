@@ -1175,8 +1175,12 @@ public abstract class AbstractGreenSmith extends Summoned implements UndeadCapeB
         this.goalSelector.addGoal(8, new AbstractGreenSmithLookGoals.CastGatedRandomLookGoal(this));
     }
 
+    final cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper.StayReturn stayReturn =
+            new cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper.StayReturn();
+
     @Override
     public void aiStep() {
+        stayReturn.tick(this);
         super.aiStep();
         if (this.level().isClientSide && this.isSpellCastingParticles()) {
             this.spellCastParticles();

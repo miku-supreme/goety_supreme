@@ -1,0 +1,14 @@
+{
+  "variants": {
+    "default": "model:0"
+  },
+  "modelConfigs": [
+    {
+      "baseScale": 0.71429,
+      "modelMainPartFieldAliases": [
+        "cn.blockforge.generated.dungeonloading.ScuttleServantModel;cannon"
+      ],
+      "modelPartsFields": []
+    }
+  ]
+}

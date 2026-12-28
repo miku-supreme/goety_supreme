@@ -25,7 +25,7 @@ public final class PlayerMobBattlefield {
         if(frame.tick!=level.getGameTime()){frame.mobs.clear();frame.zones.clear();frame.tick=level.getGameTime();}
         return frame;
     }
-    static List<Mob> around(ServerLevel level,LivingEntity anchor,double range){
+    public static List<Mob> around(ServerLevel level,LivingEntity anchor,double range){
         return current(level).mobs.computeIfAbsent(new Search(anchor.getId(),range),k->
                 level.getEntitiesOfClass(Mob.class,anchor.getBoundingBox().inflate(range),Mob::isAlive));
     }

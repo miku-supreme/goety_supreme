@@ -666,7 +666,7 @@ public class MutantSkeletonServant extends AbstractMutantServant implements ISer
                 meleeTarget = getTarget();
             }
         }
-        if (isStaying() && getTarget() == null) {
+        if (isStaying()) {
             getNavigation().stop();
         }
         ServantTeleportHelper.tick(this);
@@ -842,6 +842,7 @@ public class MutantSkeletonServant extends AbstractMutantServant implements ISer
     }
 
     private void leapForVolley() {
+        if (isStaying()) return;
         LivingEntity target = shotTarget;
         if (target == null || !target.isAlive()) {
             return;

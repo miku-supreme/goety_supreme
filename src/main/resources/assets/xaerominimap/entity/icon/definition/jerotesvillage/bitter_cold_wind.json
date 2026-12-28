@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "default": "model:0"
+  },
+  "modelConfigs": [
+    {
+      "baseScale": 0.47619,
+      "modelMainPartFieldAliases": [
+        "com.jerotes.jerotesvillage.client.model.Modelbitter_cold_wind;middle"
+      ],
+      "modelPartsFields": [
+        "com.jerotes.jerotesvillage.client.model.Modelbitter_cold_wind;top",
+        "com.jerotes.jerotesvillage.client.model.Modelbitter_cold_wind;bottom",
+        "com.jerotes.jerotesvillage.client.model.Modelbitter_cold_wind;eye"
+      ]
+    }
+  ]
+}

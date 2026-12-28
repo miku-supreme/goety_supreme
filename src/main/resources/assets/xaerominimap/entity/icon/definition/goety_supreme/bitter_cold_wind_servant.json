@@ -1,0 +1,18 @@
+{
+  "variants": {
+    "default": "model:0"
+  },
+  "modelConfigs": [
+    {
+      "baseScale": 0.47619,
+      "modelMainPartFieldAliases": [
+        "cn.blockforge.generated.goetysupreme.model.BitterColdWindModel;middle"
+      ],
+      "modelPartsFields": [
+        "cn.blockforge.generated.goetysupreme.model.BitterColdWindModel;top",
+        "cn.blockforge.generated.goetysupreme.model.BitterColdWindModel;bottom",
+        "cn.blockforge.generated.goetysupreme.model.BitterColdWindModel;eye"
+      ]
+    }
+  ]
+}

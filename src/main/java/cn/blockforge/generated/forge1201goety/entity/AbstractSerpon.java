@@ -37,7 +37,6 @@ import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.control.FlyingMoveControl;
 import net.minecraft.world.entity.ai.control.MoveControl;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.navigation.FlyingPathNavigation;
@@ -76,6 +75,8 @@ import cn.blockforge.generated.goetysupreme.compat.JerotesVillageCompat;
 import cn.blockforge.generated.goetysupreme.compat.JvillageNativeGoals;
 import cn.blockforge.generated.goetysupreme.util.RingServantGear;
 import cn.blockforge.generated.goetysupreme.util.GoetyStaffGuard;
+import cn.blockforge.generated.goetysupreme.data.SerponRelations;
+import cn.blockforge.generated.goetysupreme.data.SerponRules;
 import cn.blockforge.generated.goetysupreme.entity.SerponCombatExecuter;
 import cn.blockforge.generated.goetysupreme.util.ServantFeedHeal;
 import cn.blockforge.generated.goetysupreme.util.ServantLimits;
@@ -95,6 +96,20 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
     }
 
     private MerchantOffers serponOffers;
+    private MerchantOffers customerView;
+    private int quoteTier;
+    private boolean cooperationPaused;
+
+    public boolean refusesCooperation(){return cooperationPaused;}
+    @Override public boolean canBeCommanded(){return !cooperationPaused && super.canBeCommanded();}
+    @Override public boolean canFollow(){return !cooperationPaused && super.canFollow();}
+    @Override public boolean altStaying(){return cooperationPaused || super.altStaying();}
+    @Override public boolean canAttack(LivingEntity target){
+        return (!cooperationPaused || (target!=getTrueOwner() && target==getLastHurtByMob())) && super.canAttack(target);
+    }
+    private boolean canTrade(Player p){
+        return !cooperationPaused && SerponRules.trade(SerponRelations.get(p),this instanceof SerponCombatExecuter);
+    }
 
     private final java.util.List<Integer> tradeCooldownTicks = new java.util.ArrayList<>();
 
@@ -612,6 +627,18 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
 
     @Override
     public void tick() {
+        if(level() instanceof net.minecraft.server.level.ServerLevel server){
+            boolean pause=getOwnerId()!=null && SerponRelations.get(server,getOwnerId()) < -500;
+            if(pause!=cooperationPaused){
+                cooperationPaused=pause;getNavigation().stop();setTarget(null);
+                if(pause){if(isCommanded()){setCommandPos(null,true);setCommandTick(0);}stopUsingItem();}
+            }
+            if(tradingPlayer!=null && (!canTrade(tradingPlayer) || !tradingPlayer.isAlive() || tradingPlayer.level()!=level()
+                    || SerponRules.tier(SerponRelations.get(tradingPlayer))!=quoteTier)){
+                var previous=tradingPlayer;setTradingPlayer(null);
+                if(previous.containerMenu instanceof net.minecraft.world.inventory.MerchantMenu)previous.closeContainer();
+            }
+        }
         super.tick();
         if (getBlockTicks() > 0) {
             setBlockTicks(getBlockTicks() - 1);
@@ -709,7 +736,7 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
         fly = (fly > 0 && !hasBoss && !airborneFollow) ? fly - 1 : FLY_RESET;
         boolean land = !airborneFollow && (onGround() || (fly <= FLY_LAND_THRESHOLD && !hasBoss));
         if (!land && landNavigatorType) {
-            this.moveControl = new FlyingMoveControl(this, 10, true);
+            this.moveControl = new ServantFlightControl(this, 10, true);
             FlyingPathNavigation flying = new FlyingPathNavigation(this, level());
             flying.setCanOpenDoors(true);
             flying.setCanFloat(true);
@@ -724,7 +751,7 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
             this.navigation = ground;
             landNavigatorType = true;
         }
-        if ((fly > FLY_LAND_THRESHOLD || hasBoss) && needsUpwardThrust()) {
+        if (!isStaying() && (fly > FLY_LAND_THRESHOLD || hasBoss) && needsUpwardThrust()) {
             setDeltaMovement(getDeltaMovement().add(0.0D, 0.5D, 0.0D));
         }
     }
@@ -1019,6 +1046,7 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(this))return InteractionResult.CONSUME;
+        if (refusesCooperation()) return InteractionResult.FAIL;
         ItemStack held = player.getItemInHand(hand);
         LivingEntity owner = getTrueOwner();
         if (owner != null && owner != player) {
@@ -1033,6 +1061,7 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
         if (held.isEmpty()) {
             if (bothHandsEmpty(player) && hasTrades()) {
                 if (!level().isClientSide()) {
+                    if(!canTrade(player) || tradingPlayer!=null)return InteractionResult.FAIL;
                     refreshTradeCooldowns();
                     setTradingPlayer(player);
                     openTradingScreen(player, getDisplayName(), 1);
@@ -1051,10 +1080,7 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
         if (slot == null || !(mainHandWeapon || anyArmor || offhandAccepted)) {
             return super.mobInteract(player, hand);
         }
-        // 照 Goety 僵尸/骷髅仆从入口：副手拿着 Goety 法杖时右键是在施法，
-        // 不能把主手武器/副手装备顺手送给仆从；护甲仍按原逻辑可给。
-        if (slot.getType() != EquipmentSlot.Type.ARMOR
-                && GoetyStaffGuard.isGoetyStaff(player.getOffhandItem())) {
+        if (GoetyStaffGuard.blocksHandGift(slot, player.getOffhandItem())) {
             return super.mobInteract(player, hand);
         }
         if (!level().isClientSide()) {
@@ -1218,7 +1244,7 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
             serponOffers = new MerchantOffers();
             buildOffers(serponOffers);
         }
-        return serponOffers;
+        return customerView==null ? serponOffers : customerView;
     }
 
     @Override
@@ -1229,11 +1255,23 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
     @Override
     public void setTradingPlayer(Player player) {
         this.tradingPlayer = cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(this)?null:player;
+        customerView=null;
+        if(tradingPlayer==null || level().isClientSide)return;
+        int score=SerponRelations.get(player);quoteTier=SerponRules.tier(score);
+        MerchantOffers base=getOffers(),view=new MerchantOffers();
+        for(int i=0;i<base.size();i++){
+            var original=base.get(i);var price=original.getBaseCostA();var tag=original.createTag();
+            if(!tradeOneTime.get(i))tag.putInt("maxUses",SerponRules.stock(original.getMaxUses(),score));
+            var adjusted=new MerchantOffer(tag);
+            adjusted.addToSpecialPriceDiff(SerponRules.price(price.getCount(),score,isJerotesItem(price,"serpon_alloy_ingot"))-price.getCount());
+            view.add(adjusted);
+        }
+        customerView=view;
     }
 
     @Override
     public Player getTradingPlayer() {
-        return tradingPlayer;
+        return tradingPlayer!=null && canTrade(tradingPlayer) ? tradingPlayer : null;
     }
 
     @Override
@@ -1243,12 +1281,16 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
             return;
         }
         if (!(level() instanceof net.minecraft.server.level.ServerLevel server)) return;
+        if(tradingPlayer==null || customerView==null || offer.isOutOfStock())return;
+        ItemStack paid=offer.getCostA();
+        if(isJerotesItem(paid,"serpon_alloy_ingot"))SerponRelations.add(tradingPlayer,SerponRules.reward(paid.getCount()));
         playSound(getNotifyTradeSound(),1F,1F);
         if (offer.shouldRewardExp()) net.minecraft.world.entity.ExperienceOrb.award(server,position(),3+random.nextInt(4));
         int cooldown = tradeCooldownTicks.get(index);
         boolean oneTime = index < tradeOneTime.size() && tradeOneTime.get(index);
         if (cooldown >= 0 || oneTime) {
             offer.increaseUses();
+            serponOffers.get(index).increaseUses();
             tradeDone.set(index, true);
         }
         if (cooldown > 0) {
@@ -1301,6 +1343,7 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
                 tradeCooldownEnds.set(i, 0L);
                 tradeDone.set(i, false);
                 serponOffers.get(i).resetUses();
+                if(customerView!=null)customerView.get(i).resetUses();
             }
         }
     }
@@ -1321,12 +1364,14 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
         }
         tag.putLongArray("SerponTradeEnds", ends);
         tag.putByteArray("SerponTradeDone", done);
+        tag.putIntArray("SerponTradeUses",serponOffers.stream().mapToInt(MerchantOffer::getUses).toArray());
     }
 
     private void loadTradeData(net.minecraft.nbt.CompoundTag tag) {
         getOffers();
         long[] ends = tag.getLongArray("SerponTradeEnds");
         byte[] done = tag.getByteArray("SerponTradeDone");
+        int[] uses=tag.getIntArray("SerponTradeUses");
         for (int i = 0; i < serponOffers.size(); ++i) {
             tradeCooldownEnds.set(i, i < ends.length ? ends[i] : 0L);
             boolean used = i < done.length && done[i] != 0;
@@ -1337,7 +1382,9 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
             boolean tracked = tradeCooldownTicks.get(i) >= 0
                     || (i < tradeOneTime.size() && tradeOneTime.get(i));
             if (used && tracked) {
-                serponOffers.get(i).setToOutOfStock();
+                MerchantOffer offer=serponOffers.get(i);
+                if(i>=uses.length)offer.setToOutOfStock();
+                else for(int count=Math.min(uses[i],offer.getMaxUses()*2);count>0;--count)offer.increaseUses();
             }
         }
     }
