@@ -217,7 +217,6 @@ public final class NamelessWitherModel extends HierarchicalModel<NamelessWither>
         this.rightHead.yRot = (entity.getHeadYRot(1) - entity.yBodyRot) * Mth.DEG_TO_RAD;
         this.rightHead.xRot = entity.getHeadXRot(1) * Mth.DEG_TO_RAD;
         this.animate(entity.beamAnimationState, NamelessWitherAnimations.BEAM, ageInTicks);
-        this.animate(entity.beamEndAnimationState, NamelessWitherAnimations.BEAM_END, ageInTicks);
         this.animate(entity.chargeAnimationState, NamelessWitherAnimations.CHARGE, ageInTicks);
         this.animate(entity.hoverAttackAnimationState, NamelessWitherAnimations.HOVER_ATTACK, ageInTicks);
         this.animate(entity.shellAnimationState, NamelessWitherAnimations.SHELL, ageInTicks);

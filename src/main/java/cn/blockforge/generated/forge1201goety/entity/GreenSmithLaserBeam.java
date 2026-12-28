@@ -50,7 +50,8 @@ public class GreenSmithLaserBeam extends CorruptedBeam {
     @Override
     public void tick() {
         super.tick();
-        if (level().isClientSide) {
+        // 玩家腐化聚晶也能使用这个实体；只有该兼容路径继续使用旧粒子。
+        if (level().isClientSide && getOwner() instanceof net.minecraft.world.entity.player.Player) {
             CorruptedLaserParticles.tick(this);
         }
     }

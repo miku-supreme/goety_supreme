@@ -9,7 +9,6 @@ import com.Polarice3.Goety.common.entities.ally.Summoned;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.utils.MobUtil;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.*;
 import net.minecraft.server.level.ServerLevel;
@@ -200,20 +199,12 @@ public final class PrisonGuard extends Summoned {
         var ownerId=cn.blockforge.generated.goetysupreme.util.ServantFaction.ownerId(guard);
         var master=ownerId==null?null:level.getServer().getPlayerList().getPlayer(ownerId);
         if(master==null)return;
-        var id=BuiltInRegistries.ENTITY_TYPE.getKey(victim.getType());if(PrisonGolem.isCaptureBanned(id))return;
-        EntityType<?> type=victim.getType()==EntityType.ZOMBIE || victim instanceof PrisonZombie ? ModEntityTypes.PRISON_ZOMBIE_SERVANT.get():
-                PrisonServantResolver.resolve(level,id,victim.getMaxHealth());
-        if(type==null || !(type.create(level) instanceof Mob servant) || !(servant instanceof IOwned owned))return;
-        servant.moveTo(victim.getX(),victim.getY(),victim.getZ(),victim.getYRot(),victim.getXRot());
-        owned.setTrueOwner(master);owned.setOwnerId(master.getUUID());
-        servant.finalizeSpawn(level,level.getCurrentDifficultyAt(victim.blockPosition()),MobSpawnType.MOB_SUMMONED,null,null);
-        PrisonGolem.transferVictimNbt(victim,servant);
-        owned.setTrueOwner(master);owned.setOwnerId(master.getUUID());owned.setHostile(false);owned.setNatural(false);
-        servant.setHealth(servant.getMaxHealth()*LIFE.get()/100F);servant.setPersistenceRequired();
-        if(guard.prison!=null && guard.dimension.equals(level.dimension().location().toString()) && level.hasChunkAt(guard.prison)){
-            var anchor=MobilePrisonBlockEntity.findAnchor(level,guard.prison);
-            if(anchor!=null)servant.moveTo(MobilePrisonBlockEntity.interiorOf(anchor),victim.getYRot(),victim.getXRot());
-        }
-        if(level.addFreshEntity(servant)){event.setCanceled(true);victim.discard();}
+        Mob captured = PrisonCapture.convert(level, victim, master, LIFE.get().floatValue(), 0.0F, servant -> {
+            if (guard.prison != null && guard.dimension.equals(level.dimension().location().toString()) && level.hasChunkAt(guard.prison)) {
+                var anchor = MobilePrisonBlockEntity.findAnchor(level, guard.prison);
+                if (anchor != null) servant.moveTo(MobilePrisonBlockEntity.interiorOf(anchor), victim.getYRot(), victim.getXRot());
+            }
+        });
+        if (captured != null) event.setCanceled(true);
     }
 }

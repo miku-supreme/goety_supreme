@@ -91,8 +91,9 @@ public class NamelessWither extends NamelessWitherBase {
     public final AnimationState flyAnimationState = new AnimationState();
     public final AnimationState flyEndAnimationState = new AnimationState();
     private int flyEndTicks;
-    public final AnimationState beamEndAnimationState = new AnimationState();
-    private int beamEndTicks;
+    // 腐化光束：模型第 0.41667 秒起射，余下 3 秒为原本的攻击窗口。
+    private static final int LASER_WINDUP = 8, LASER_ACTIVE = 60;
+    private int laserWindup;
     public final AnimationState beamAnimationState = new AnimationState();
     public final AnimationState chargeAnimationState = new AnimationState();
     public final AnimationState hoverAttackAnimationState = new AnimationState();
@@ -229,7 +230,7 @@ public class NamelessWither extends NamelessWitherBase {
         this.tickPassives();
         this.tickSkills();
         this.entityData.set(DATA_CHARGING, this.ramTicks > 0);
-        this.entityData.set(DATA_LASER_TICKS, this.laserTicks);
+        this.entityData.set(DATA_LASER_TICKS, this.laserWindup > 0 ? -this.laserWindup : this.laserTicks);
         this.entityData.set(DATA_HOVERING, this.isHoveringAtStation());
         this.entityData.set(DATA_HAS_TARGET, this.getTarget() != null && this.getTarget().isAlive());
     }
@@ -250,11 +251,19 @@ public class NamelessWither extends NamelessWitherBase {
         boolean hasTarget = this.entityData.get(DATA_HAS_TARGET);
         boolean hovering = this.entityData.get(DATA_HOVERING) && hasTarget;
         boolean charging = this.entityData.get(DATA_CHARGING);
-        boolean firing = this.entityData.get(DATA_LASER_TICKS) > 0;
+        int laser = this.entityData.get(DATA_LASER_TICKS);
         if (this.entityData.get(DATA_SHELL_ACTIVE)) {
             this.shellAnimationState.startIfStopped(this.tickCount);
         } else {
             this.shellAnimationState.stop();
+        }
+        if (laser != 0) {
+            // 用同一段完整动画衔接起手和发射。中途追踪到该实体时从对应帧开始。
+            this.flyEndTicks = 0;
+            int elapsed = laser < 0 ? LASER_WINDUP + laser : LASER_WINDUP + LASER_ACTIVE - laser;
+            this.beamAnimationState.startIfStopped(this.tickCount - elapsed);
+            startOnlyAnimation(this.beamAnimationState);
+            return;
         }
         if (this.flyEndTicks > 0) {
             --this.flyEndTicks;
@@ -264,16 +273,9 @@ public class NamelessWither extends NamelessWitherBase {
             // 避免中间一帧回到绑定位置（渡魂之镰同款问题的修法）。
             return;
         }
-        if (this.beamEndTicks > 0) {
-            --this.beamEndTicks;
-            startOnlyAnimation(this.beamEndAnimationState);
-            return;
-        }
         AnimationState target;
         if (charging) {
             target = this.chargeAnimationState;
-        } else if (firing) {
-            target = this.beamAnimationState;
         } else if (hovering) {
             target = this.hoverAttackAnimationState;
         } else if (hasTarget) {
@@ -287,12 +289,6 @@ public class NamelessWither extends NamelessWitherBase {
             startOnlyAnimation(this.flyEndAnimationState);
             return;
         }
-        if (target != this.beamAnimationState && this.beamAnimationState.isStarted()) {
-            this.beamEndAnimationState.startIfStopped(this.tickCount);
-            this.beamEndTicks = 15;
-            startOnlyAnimation(this.beamEndAnimationState);
-            return;
-        }
         startOnlyAnimation(target);
     }
 
@@ -300,7 +296,6 @@ public class NamelessWither extends NamelessWitherBase {
         AnimationState[] all = {
                 this.idleAnimationState, this.flyAnimationState, this.beamAnimationState,
                 this.chargeAnimationState, this.hoverAttackAnimationState, this.flyEndAnimationState,
-                this.beamEndAnimationState
         };
         for (AnimationState state : all) {
             if (state == keep) {
@@ -574,6 +569,9 @@ public class NamelessWither extends NamelessWitherBase {
             }
         }
         this.tickCorruptedLaser();
+        if (this.laserWindup > 0 && --this.laserWindup == 0) {
+            this.castCorruptedLaser();
+        }
         int slamCharge = this.entityData.get(DATA_SLAM_CHARGE);
         if (slamCharge > 0) {
             if (this.level() instanceof ServerLevel server) {
@@ -593,7 +591,8 @@ public class NamelessWither extends NamelessWitherBase {
         }
         if (this.laserCooldown <= 0 && this.isHoveringAtStation()) {
             this.laserCooldown = 1200;
-            this.castCorruptedLaser();
+            this.laserWindup = LASER_WINDUP;
+            this.playSound(GreenSmithFx.sound("corrupt_beam_start"), 1.4F, 0.8F);
         }
         if (!isStaying() && this.slamCooldown <= 0) {
             this.slamCooldown = 600;
@@ -668,7 +667,6 @@ public class NamelessWither extends NamelessWitherBase {
         float pitchOffset = (this.getRandom().nextFloat() * 2.0F - 1.0F) * AbstractGreenSmith.LASER_START_PITCH_OFFSET;
         this.aimBeside(target, yawOffset, pitchOffset);
         this.laserTarget = target.getUUID();
-        this.laserTicks = 60;
         NamelessLaserBeam beam = new NamelessLaserBeam(ModEntityTypes.NAMELESS_LASER.get(), server);
         Vec3 look = this.getLookAngle();
         // 光束出生点：核心位置（再向上挪 2 像素贴近绿豆核心）
@@ -677,8 +675,10 @@ public class NamelessWither extends NamelessWitherBase {
         beam.setXRot(this.getXRot());
         beam.setOwner(this);
         beam.setItemBase(false);
-        server.addFreshEntity(beam);
+        if (!server.addFreshEntity(beam)) return;
+        this.laserTicks = LASER_ACTIVE;
         this.laserBeam = beam;
+        this.playSound(GreenSmithFx.sound("corrupt_beam_loop"), 1.5F, 0.7F);
     }
 
     private void tickCorruptedLaser() {
@@ -691,6 +691,9 @@ public class NamelessWither extends NamelessWitherBase {
         }
         if (this.laserBeam != null && !this.laserBeam.isAlive()) {
             this.laserBeam = null;
+            this.laserTarget = null;
+            this.laserTicks = 0;
+            return;
         }
         LivingEntity locked = this.laserTarget != null
                 && server.getEntity(this.laserTarget) instanceof LivingEntity living ? living : null;

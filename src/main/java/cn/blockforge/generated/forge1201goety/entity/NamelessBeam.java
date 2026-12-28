@@ -67,24 +67,42 @@ public class NamelessBeam extends NecroBolt {
         return beam;
     }
 
+    // 原版投射物收到位置包时直接跳到服务端坐标。只平滑短距离修正，真实弹道仍由服务端决定。
+    private Vec3 correction = Vec3.ZERO;
+    private int correctionTicks;
+
+    @Override public void lerpTo(double x, double y, double z, float yaw, float pitch, int steps, boolean teleport) {
+        Vec3 difference = new Vec3(x, y, z).subtract(position());
+        if (!level().isClientSide || teleport || steps <= 0 || tickCount == 0 || difference.lengthSqr() >= 16.0D) {
+            correctionTicks = 0;
+            super.lerpTo(x, y, z, yaw, pitch, steps, teleport);
+            return;
+        }
+        correctionTicks = steps;
+        correction = difference.scale(1.0D / steps);
+        setYRot(yaw);
+        setXRot(pitch);
+    }
+
     @Override
     public void tick() {
+        if (this.level().isClientSide && correctionTicks > 0) {
+            --correctionTicks;
+            setPos(position().add(correction));
+        }
+        Vec3 received = this.level().isClientSide ? getDeltaMovement() : null;
         super.tick();
         if (this.level().isClientSide()) {
+            // 客户端没有执行 steer；若服务器保持匀速且未发新速度，不能把 0.9 阻尼逐刻累乘到停下。
+            if (!isRemoved()) setDeltaMovement(received);
             return;
         }
         if (this.position().distanceTo(this.launchPos) > NamelessWitherConfig.BEAM_RANGE.get()) {
             this.discard();
             return;
         }
-        Vec3 before = this.getDeltaMovement();
         this.steer();
-        // 追踪每 tick 都在改 deltaMovement，但服务端只在速度变化超过阈值时才补发速度包，
-        // 客户端会一路按旧方向直线飞、再被 10 tick 一次的位置包拽回来 —— 表现就是一顿一顿。
-        // 置 hurtMarked 让 ServerEntity 在当 tick 补发 ClientboundSetEntityMotionPacket。
-        if (!this.getDeltaMovement().equals(before)) {
-            this.hurtMarked = true;
-        }
+        // 跟踪间隔已与转向周期一致，不再每次手动追加第二份速度包。
     }
 
     private void steer() {

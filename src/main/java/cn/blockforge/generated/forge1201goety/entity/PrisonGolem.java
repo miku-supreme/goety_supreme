@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
-import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.api.entities.ally.IServant;
 import com.Polarice3.Goety.client.particles.SmashParticleOption;
 import com.Polarice3.Goety.common.entities.ally.Summoned;
@@ -14,7 +13,6 @@ import com.Polarice3.Goety.utils.ServerParticleUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -63,13 +61,10 @@ import cn.blockforge.generated.goetysupreme.util.GolemMolds;
 import cn.blockforge.generated.goetysupreme.entity.IronGolemServant;
 import cn.blockforge.generated.goetysupreme.event.MobilePrisonBindingEvents;
 import cn.blockforge.generated.goetysupreme.entity.MobilePrisonBlockEntity;
-import cn.blockforge.generated.goetysupreme.util.ModEntityTypes;
 import cn.blockforge.generated.goetysupreme.entity.PrisonGolem;
 import cn.blockforge.generated.goetysupreme.renderer.PrisonGolemRenderer;
-import cn.blockforge.generated.goetysupreme.util.PrisonServantResolver;
 
 public class PrisonGolem extends AbstractGolemServant {
-    private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
 
     public static final int VARIANT_RED = 0;
     public static final int VARIANT_PINK = 1;
@@ -620,21 +615,7 @@ public class PrisonGolem extends AbstractGolemServant {
         if (isBossLike(living)) return false;
         if (!wouldDefeat(living, bonus)) return false;
         if (random.nextFloat() * 100.0F >= GolemServantConfig.PRISON.CONVERT_CHANCE_PERCENT.get()) return false;
-        EntityType<?> servantType;
-        if (living.getType() == EntityType.VILLAGER) {
-            servantType = goetyEntity("prisoner");
-            if (servantType == null) {
-                LOGGER.warn("[goety_supreme] 村民收押时找不到 goety:prisoner，已跳过转化（{} {} {} @ {}）",
-                        living.getX(), living.getY(), living.getZ(), level().dimension().location());
-                return false;
-            }
-        } else {
-            servantType = findServantType(living.getType(), living.getMaxHealth());
-        }
-        if (servantType == null) return false;
-        Entity created = servantType.create(level());
-        if (!(created instanceof LivingEntity servant)) return false;
-        return capture(living, servant, prison);
+        return capture(living, prison);
     }
 
     private List<BlockPos> livePrisonAnchors() {
@@ -705,52 +686,22 @@ public class PrisonGolem extends AbstractGolemServant {
         return afterArmor >= target.getHealth() + target.getAbsorptionAmount();
     }
 
-    private boolean capture(LivingEntity victim, LivingEntity servant, BlockPos prison) {
-        LivingEntity owner = getTrueOwner();
+    private boolean capture(LivingEntity victim, BlockPos prison) {
+        if (!(level() instanceof ServerLevel server)) return false;
         double victimX = victim.getX();
         double victimY = victim.getY();
         double victimZ = victim.getZ();
-        servant.moveTo(victim.getX(), victim.getY(), victim.getZ(), victim.getYRot(), victim.getXRot());
-        if (owner != null && servant instanceof IOwned owned) {
-            owned.setTrueOwner(owner);
-            owned.setOwnerId(owner.getUUID());
-        }
-        if (servant instanceof Mob spawnMob) {
-            spawnMob.finalizeSpawn((ServerLevel) level(),
-                    level().getCurrentDifficultyAt(servant.blockPosition()), MobSpawnType.MOB_SUMMONED, null, null);
-        }
-        transferVictimNbt(victim, servant);
-        if (owner != null && servant instanceof IOwned rebound) {
-            rebound.setTrueOwner(owner);
-            rebound.setOwnerId(owner.getUUID());
-        }
-        float percent = GolemServantConfig.PRISON.CONVERT_HEALTH_PERCENT.get().floatValue();
-        servant.setHealth(Math.max(1.0F, servant.getMaxHealth() * percent / 100.0F));
-        if (servant instanceof IOwned recaptured) {
-            recaptured.setHostile(false);
-            recaptured.setNatural(false);
-        }
-        if (servant instanceof Mob keepMob) {
-            keepMob.setPersistenceRequired();
-        }
         boolean toPrison = prison != null && GolemServantConfig.PRISON.TELEPORT_TO_PRISON.get();
-        if (toPrison) {
-            imprison(servant, prison);
-        }
-        if (!level().addFreshEntity(servant)) {
-            return false;
-        }
-        victim.discard();
+        Mob servant = PrisonCapture.convert(server, victim, getTrueOwner(),
+                GolemServantConfig.PRISON.CONVERT_HEALTH_PERCENT.get().floatValue(), 1.0F,
+                mob -> { if (toPrison) imprison(mob, prison); });
+        if (servant == null) return false;
         this.playSound(net.minecraft.sounds.SoundEvents.IRON_GOLEM_ATTACK, 1.0F, 1.0F);
-        if (level() instanceof ServerLevel server) {
-            server.sendParticles(ParticleTypes.PORTAL,
-                    victim.getX(), victim.getY(0.8D), victim.getZ(), 32, 0.4D, 0.6D, 0.4D, 0.3D);
-            if (toPrison) {
-                server.sendParticles(ParticleTypes.PORTAL,
-                        servant.getX(), servant.getY(0.8D), servant.getZ(), 32, 0.4D, 0.6D, 0.4D, 0.3D);
-            }
-        }
+        server.sendParticles(ParticleTypes.PORTAL,
+                victim.getX(), victim.getY(0.8D), victim.getZ(), 32, 0.4D, 0.6D, 0.4D, 0.3D);
         if (toPrison) {
+            server.sendParticles(ParticleTypes.PORTAL,
+                    servant.getX(), servant.getY(0.8D), servant.getZ(), 32, 0.4D, 0.6D, 0.4D, 0.3D);
             playTeleportSound(victimX, victimY, victimZ);
             playTeleportSound(servant.getX(), servant.getY(), servant.getZ());
         }
@@ -759,43 +710,6 @@ public class PrisonGolem extends AbstractGolemServant {
 
     private void playTeleportSound(double x, double y, double z) {
         level().playSound(null, x, y, z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.HOSTILE, 1.0F, 1.0F);
-    }
-
-    private static final java.util.List<String> CAPTURE_CARRY_BAN = java.util.List.of(
-            "id", "UUID", "UUIDMost", "UUIDLeast", "Pos", "Motion", "Rotation",
-            "FallDistance", "Fire", "Air", "Health", "AbsorptionAmount", "HurtTime",
-            "HurtByTimestamp", "DeathTime", "AttributeModifiers", "Passengers",
-            "Team", "Tags", "Owner", "Leashed", "DataOwner", "PersistenceRequired",
-            "Invulnerable", "HandItems", "ArmorItems", "bodyArmorItem", "Saddle", "GoetyOwner");
-
-    static void transferVictimNbt(LivingEntity victim, LivingEntity servant) {
-        CompoundTag carry = new CompoundTag();
-        try {
-            victim.saveWithoutId(carry);
-        } catch (RuntimeException | LinkageError ignored) {
-            return;
-        }
-        for (String ban : CAPTURE_CARRY_BAN) {
-            carry.remove(ban);
-        }
-        carry.putFloat("Health", servant.getMaxHealth());
-        try {
-            servant.load(carry);
-        } catch (RuntimeException | LinkageError ignored) {
-        }
-        net.minecraft.world.entity.EquipmentSlot[] slots = {
-                net.minecraft.world.entity.EquipmentSlot.MAINHAND,
-                net.minecraft.world.entity.EquipmentSlot.OFFHAND,
-                net.minecraft.world.entity.EquipmentSlot.HEAD,
-                net.minecraft.world.entity.EquipmentSlot.CHEST,
-                net.minecraft.world.entity.EquipmentSlot.LEGS,
-                net.minecraft.world.entity.EquipmentSlot.FEET};
-        for (net.minecraft.world.entity.EquipmentSlot slot : slots) {
-            ItemStack worn = victim.getItemBySlot(slot);
-            if (!worn.isEmpty()) {
-                servant.setItemSlot(slot, worn.copy());
-            }
-        }
     }
 
     @Override
@@ -821,25 +735,6 @@ public class PrisonGolem extends AbstractGolemServant {
             bound.setWandering(true);
             bound.setStaying(false);
         }
-    }
-
-    private EntityType<?> findServantType(EntityType<?> targetType, float targetMaxHealth) {
-        ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(targetType);
-        if (id == null || isCaptureBanned(id)) return null;
-        return PrisonServantResolver.resolve(level(), id, targetMaxHealth);
-    }
-
-    private static EntityType<?> goetyEntity(String path) {
-        return BuiltInRegistries.ENTITY_TYPE.getOptional(ResourceLocation.fromNamespaceAndPath("goety", path)).orElse(null);
-    }
-
-    static boolean isCaptureBanned(ResourceLocation id) {
-        return id.equals(ResourceLocation.fromNamespaceAndPath("goety", "vizier_clone"))
-                || id.equals(ResourceLocation.fromNamespaceAndPath("minecraft", "ender_dragon"))
-                || id.equals(ResourceLocation.fromNamespaceAndPath("goety", "ender_keeper"))
-                || id.equals(ResourceLocation.fromNamespaceAndPath("goety", "obsidian_monolith"))
-                || id.equals(ResourceLocation.fromNamespaceAndPath("twilightforest", "lich"))
-                || id.equals(ResourceLocation.fromNamespaceAndPath("goetyawaken", "hostile_mushroom_monstrosity"));
     }
 
     @Override

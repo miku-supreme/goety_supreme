@@ -3,7 +3,7 @@ package cn.blockforge.generated.goetysupreme.entity;
 import com.Polarice3.Goety.common.entities.projectiles.CorruptedBeam;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
-import cn.blockforge.generated.goetysupreme.util.CorruptedLaserParticles;
+import net.minecraft.world.entity.LivingEntity;
 
 public class NamelessLaserBeam extends CorruptedBeam {
 
@@ -13,10 +13,13 @@ public class NamelessLaserBeam extends CorruptedBeam {
     }
 
     @Override
-    public void tick() {
-        super.tick();
-        if (level().isClientSide) {
-            CorruptedLaserParticles.tick(this);
+    public LivingEntity getOwner() {
+        // 非玩家施法者在客户端按光束同步的实体编号解析，和绿豆共用相同的挂点约定。
+        if (level().isClientSide && getOwnerId() >= 0 && level().getEntity(getOwnerId()) instanceof NamelessWither caster
+                && (ownerUUID == null || ownerUUID.equals(caster.getUUID()))) {
+            owner = caster;
+            return caster;
         }
+        return super.getOwner();
     }
 }

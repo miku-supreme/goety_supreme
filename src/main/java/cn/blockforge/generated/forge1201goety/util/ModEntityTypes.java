@@ -245,7 +245,7 @@ public final class ModEntityTypes {
                     .<NamelessBeam>of(NamelessBeam::new, MobCategory.MISC)
                     .sized(0.4F, 0.4F)
                     .clientTrackingRange(4)
-                    .updateInterval(10)
+                    .updateInterval(1)
                     .build("nameless_beam"));
 
     public static final RegistryObject<EntityType<FurnaceGolem>> FURNACE_GOLEM =

@@ -13,12 +13,14 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.*;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import org.joml.*;
-import java.lang.Math;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
-/** 实体绘完再解算挂点，消除光束先于主人渲染造成的一帧延迟。 */
+/** 实体绘完再解算挂点。活动光束、碰撞和发散共用本帧的一条射线。 */
 @Mod.EventBusSubscriber(modid=GeneratedMod.MOD_ID,value=Dist.CLIENT)
 public final class BeamSockets {
     private record Shot(CorruptedBeam beam,float partial,ResourceLocation texture,boolean green) {}
@@ -26,14 +28,59 @@ public final class BeamSockets {
     private static final Map<LivingEntity,Vector3f> sockets=new IdentityHashMap<>();
     private static final Map<LivingEntity,Anchor> recent=new WeakHashMap<>();
     private static final Map<CorruptedBeam,Shot> shots=new IdentityHashMap<>();
+    private static final Map<CorruptedBeam,Light> live=new IdentityHashMap<>();
+    private static final List<Light> fading=new ArrayList<>();
     private static final ResourceLocation GREEN=ResourceLocation.fromNamespaceAndPath(GeneratedMod.MOD_ID,"textures/entity/nameless_laser_beam.png");
+    private static long clock;
+    private static double lastFrame;
+
+    // 不持有世界、施法者或攻击实体。收束冻结最后有效的空间位置，不重新追踪敌人。
+    private static final class Light {
+        final ResourceLocation texture;
+        final boolean green;
+        final LaserScatter scatter;
+        final double born;
+        double stopped=-1,contact=-1;
+        Vec3 start,axis,normal;
+        double length;
+        float age,peak;
+        Light(Shot s,double time){
+            texture=s.texture;green=s.green;born=time;
+            scatter=new LaserScatter(s.beam.getUUID(),green);
+        }
+        void update(Vec3 origin,Vec3 delta,double distance,Vec3 face,float tickAge,double time){
+            start=origin;axis=delta.scale(1/distance);length=distance;age=tickAge;
+            if(face==null)contact=-1;
+            else if(normal==null)contact=time;
+            normal=face;
+            peak=LaserEnvelope.opening(time-born);
+        }
+        void draw(PoseStack ps,MultiBufferSource buffers,Vec3 camera,double time){
+            double tail=stopped<0?0:Math.max(0,time-stopped);
+            float amount=peak*LaserEnvelope.closing(tail);
+            float outer=LaserEnvelope.outer(amount),core=LaserEnvelope.core(amount);
+            if(amount>0){
+                ps.pushPose();
+                ps.translate(start.x-camera.x,start.y-camera.y,start.z-camera.z);
+                ps.mulPose(com.mojang.math.Axis.YP.rotation((float)Math.atan2(axis.x,axis.z)));
+                ps.mulPose(com.mojang.math.Axis.XP.rotation((float)-Math.atan2(axis.y,axis.horizontalDistance())));
+                float scroll=(age+(float)tail)*0.45F;
+                var out=buffers.getBuffer(RenderType.entityTranslucentEmissive(texture,false));
+                tube(ps.last(),out,length,0.34F*outer,scroll,green?0xFFFFFF:0x8C1AFF,0.5F,outer);
+                tube(ps.last(),out,length,0.2F*(green?core:amount),scroll*0.5F,green?0xFFFFFF:0x3359FF,0.8F,amount);
+                if(!green)tube(ps.last(),out,length,0.11F*core,-scroll,0x8C8CFF,0.9F,core);
+                ps.popPose();
+            }
+            scatter.draw(ps,buffers,camera,start,axis,length,normal,time,contact,amount,stopped>=0);
+        }
+    }
     static void capture(LivingEntity caster,PoseStack pose){
         if(caster.level()==Minecraft.getInstance().level)sockets.put(caster,pose.last().pose().getTranslation(new Vector3f()));
     }
     static boolean queue(CorruptedBeam beam,float partial,ResourceLocation texture){
         var owner=beam.getOwner();
-        if(!(owner instanceof AbstractGreenSmith || owner instanceof NamelessWither))return false;
-        boolean green=owner instanceof NamelessWither;
+        boolean green=beam instanceof NamelessLaserBeam || owner instanceof NamelessWither;
+        if(!green && !(owner instanceof AbstractGreenSmith))return owner==null;
         shots.put(beam,new Shot(beam,partial,green?GREEN:texture,green));return true;
     }
     static Vec3 last(CorruptedBeam beam){
@@ -42,65 +89,81 @@ public final class BeamSockets {
         return owner.position().add(anchor.offset);
     }
     @SubscribeEvent public static void unload(net.minecraftforge.event.level.LevelEvent.Unload e){
-        if(e.getLevel().isClientSide()){shots.clear();sockets.clear();recent.clear();}
+        if(e.getLevel().isClientSide()){
+            shots.clear();sockets.clear();recent.clear();live.clear();fading.clear();clock=0;lastFrame=0;
+        }
+    }
+    private static void stop(Light light){
+        if(light==null || light.start==null)return;
+        light.stopped=Math.max(clock,lastFrame);fading.add(light);
+    }
+    @SubscribeEvent public static void leave(EntityLeaveLevelEvent e){
+        if(e.getLevel()==Minecraft.getInstance().level && e.getEntity() instanceof CorruptedBeam beam){
+            shots.remove(beam);stop(live.remove(beam));
+        }
+    }
+    @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){
+        if(event.phase!=TickEvent.Phase.END)return;
+        var mc=Minecraft.getInstance();if(mc.level==null || mc.isPaused())return;
+        clock++;
+        live.entrySet().removeIf(e->{
+            if(e.getKey().level()!=mc.level)return true;
+            if(!e.getKey().isRemoved())return false;
+            stop(e.getValue());return true;
+        });
+        fading.removeIf(light->clock-light.stopped>=LaserEnvelope.OUT+LaserScatter.MAX_LIFE);
     }
     @SubscribeEvent public static void stage(RenderLevelStageEvent event){
         if(event.getStage()==RenderLevelStageEvent.Stage.AFTER_SKY){shots.clear();sockets.clear();return;}
         if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES)return;
         try {
-            if(shots.isEmpty())return;
+            if(shots.isEmpty() && fading.isEmpty())return;
             var ps=event.getPoseStack();var mc=Minecraft.getInstance();
+            if(mc.level==null)return;
+            if(!mc.isPaused())lastFrame=clock+event.getPartialTick();
+            double time=lastFrame;
             Matrix4f inv=new Matrix4f(ps.last().pose()).invert();
             Vec3 camera=event.getCamera().getPosition();var buffers=mc.renderBuffers().bufferSource();
             for(Shot s:shots.values()) {
                 var beam=s.beam;var owner=beam.getOwner();
-                if(owner==null || beam.isRemoved() || beam.level()!=mc.level)continue;
+                if(beam.isRemoved() || beam.level()!=mc.level)continue;
                 float partial=s.partial;var socket=sockets.get(owner);
                 Vec3 start=beam.getWorldPosition(partial);
                 var cached=recent.get(owner);
-                if(!s.green && socket==null && cached!=null && owner.tickCount-cached.tick<=1)
+                if(owner!=null && socket==null && cached!=null && owner.tickCount-cached.tick<=1)
                     start=owner.getPosition(partial).add(cached.offset);
-                if(socket!=null) {
+                if(owner!=null && socket!=null) {
                     Vec3 point=camera.add(new Vec3(inv.transformPosition(socket,new Vector3f())));
                     Vec3 delta=point.subtract(owner.getPosition(partial));
                     if(delta.lengthSqr()<owner.getBbHeight()*owner.getBbHeight()*4) {
                         start=point;recent.put(owner,new Anchor(delta,owner.tickCount));
                     }
                 }
-                var hit=beam.beamTraceResult(64,partial,s.green);
+                // 与 Goety 服务端 AbstractBeam.tick 的射线一致：两种技能均不把流体表面当成实心墙。
+                var hit=beam.beamTraceResult(64,partial,false);
                 Vec3 direction=hit.getLocation().subtract(start);double length=direction.length();
-                if(length<=0.05)continue;
-                Vec3 local=start.subtract(camera);ps.pushPose();
-                ps.translate(local.x,local.y,local.z);
-                ps.pushPose();
-                ps.mulPose(com.mojang.math.Axis.YP.rotation((float)Math.atan2(direction.x,direction.z)));
-                ps.mulPose(com.mojang.math.Axis.XP.rotation((float)-Math.atan2(direction.y,direction.horizontalDistance())));
-                float age=beam.tickCount+partial;
-                var out=buffers.getBuffer(RenderType.eyes(s.texture));
-                tube(ps.last(),out,length,0.34F,age*0.45F,s.green?0xFFFFFF:0x8C1AFF,0.5F,s.green);
-                tube(ps.last(),out,length,0.2F,age*0.225F,s.green?0xFFFFFF:0x3359FF,0.8F,s.green);
-                if(!s.green)tube(ps.last(),out,length,0.11F,-age*0.45F,0x8C8CFF,0.9F,false);
-                CombatEdges.laser(ps,buffers,length,age,s.green,hit.getType()==HitResult.Type.BLOCK,true);
-                ps.popPose();
-                CorruptedLaserTrailRenderer.render(beam,partial,ps,buffers,length,start,direction.normalize());
-                ps.popPose();
+                if(!(length>0.05) || !Double.isFinite(length)){live.remove(beam);continue;}
+                Vec3 normal=hit instanceof BlockHitResult block && hit.getType()==HitResult.Type.BLOCK
+                        ?Vec3.atLowerCornerOf(block.getDirection().getNormal()):null;
+                Light light=live.computeIfAbsent(beam,key->new Light(s,time));
+                light.update(start,direction,length,normal,beam.tickCount+partial,time);
+                light.draw(ps,buffers,camera,time);
             }
+            for(Light light:fading)light.draw(ps,buffers,camera,time);
         } finally {shots.clear();sockets.clear();}
     }
     static final double NECK=1.8;
     static double scale(double z){return 1-(1-0.11/0.34)*Math.max(0,1-z/NECK);}
-    static double spread(double z,double length,boolean green){
-        return scale(z);
-    }
-    private static void tube(PoseStack.Pose pose,VertexConsumer out,double length,float w,float scroll,int color,float alpha,boolean green){
+    static double spread(double z,double length,boolean green){return scale(z);}
+    private static void tube(PoseStack.Pose pose,VertexConsumer out,double length,float w,float scroll,int color,float alpha,float intensity){
+        int red=(int)((color>>16&255)*intensity),g=(int)((color>>8&255)*intensity),b=(int)((color&255)*intensity);
         for(double z=0;z<length;) {
             double end=z==0?Math.min(length,NECK):length;
-            for(int i=0;i<4;i++)for(int j=0;j<8;j++) {
-                int k=j<4?j:7-j;
+            for(int i=0;i<4;i++)for(int k=0;k<4;k++) {
                 int corner=(i+((k==1||k==2)?1:0))%4;
-                double d=k<2?z:end;float half=(float)(w*spread(d,length,green));
+                double d=k<2?z:end;float half=(float)(w*scale(d));
                 out.vertex(pose.pose(),corner==0||corner==3?-half:half,corner<2?-half:half,(float)d)
-                        .color(color>>16&255,color>>8&255,color&255,(int)(255*alpha))
+                        .color(red,g,b,(int)(255*alpha*intensity))
                         .uv(k==1||k==2?1:0,scroll+(float)(d/1.5)).overlayCoords(OverlayTexture.NO_OVERLAY)
                         .uv2(LightTexture.FULL_BRIGHT).normal(pose.normal(),0,0,1).endVertex();
             }
