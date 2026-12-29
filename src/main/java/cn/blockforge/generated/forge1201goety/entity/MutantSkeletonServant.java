@@ -1085,9 +1085,7 @@ public class MutantSkeletonServant extends AbstractMutantServant implements ISer
         @Override
         public void tick() {
             LivingEntity current = servant.getTarget();
-            if (current != null && current.isAlive() && servant.canAttack(current)) {
-                target = current;
-            }
+            if(current!=target){target=current;seeTime=0;}
             if (target == null || !target.isAlive() || !servant.canAttack(target)) {
                 return;
             }
@@ -1095,8 +1093,8 @@ public class MutantSkeletonServant extends AbstractMutantServant implements ISer
             boolean visible = servant.hasLineOfSight(target);
             seeTime = visible ? Math.min(20, seeTime + 1) : Math.max(-20, seeTime - 1);
             servant.getLookControl().setLookAt(target, 30.0F, 30.0F);
-            if (distance > attackRadius * attackRadius || seeTime < 0) {
-                servant.getNavigation().moveTo(target, speedModifier);
+            if (!servant.isAnimationPlaying() && !servant.isStaying() && (distance > attackRadius * attackRadius || seeTime < 0)) {
+                servant.pursue(target,speedModifier,false);
             } else {
                 servant.getNavigation().stop();
             }
@@ -1104,7 +1102,7 @@ public class MutantSkeletonServant extends AbstractMutantServant implements ISer
                 attackTime--;
             }
             if (attackTime <= 0 && visible && !servant.isAnimationPlaying()
-                    && distance > MIN_SHOOT_DISTANCE_SQR) {
+                    && distance > MIN_SHOOT_DISTANCE_SQR && distance<=attackRadius*attackRadius) {
                 servant.performRangedAttack(target, 1.0F);
                 attackTime = drawInterval();
             }
@@ -1195,7 +1193,7 @@ public class MutantSkeletonServant extends AbstractMutantServant implements ISer
             if (art == null) {
                 if (--this.ticksUntilNextPathRecalculation <= 0) {
                     this.ticksUntilNextPathRecalculation = 4 + servant.getRandom().nextInt(7);
-                    servant.getNavigation().moveTo(target.getX(), target.getY(), target.getZ(), 1.1D);
+                    servant.pursue(target,1.1D,true);
                 }
                 return;
             }

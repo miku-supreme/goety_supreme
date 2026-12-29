@@ -363,6 +363,11 @@ public class SnowGolemServant extends Summoned implements IServant, OwnableEntit
         }
     }
 
+    @Override public void onAddedToWorld(){
+        super.onAddedToWorld();
+        updateSummonRoster();
+    }
+
     public void updateSummonRoster() {
         if (level() instanceof ServerLevel serverLevel) {
             SnowServantRoster roster = SnowServantRoster.get(serverLevel);

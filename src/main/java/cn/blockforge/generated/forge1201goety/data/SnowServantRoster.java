@@ -12,6 +12,7 @@ import cn.blockforge.generated.goetysupreme.data.SnowServantRoster;
 
 public final class SnowServantRoster extends SavedData {
     private final Map<UUID, UUID> owners = new HashMap<>();
+    private final Map<UUID,Integer> counts = new HashMap<>();
 
     public static SnowServantRoster get(ServerLevel level) {
         return level.getServer().overworld().getDataStorage().computeIfAbsent(
@@ -27,6 +28,7 @@ public final class SnowServantRoster extends SavedData {
                 roster.owners.put(entry.getUUID("Servant"), entry.getUUID("Owner"));
             }
         }
+        roster.owners.values().forEach(owner->roster.counts.merge(owner,1,Integer::sum));
         return roster;
     }
 
@@ -44,18 +46,19 @@ public final class SnowServantRoster extends SavedData {
     }
 
     public void track(UUID servant, UUID owner) {
-        if (owner == null) {
-            forget(servant);
-        } else if (!Objects.equals(owners.put(servant, owner), owner)) {
-            setDirty();
-        }
+        UUID previous=owners.get(servant);
+        if(Objects.equals(previous,owner))return;
+        if(previous!=null)counts.computeIfPresent(previous,(key,n)->n<=1?null:n-1);
+        if(owner==null)owners.remove(servant);
+        else {owners.put(servant,owner);counts.merge(owner,1,Integer::sum);}
+        setDirty();
     }
 
     public void forget(UUID servant) {
-        if (owners.remove(servant) != null) setDirty();
+        track(servant,null);
     }
 
     public int count(UUID owner) {
-        return (int) owners.values().stream().filter(owner::equals).count();
+        return counts.getOrDefault(owner,0);
     }
 }

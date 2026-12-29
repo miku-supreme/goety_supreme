@@ -176,7 +176,7 @@ public class MutantZombieServant extends AbstractMutantServant implements IServa
             UUID.fromString("2f6b9d10-4c8a-4e73-a5d1-9b0c7e3f8a44");
     private static final TagKey<EntityType<?>> ZOMBIE_SERVANT_TAG = TagKey.create(
             Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath("goety", "zombie_servants"));
-    private final List<SeismicWave> seismicWaveList = new ArrayList<>();
+    private final java.util.LinkedList<SeismicWave> seismicWaveList = new java.util.LinkedList<>();
     final List<ServantResurrection> resurrectionList = new ArrayList<>();
 
     long nextRoarSummonTick;
@@ -618,8 +618,14 @@ public class MutantZombieServant extends AbstractMutantServant implements IServa
         if (!isBerserk() || !isAlive()) {
             return;
         }
-        addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, berserkTicks, 0, false, false, true));
-        addEffect(new MobEffectInstance(GoetyEffects.RALLYING.get(), berserkTicks, 0, false, false, true));
+        maintainBerserk(MobEffects.DAMAGE_RESISTANCE);
+        maintainBerserk(GoetyEffects.RALLYING.get());
+    }
+
+    private void maintainBerserk(net.minecraft.world.effect.MobEffect effect){
+        var current=getEffect(effect);
+        if(current!=null && (current.isInfiniteDuration() || current.getDuration()>=berserkTicks))return;
+        addEffect(new MobEffectInstance(effect,berserkTicks,0,false,false,true));
     }
 
     public boolean isBerserk() {
@@ -1300,7 +1306,7 @@ public class MutantZombieServant extends AbstractMutantServant implements IServa
         if (seismicWaveList.isEmpty()) {
             return;
         }
-        SeismicWave wave = seismicWaveList.remove(0);
+        SeismicWave wave = seismicWaveList.removeFirst();
         wave.affectBlocks(level(), this);
         AABB box = new AABB(wave.getX(), wave.getY() + 1.0D, wave.getZ(),
                 wave.getX() + 1.0D, wave.getY() + 2.0D, wave.getZ() + 1.0D);

@@ -1,4 +1,5 @@
 {
+  "detector_charge": {"sounds": ["goety_supreme:prison_golem/detector_charge"]},
   "furnace_fire_breath": {
     "subtitle": "subtitle.goety_supreme.furnace_fire_breath",
     "sounds": [

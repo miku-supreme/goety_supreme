@@ -60,7 +60,6 @@ import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.level.pathfinder.BlockPathTypes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
-import net.minecraft.world.entity.ai.goal.MoveTowardsTargetGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.monster.RangedAttackMob;
@@ -682,14 +681,28 @@ public abstract class AbstractWildMage extends Summoned implements RangedAttackM
     public void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new SpellGoal());
-        this.goalSelector.addGoal(2, new MoveTowardsTargetGoal(this, 1.0D, 12.0F));
+        this.goalSelector.addGoal(2, new ApproachGoal());
         this.goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.9D));
         this.goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 10.0F));
         this.goalSelector.addGoal(8, new RandomLookAroundGoal(this));
     }
 
+    private final CasterStance stance=new CasterStance();
+    private final class ApproachGoal extends Goal {
+        ApproachGoal(){setFlags(EnumSet.of(Flag.MOVE,Flag.LOOK));}
+        @Override public boolean canUse(){return !isCasting() && getTarget()!=null && getTarget().isAlive();}
+        @Override public void stop(){getNavigation().stop();}
+        @Override public void tick(){
+            LivingEntity target=getTarget();
+            if(target==null)return;
+            getLookControl().setLookAt(target,30F,30F);
+            stance.update(AbstractWildMage.this,target,false);
+        }
+    }
+
     @Override
     public void aiStep() {
+        stance.observe(this);
         super.aiStep();
         if (this.headShakeTicks > 0) {
             --this.headShakeTicks;
@@ -918,7 +931,7 @@ public abstract class AbstractWildMage extends Summoned implements RangedAttackM
         if (this.buffCooldown <= 0 && this.hasServantToRally()) {
             return CAST_BUFF;
         }
-        if (this.attackCooldown <= 0 && this.hasLineOfSight(target)) {
+        if (this.attackCooldown <= 0 && this.hasLineOfSight(target) && (isStaying() || stance.inPosition(this,target))) {
             return CAST_ATTACK;
         }
         return CAST_NONE;
@@ -1523,7 +1536,7 @@ public abstract class AbstractWildMage extends Summoned implements RangedAttackM
         BlossomSpell blossom = new BlossomSpell();
         var stats=blossom.defaultStats().increasePotency(this.soulJarUpgrades * BLOSSOM_POTENCY_PER_UPGRADE);
         Vec3 arc=cn.blockforge.generated.goetysupreme.util.SpellArc.find(this,target,blossom,stats);
-        if(arc==null){getNavigation().moveTo(target,1);return;}
+        if(arc==null){if(!isStaying())getNavigation().moveTo(target,1);return;}
         cn.blockforge.generated.goetysupreme.util.SpellArc.face(this,arc);
         blossom.SpellResult(level,this,ItemStack.EMPTY,stats);
     }

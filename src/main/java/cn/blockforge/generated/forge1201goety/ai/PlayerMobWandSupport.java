@@ -44,18 +44,14 @@ final class PlayerMobWandSupport {
                 if(threat!=null)control=new Action(e,threat);
             }
             if(target==null || !target.isAlive())continue;
-            if(e.isWeakening() && goal.weakenNeeded(target) && goal.inFocusRadius(e,target))weaken=new Action(e,target);
+            if(e.isWeakening() && goal.isUsable(e,target))weaken=new Action(e,target);
             if((e.isChill() || goal.isBuffFocus(e)) && !e.isControl() && goal.isUsable(e,target))buff=new Action(e,null);
         }
         return control!=null?control:buff!=null?buff:weaken;
     }
 
     static LivingEntity protect(PlayerMobServant mob,FocusEntry e,ItemStack wand,LivingEntity target) {
-        LivingEntity master=mob.getMasterOwner();
-        var stats=PlayerMobWandCasting.buildStats(e.spell(),master!=null?master:mob.getTrueOwner());
-        boolean right=e.spell() instanceof com.Polarice3.Goety.common.magic.Spell spell && spell.rightStaff(wand);
-        double range=e.isWindBlast()?stats.getRange()*(right?2:1)+e.stack().getEnchantmentLevel(com.Polarice3.Goety.common.enchantments.ModEnchantments.RANGE.get())
-                :((int)stats.getRadius()+e.stack().getEnchantmentLevel(com.Polarice3.Goety.common.enchantments.ModEnchantments.RADIUS.get()))*(right?2:1);
+        double range=e.isWindBlast()?PlayerMobWandCasting.focusRange(mob,e):PlayerMobWandCasting.focusRadius(mob,e);
         if(range<=0)return null;
         LivingEntity best=null;
         double nearest=Double.MAX_VALUE;

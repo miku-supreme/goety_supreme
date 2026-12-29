@@ -14,7 +14,6 @@ import net.minecraft.world.phys.Vec3;
 
 public final class PrisonDetectorRenderer extends MobRenderer<PrisonDetector,PrisonDetectorModel> {
     private static final ResourceLocation CIRCLE=texture("prison_detector_circle");
-    private final net.minecraft.client.model.geom.ModelPart circle;
     private final java.util.Map<PrisonDetector,LaserScatter> particles=new java.util.WeakHashMap<>();
     private static ResourceLocation texture(String name){
         return ResourceLocation.fromNamespaceAndPath(GeneratedMod.MOD_ID,"textures/entity/"+name+".png");
@@ -24,18 +23,13 @@ public final class PrisonDetectorRenderer extends MobRenderer<PrisonDetector,Pri
             BEAM=texture("green_smith_laser_beam");
     public PrisonDetectorRenderer(EntityRendererProvider.Context ctx){
         super(ctx,new PrisonDetectorModel(ctx.bakeLayer(PrisonDetectorModel.LAYER)),0);
-        circle=ctx.bakeLayer(com.Polarice3.Goety.client.render.ModModelLayer.SUMMON_CIRCLE).getChild("summon");
         addLayer(new EntityEmissiveMaskLayer<>(this,e->e.pink()?PINK_GLOW:RED_GLOW));
     }
     @Override public ResourceLocation getTextureLocation(PrisonDetector e){return e.pink()?PINK:RED;}
 
-    private void drawBirth(PrisonDetector e,float partial,PoseStack ps,MultiBufferSource buffers){
-        if(e.birth()<0)return;
-        float age=(e.level().getGameTime()-e.birth())+partial;
+    static void drawBirth(net.minecraft.client.model.geom.ModelPart circle,Vec3 local,int rgb,float age,PoseStack ps,MultiBufferSource buffers){
         int duration=cn.blockforge.generated.goetysupreme.util.ExtraSummonWindup.TICKS;
         if(age<0 || age>=duration)return;
-        Vec3 local=e.circleCenter().subtract(e.getPosition(partial));
-        int rgb=e.energyColor();
         // 复用 Goety 灵魂小阵原始底面与立边，按实体年龄反向旋转，避免渲染次数影响转速。
         circle.getChild("base").yRot=age/10F*0.5F;
         circle.getChild("sides").yRot=-circle.getChild("base").yRot;
@@ -50,7 +44,6 @@ public final class PrisonDetectorRenderer extends MobRenderer<PrisonDetector,Pri
     @Override public void render(PrisonDetector e,float yaw,float partial,PoseStack ps,MultiBufferSource buffers,int light){
         super.render(e,yaw,partial,ps,buffers,light);
         if(e.isInvisible())return;
-        drawBirth(e,partial,ps,buffers);
         Vec3 from,ray;
         boolean aiming=e.lock()>=0;
         float power=1;

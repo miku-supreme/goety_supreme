@@ -63,9 +63,9 @@ public final class PrisonGuard extends Summoned {
         playSound(com.Polarice3.Goety.init.ModSounds.BLACKGUARD_STEP.get(),0.15F,1.0F);
     }
     public static AttributeSupplier.Builder createAttributes(){
-        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH,48).add(Attributes.ARMOR,15)
+        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH,60).add(Attributes.ARMOR,15)
                 .add(Attributes.ARMOR_TOUGHNESS,6).add(Attributes.KNOCKBACK_RESISTANCE,1)
-                .add(Attributes.ATTACK_DAMAGE,9).add(Attributes.MOVEMENT_SPEED,.33);
+                .add(Attributes.ATTACK_DAMAGE,12).add(Attributes.MOVEMENT_SPEED,.33);
     }
     @Override public void onAddedToWorld(){
         super.onAddedToWorld();
@@ -192,6 +192,11 @@ public final class PrisonGuard extends Summoned {
 
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void capture(LivingDeathEvent event){
+        if(event.getSource().getDirectEntity() instanceof PrisonDetector detector
+                && event.getSource().getEntity()==detector){
+            if(detector.captureKill(event.getEntity())) event.setCanceled(true);
+            return;
+        }
         if(!(event.getSource().getEntity() instanceof PrisonGuard guard) || !(guard.level() instanceof ServerLevel level))return;
         LivingEntity victim=event.getEntity();
         if(victim instanceof Player || victim.isRemoved() || victim==guard || guard.ally(victim) || guard.getTrueOwner()==null

@@ -60,8 +60,7 @@ public final class WitherWarlordHelmetEffects {
     public static boolean wearsHelmetAndTemperedRing(LivingEntity entity) {
         return wearingHelmInHeadSlot(entity)
                 && entity instanceof Player player
-                && (RingServantGear.ownerHas(player, GeneratedMod.IMMUTABLE_RING.get())
-                    || RingServantGear.ownerHas(player, GeneratedMod.TEMPERED_RING.get()));
+                && RingServantGear.handles(RingServantGear.temperedTier(player));
     }
 
     @SubscribeEvent

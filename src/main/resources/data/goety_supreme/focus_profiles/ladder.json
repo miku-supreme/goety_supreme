@@ -1,0 +1,9 @@
+[
+  {"focus":"goety_ladder:soulhealpro_spell_focus","roles":["heal","buff"],"shape":"self_area","target":"ally","radius":32},
+  {"focus":"goety_ladder:ill_deterrence_spell_focus","roles":["debuff","control"],"shape":"self_area","target":"enemy"},
+  {"focus":"goety_ladder:voidgravity_spell_focus","roles":["debuff","control"],"shape":"self_area","target":"enemy"},
+  {"focus":"goety_ladder:voidresonance_spell_focus","roles":["debuff","control"],"shape":"self_area","target":"enemy"},
+  {"focus":"goety_ladder:voidexchang_spell_focus","roles":["displacement"],"disabled":true},
+  {"focus":"goety_ladder:void_blink_spell_focus","roles":["displacement","buff"],"disabled":true},
+  {"focus":"goety_ladder:annihilation_overload_spell_focus","roles":["damage","control","debuff"],"disabled":true}
+]

@@ -283,7 +283,7 @@ public final class ModEntityTypes {
     public static final RegistryObject<EntityType<cn.blockforge.generated.goetysupreme.entity.PrisonGuard>> PRISON_GUARD =
             ENTITY_TYPES.register("prison_guard", () -> EntityType.Builder
                     .<cn.blockforge.generated.goetysupreme.entity.PrisonGuard>of(cn.blockforge.generated.goetysupreme.entity.PrisonGuard::new,MobCategory.CREATURE)
-                    .sized(.6F,1.95F).clientTrackingRange(8).build("prison_guard"));
+                    .sized(.6F*1.1F,1.95F*1.1F).clientTrackingRange(8).build("prison_guard"));
     public static final RegistryObject<EntityType<cn.blockforge.generated.goetysupreme.entity.PrisonDetector>> PRISON_DETECTOR =
             ENTITY_TYPES.register("prison_detector", () -> EntityType.Builder
                     .<cn.blockforge.generated.goetysupreme.entity.PrisonDetector>of(cn.blockforge.generated.goetysupreme.entity.PrisonDetector::new, MobCategory.CREATURE)

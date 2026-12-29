@@ -213,8 +213,7 @@ public final class RingSetBonuses {
             }
         }
         // 淬炼之戒：无心盾卫 +1 攻击力（用户 2026-12-08，照上面无名套给先锋 +1 的写法）。
-        if (RingServantGear.ownerHas(owner, cn.blockforge.generated.goetysupreme.GeneratedMod.TEMPERED_RING.get())
-                && anyPath(attacker, HEARTLESS, HEARTLESS_SERVANT)) {
+        if (anyPath(attacker, HEARTLESS, HEARTLESS_SERVANT)) {
             return 1.0F;
         }
         if (wearsGrandSet(owner)) {

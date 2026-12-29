@@ -45,16 +45,10 @@ public final class AbstractGreenSmithGoals {
             }
             this.mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
             double distSqr = this.mob.distanceToSqr(target);
-            if (!this.mob.isFieldActive()) {
-                if (distSqr > AbstractGreenSmith.MELEE_RANGE_SQR || !mob.hasLineOfSight(target)) {
-                    this.mob.getNavigation().moveTo(target, 1.0D);
-                } else {
-                    this.mob.getNavigation().stop();
-                }
-            } else {
-                this.mob.getNavigation().stop();
-            }
+            boolean anchored=mob.isFieldActive() || mob.isStaying();
+            mob.stance.update(mob,target,anchored);
             if (this.mob.attackCooldown <= 0 && !this.mob.isCasting() && this.mob.hasLineOfSight(target)
+                    && (anchored || mob.stance.inPosition(mob,target))
                     && distSqr <= AbstractGreenSmith.ATTACK_RANGE_SQR) {
                 this.mob.startCast(AbstractGreenSmith.CAST_ATTACK);
                 this.mob.attackCooldown = this.mob.scaledAttackCooldown(SupremeMobsConfig.GREEN_SMITH_ATTACK_COOLDOWN.get());

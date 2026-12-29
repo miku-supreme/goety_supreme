@@ -61,7 +61,7 @@ public final class HauntedArmorDressing {
         Player wearer = curioWearer(owner) instanceof Player player ? player : null;
         boolean direct = servant.getTrueOwner() instanceof Player;
         boolean immutable = wearer != null
-                && RingServantGear.ownerHas(wearer, GeneratedMod.IMMUTABLE_RING.get());
+                && RingServantGear.temperedTier(wearer)==RingServantGear.Ring.IMMUTABLE;
         boolean specialScope = direct || immutable;
 
         boolean namelessSet = specialScope && wearer != null && CuriosFinder.hasNamelessSet(wearer);

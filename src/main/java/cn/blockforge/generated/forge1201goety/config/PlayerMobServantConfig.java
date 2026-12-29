@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.Difficulty;
 import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
@@ -105,16 +104,14 @@ public final class PlayerMobServantConfig {
     public static ForgeConfigSpec.ConfigValue<List<? extends String>> MOB_NAMES;
     public static ForgeConfigSpec.ConfigValue<String> SKIN;
     public static ForgeConfigSpec.EnumValue<ModelType> MODEL;
-    public static ForgeConfigSpec.BooleanValue SLIM_ARMS;
     public static ForgeConfigSpec.BooleanValue COPY_OWNER_SKIN;
 
     public static ForgeConfigSpec.EnumValue<SkinLayerMode> THREE_D_SKIN_LAYERS;
 
-    public static ForgeConfigSpec.BooleanValue FORCE_ITEMS_SPAWN;
+    public static ForgeConfigSpec.IntValue WEAPON_CHANCE, SHIELD_CHANCE, ABYSS_CHANCE, ABYSS_CAP;
+    public static ForgeConfigSpec.ConfigValue<List<? extends String>> WEAPONS, MATERIALS, ARMOR_SETS, ARMOR_MATERIALS;
     public static ForgeConfigSpec.ConfigValue<List<? extends String>> SPAWN_ITEMS;
     public static ForgeConfigSpec.ConfigValue<List<? extends String>> SPAWN_ITEMS_OFFHAND;
-    public static ForgeConfigSpec.EnumValue<Difficulty> OFFHAND_SPAWN_DIFFICULTY;
-    public static ForgeConfigSpec.DoubleValue OFFHAND_SPAWN_CHANCE;
 
     public static ForgeConfigSpec.BooleanValue SHIELD_ENABLED;
     public static ForgeConfigSpec.BooleanValue BATTLE_DIAGNOSTICS;
@@ -153,8 +150,10 @@ public final class PlayerMobServantConfig {
     public static void buildInto(ForgeConfigSpec.Builder builder) {
         builder.comment("Player Mob servant config.")
                 .push("player_mob_servant");
+        builder.push("debug");
         BATTLE_DIAGNOSTICS=builder.comment("自动记录玩家生物战斗诊断（含仆从名称、坐标和装备），下次启动世界生效。")
-                .define("battle_diagnostics",true);
+                .define("battle_diagnostics",false);
+        builder.pop().push("attributes");
 
         MAX_HEALTH = builder
                 .defineInRange("max_health", 20.0D, 1.0D, Double.MAX_VALUE);
@@ -179,35 +178,38 @@ public final class PlayerMobServantConfig {
         FOLLOW_RANGE = builder
                 .defineInRange("follow_range", 36.0D, 1.0D, 2048.0D);
 
+        builder.pop().push("appearance");
         MOB_NAMES = builder
                 .defineListAllowEmpty("Mob Names", DEFAULT_MOB_NAMES, PlayerMobServantConfig::isMobName);
         SKIN = builder
                 .define("skin", DEFAULT_SKIN, PlayerMobServantConfig::isResourceLocation);
         MODEL = builder
                 .defineEnum("model", ModelType.SLIM);
-        SLIM_ARMS = builder
-                .define("slim_arms", false);
         COPY_OWNER_SKIN = builder
                 .define("copy_owner_skin", false);
         THREE_D_SKIN_LAYERS = builder
                 .defineEnum("three_d_skin_layers", SkinLayerMode.AUTO);
 
-        FORCE_ITEMS_SPAWN = builder
-                .define("Force Items Spawn", false);
-        SPAWN_ITEMS = builder
-                .defineListAllowEmpty("Spawn Items", DEFAULT_SPAWN_ITEMS, PlayerMobServantConfig::isWeightedItemEntry);
-        SPAWN_ITEMS_OFFHAND = builder
-                .defineListAllowEmpty("Spawn Items Offhand", DEFAULT_SPAWN_ITEMS_OFFHAND,
-                        PlayerMobServantConfig::isWeightedItemEntry);
-        OFFHAND_SPAWN_DIFFICULTY = builder
-                .defineEnum("Offhand Spawn Difficulty", Difficulty.HARD);
-        OFFHAND_SPAWN_CHANCE = builder
-                .defineInRange("Offhand Spawn Chance", 0.5D, -1.0D, Double.MAX_VALUE);
+        builder.pop().push("starting_equipment");
+        WEAPON_CHANCE=builder.defineInRange("weapon_chance",100,0,100);
+        SHIELD_CHANCE=builder.defineInRange("shield_chance",50,0,100);
+        ABYSS_CHANCE=builder.defineInRange("abyss_trident_chance",10,0,30);
+        ABYSS_CAP=builder.defineInRange("abyss_trident_cap",30,0,30);
+        WEAPONS=pool(builder,"weapon_types",List.of("sword@40","axe@20","bow@30","crossbow@10"));
+        MATERIALS=pool(builder,"weapon_materials",List.of("stone@65","golden@10","iron@20","diamond@4","netherite@1"));
+        ARMOR_SETS=pool(builder,"armor_sets",List.of("none@50","helmet@20","chestplate@15","upper@10","full@5"));
+        ARMOR_MATERIALS=pool(builder,"armor_materials",List.of("leather@45","golden@20","chainmail@25","iron@9","diamond@1"));
+        SPAWN_ITEMS=builder.comment("非空时替代普通武器池；物品ID@权重。")
+                .defineListAllowEmpty("custom_mainhand",List.<String>of(),PlayerMobServantConfig::isWeightedItemEntry);
+        SPAWN_ITEMS_OFFHAND=builder.comment("非空时替代普通副手盾牌池。")
+                .defineListAllowEmpty("custom_offhand",List.<String>of(),PlayerMobServantConfig::isWeightedItemEntry);
+        builder.pop().push("combat").push("potions");
 
         ATTACK_POTION_CD = builder.comment("攻击性喷溅药水冷却（刻）").defineInRange("attack_potion_cooldown",300,0,Integer.MAX_VALUE);
         LINGERING_POTION_CD = builder.comment("攻击性滞留药水冷却（刻）").defineInRange("lingering_potion_cooldown",400,0,Integer.MAX_VALUE);
         HEALING_POTION_CD = builder.comment("饮用、自救和友军治疗共用冷却（刻）").defineInRange("healing_potion_cooldown",200,0,Integer.MAX_VALUE);
         SHARED_POTION_CD = builder.comment("全部药水的最短使用间隔（刻）").defineInRange("shared_potion_cooldown",100,0,Integer.MAX_VALUE);
+        builder.pop().pop().push("advanced").push("shield");
         SHIELD_ENABLED = builder
                 .define("shield_enabled", true);
         SHIELD_APPROACH_RANGE = builder
@@ -234,6 +236,7 @@ public final class PlayerMobServantConfig {
         FORCED_STAND_TICKS = builder
                 .defineInRange("shield_forced_stand_ticks", 60, 20, Integer.MAX_VALUE);
 
+        builder.pop().pop().push("combat").push("trident");
         TRIDENT_MELEE_RANGE = builder
                 .defineInRange("trident_melee_range", 6.0D, 1.0D, Double.MAX_VALUE);
         TRIDENT_THROW_INTERVAL = builder
@@ -241,6 +244,7 @@ public final class PlayerMobServantConfig {
         TRIDENT_THROW_DAMAGE = builder
                 .defineInRange("trident_throw_damage", 8.0D, 0.0D, Double.MAX_VALUE);
 
+        builder.pop().push("ender_pearl");
         ENDER_PEARL_MIN_DISTANCE = builder
                 .defineInRange("ender_pearl_min_distance", 12.0D, 1.0D, Double.MAX_VALUE);
         ENDER_PEARL_DAMAGE = builder
@@ -248,16 +252,20 @@ public final class PlayerMobServantConfig {
         ENDER_PEARL_THROW_INTERVAL = builder
                 .defineInRange("ender_pearl_throw_interval", 60, 5, Integer.MAX_VALUE);
 
+        builder.pop().pop().push("survival");
         EAT_RANGE = builder
                 .defineInRange("eat_range", 18.0D, 1.0D, Double.MAX_VALUE);
         PREBUFF_EAT_RANGE = builder
                 .defineInRange("prebuff_eat_range", 16.0D, 1.0D, Double.MAX_VALUE);
+        STARTER_BREAD_COUNT = builder.defineInRange("starter_bread_count", 3, 0, Integer.MAX_VALUE);
+        builder.pop().push("advanced").push("dodge");
         DODGE_RADIUS = builder.comment("弹射物感知范围（格），0 关闭主动闪避").defineInRange("dodge_radius",12,0,64);
         DODGE_LOOKAHEAD = builder.comment("预判飞行刻数").defineInRange("dodge_lookahead",10,1,40);
         DODGE_DURATION = builder.comment("一次侧闪持续刻数").defineInRange("dodge_duration",5,1,40);
         DODGE_COOLDOWN = builder.comment("侧闪结束后的冷却刻数").defineInRange("dodge_cooldown",20,1,Integer.MAX_VALUE);
         DODGE_BARRAGE = builder.comment("预计同时命中的弹射物达到此数时斜向推进").defineInRange("dodge_barrage",3,1,Integer.MAX_VALUE);
         DODGE_EMERGENCY = builder.comment("冷却期间允许一次预计致死的紧急侧闪").define("dodge_emergency",true);
+        builder.pop().pop().push("pickup");
         AUTO_PICKUP_ENABLED = builder
                 .comment("玩家生物自动拾取总开关；关闭后所有个人设置均暂停。")
                 .define("auto_pickup_enabled", true);
@@ -268,10 +276,15 @@ public final class PlayerMobServantConfig {
                 .defineListAllowEmpty("pickup_categories",java.util.List.of("食物","盔甲","近战武器","远程武器","盾牌","箭矢","药水","末影珍珠","法杖","图腾","灵魂治疗","投掷武器"),s->s instanceof String);
         PICKUP_ITEMS=builder.comment("默认物品名单，最多18个注册名，例如 minecraft:rotten_flesh。界面可为本人或单个仆从单独设置。")
                 .defineListAllowEmpty("pickup_items",java.util.List.<String>of(),s->s instanceof String id && net.minecraft.resources.ResourceLocation.tryParse(id)!=null);
-        STARTER_BREAD_COUNT = builder
-                .defineInRange("starter_bread_count", 3, 0, Integer.MAX_VALUE);
+        builder.pop().pop();
+    }
 
-        builder.pop();
+    private static ForgeConfigSpec.ConfigValue<List<? extends String>> pool(ForgeConfigSpec.Builder b,String name,List<String> defaults){
+        return b.comment("名称@正整数权重，按总权重归一化。Name@weight.").defineList(name,defaults,o->{
+            if(!(o instanceof String s))return false;
+            WeightedItem parsed=parseWeightedItem(s);
+            return parsed!=null && defaults.stream().anyMatch(v->v.startsWith(parsed.itemId()+"@"));
+        });
     }
 
     private PlayerMobServantConfig() {
@@ -389,7 +402,7 @@ public final class PlayerMobServantConfig {
     }
 
     public static boolean useSlimArms() {
-        return MODEL.get() == ModelType.SLIM || SLIM_ARMS.get();
+        return MODEL.get() == ModelType.SLIM;
     }
 
     public static boolean use3DSkinLayers() {
@@ -452,6 +465,12 @@ public final class PlayerMobServantConfig {
             return false;
         }
         return true;
+    }
+
+    @SubscribeEvent
+    public static void invalidateEquipment(ModConfigEvent event){
+        if(event.getConfig().getSpec()==SupremeServantConfigs.SPEC)
+            cn.blockforge.generated.goetysupreme.entity.PlayerMobServant.invalidateEquipmentTables();
     }
 
     @SubscribeEvent

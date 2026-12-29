@@ -872,8 +872,10 @@ public abstract class AbstractReaperNecromancer extends Summoned implements Unde
         this.goalSelector.addGoal(8, new RandomLookAroundGoal(this));
     }
 
+    final CasterStance stance=new CasterStance();
     @Override
     public void aiStep() {
+        stance.observe(this);
         super.aiStep();
         if (this.level().isClientSide && this.isSpellCastingParticles()) {
             this.spellCastParticles();
@@ -1086,6 +1088,7 @@ public abstract class AbstractReaperNecromancer extends Summoned implements Unde
     }
 
     private void beginCast(int animation, boolean meleeAttack) {
+        getNavigation().stop();
         this.pendingAttackMelee = meleeAttack;
         this.setCastAnimation(animation, CAST_LENGTHS[animation]);
     }

@@ -1,0 +1,12 @@
+[
+  {"focus":"goetydelight:grass_cutting_focus","roles":["utility"],"target":"none","shape":"none"},
+  {"focus":"goety:telekinesis_focus","roles":["utility"],"target":"enemy","shape":"lock"},
+  {"focus":"goety:order_focus","roles":["utility"],"target":"none","shape":"none"},
+  {"focus":"goety:ghost_fire_focus","roles":["damage"],"target":"enemy","shape":"ground"},
+  {"focus":"goety:tidal_focus","roles":["damage"],"target":"enemy","shape":"ground"},
+  {"focus":"goety_ladder:hook_bell_spell_focus","roles":["utility","displacement"],"target":"none","shape":"none"},
+  {"focus":"goety_ladder:void_light_spell","roles":["utility"],"target":"none","shape":"none"},
+  {"focus":"goety_ladder:void_spell","roles":["utility"],"target":"none","shape":"none"},
+  {"focus":"goety_cataclysm:abyssal_mine_focus","roles":["damage"],"target":"enemy","shape":"ground"},
+  {"focus":"goety_cataclysm:void_vortex_focus","roles":["damage","control"],"target":"enemy","shape":"ground"}
+]

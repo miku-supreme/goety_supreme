@@ -618,10 +618,10 @@ public class MutantSnowGolemServant extends AbstractMutantServant implements ISe
             double range = Math.max(2.0D, MutantSnowGolemServantConfig.THROW_RANGE.get().doubleValue());
             double distanceSqr = distanceToSqr(target);
             boolean seesTarget = getSensing().hasLineOfSight(target);
-            if (isThrowing()) {
+            if (isThrowing() || isStaying()) {
                 getNavigation().stop();
             } else if (distanceSqr > range * range || !seesTarget) {
-                getNavigation().moveTo(target, 1.1D);
+                pursue(target, 1.1D,false);
             } else {
                 getNavigation().stop();
             }
@@ -783,13 +783,7 @@ public class MutantSnowGolemServant extends AbstractMutantServant implements ISe
     }
 
     private int countOwnedSnowServants(ServerLevel level) {
-        SnowServantRoster roster = SnowServantRoster.get(level);
-        for (ServerLevel dimension : level.getServer().getAllLevels()) {
-            for (Entity entity : dimension.getAllEntities()) {
-                if (entity instanceof SnowGolemServant servant) servant.updateSummonRoster();
-            }
-        }
-        return roster.count(getUUID());
+        return SnowServantRoster.get(level).count(getUUID());
     }
 
     private boolean findSummonPosition(ServerLevel level, SnowGolemServant summoned) {

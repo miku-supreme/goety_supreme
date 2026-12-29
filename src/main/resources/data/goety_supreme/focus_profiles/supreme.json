@@ -1,0 +1,9 @@
+[
+  {"focus":"goety_supreme:giant_hammer_focus","roles":["damage"],"target":"enemy","shape":"ground"},
+  {"focus":"goety_supreme:corrosiver_breath_focus","roles":["damage"],"target":"enemy","shape":"cone","range":27},
+  {"focus":"goety_supreme:ocean_breath_focus","roles":["damage"],"target":"enemy","shape":"cone","range":27},
+  {"focus":"goety_supreme:whirlpool_focus","roles":["damage"],"target":"enemy","shape":"projectile"},
+  {"focus":"goety_supreme:malignasaur_bomb_focus","roles":["damage"],"target":"enemy","shape":"self_area","radius":12},
+  {"focus":"goety_supreme:green_fire_sky_focus","roles":["damage"],"target":"enemy","shape":"self_area","radius":10},
+  {"focus":"goety_supreme:asphyxia_focus","roles":["debuff"],"target":"enemy","shape":"self_area"}
+]

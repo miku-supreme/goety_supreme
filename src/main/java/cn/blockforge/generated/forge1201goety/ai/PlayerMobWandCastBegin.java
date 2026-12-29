@@ -79,7 +79,7 @@ final class PlayerMobWandCastBegin {
     }
 
     private static boolean beginCastWithFocus(PlayerMobWandSpellGoal goal, FocusEntry entry, Layout layout) {
-        if (!goal.mob.hasArcaneScroll()) {
+        if (!entry.enabled() || !goal.mob.hasArcaneScroll()) {
             return false;
         }
         ItemStack wand = goal.wandOf(layout);
@@ -263,6 +263,9 @@ final class PlayerMobWandCastBegin {
             goal.state = State.IDLE;
             return;
         }
+        if(!cn.blockforge.generated.goetysupreme.focus.FocusProfiles.get(goal.castingFocusId,goal.castingSpell).usable()){
+            goal.interruptCast();goal.state=State.IDLE;return;
+        }
         goal.mob.getNavigation().stop();
         goal.tickWindupStrafe();
         if (goal.breakWindupForRetreat()) {
@@ -330,6 +333,8 @@ final class PlayerMobWandCastBegin {
     }
 
     static boolean fireChargingShot(PlayerMobWandSpellGoal goal, ServerLevel level) {
+        var entry=new FocusEntry(goal.castingFocus,goal.castingSpell,null,true,-1,goal.castingWand);
+        if(!validImpact(goal,entry))return false;
         LivingEntity master = goal.master();
         LivingEntity context = master != null ? master : goal.mob;
         int cost = Math.max(0, goal.castingSpell.soulCost(context, goal.castingWand));
@@ -347,6 +352,19 @@ final class PlayerMobWandCastBegin {
         goal.castingSpell.SpellResult(level, goal.mob, goal.castingWand, goal.castingStats);
         goal.channelShots++;
         return true;
+    }
+
+    /** 统一单发、引导结算前复核。触碰、抛物线和特殊潜行分支保留专用命中判定。 */
+    static boolean validImpact(PlayerMobWandSpellGoal goal,FocusEntry entry){
+        if(!entry.enabled())return false;
+        if(goal.castingSpell instanceof ITouchSpell)return goal.castingTouchTarget!=null && goal.castingTouchTarget.isAlive();
+        if(!entry.isDamage() || goal.castingSneakBranch || cn.blockforge.generated.goetysupreme.util.SpellArc.supports(entry.spell()))return true;
+        LivingEntity target=goal.castingAimEntity instanceof LivingEntity aim?aim:goal.mob.getTarget();
+        if(target==null || !target.isAlive() || target.level()!=goal.mob.level() || goal.mob.isAlliedTo(target))return false;
+        if(entry.isSelfCenteredAoe())return goal.inFocusRadius(entry,target);
+        if(entry.isConeSpell())return goal.inConeRange(entry,target);
+        if(entry.isRangedSpell())return goal.inFocusRange(entry,target) && goal.mob.hasLineOfSight(target);
+        return false;
     }
 
     static void tickWindupStrafe(PlayerMobWandSpellGoal goal) {

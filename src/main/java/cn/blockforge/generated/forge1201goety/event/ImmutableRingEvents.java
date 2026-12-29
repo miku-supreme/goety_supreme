@@ -143,10 +143,7 @@ public final class ImmutableRingEvents {
         if (!skeleton && !playerMob) {
             return;
         }
-        RingServantGear.Ring ring = RingServantGear.ringOf(RingServantGear.ownerChainPlayer(living));
-        boolean qualifies = ring == RingServantGear.Ring.IMMUTABLE
-                || ring == RingServantGear.Ring.TEMPERED;
-        if (!qualifies) {
+        if (!RingServantGear.ringScopeApplies(living)) {
             return;
         }
         event.setAmount(event.getAmount() + SKELETON_BOW_DAMAGE_BONUS);

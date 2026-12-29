@@ -1,6 +1,8 @@
 package cn.blockforge.generated.goetysupreme.util;
 
 import com.Polarice3.Goety.api.items.magic.IFocus;
+import cn.blockforge.generated.goetysupreme.focus.*;
+import static cn.blockforge.generated.goetysupreme.focus.FocusProfile.*;
 import com.Polarice3.Goety.api.items.magic.IWand;
 import com.Polarice3.Goety.api.magic.ISpell;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
@@ -93,11 +95,7 @@ public final class PlayerMobWandCasting {
             Map.entry("ThunderRageSpell", 18.0D),
             Map.entry("BattlefieldSpell", 12.0D));
 
-    private static final Map<String, Double> RANGED_FIXED_RANGE = Map.ofEntries(
-            Map.entry("StormSerpentSpell", 8.0D),
-            Map.entry("QuakingSpell", 15.0D),
-            Map.entry("LeechingSpell", 20.0D),
-            Map.entry("MeteorShowerSpell", 20.0D));
+    private static final Map<String, Double> RANGED_FIXED_RANGE = Map.of("StormSerpentSpell",8.0D);
 
     private static final Set<String> SNEAK_SELF_CENTERED_SPELLS = Set.of("VoidRuneSpell", "TeethSpell");
 
@@ -119,11 +117,65 @@ public final class PlayerMobWandCasting {
     private PlayerMobWandCasting() {
     }
 
+    /** 已验证的旧战术映射。只认原命名空间，避免同名附属类意外继承。数据包在此之后覆盖。 */
+    public static FocusProfile knownProfile(String id,Class<?> type,FocusProfile auto){
+        String name=type.getSimpleName();
+        boolean original=type.getName().startsWith("com.Polarice3.Goety.");
+        boolean known=original || type.getName().startsWith("cn.blockforge.generated.goetysupreme.")
+                || id.startsWith("goety_cataclysm:") || id.startsWith("goety_invasion:") || id.startsWith("goetyawaken:");
+        if(!known)return auto;
+        if(auto.evidence().contains("玩家强转") || auto.mode()==Mode.TOGGLE || auto.mode()==Mode.STAGED)return auto;
+        if(auto.evidence().contains("玩家限定") && !name.equals("SakuraSpiritSummonSpell") && !name.equals("EndermanHandFocusSpell"))return auto;
+        Role role;
+        Target target=Target.ENEMY;
+        Shape shape=auto.shape();
+        if(original && Set.of("PulverizeSpell","RotationSpell","BurrowingSpell","CommandSpell","SensingSpell").contains(name)){
+            role=Role.UTILITY;target=Target.NONE;
+        }else if(SummonSpell.class.isAssignableFrom(type)){
+            if(!auto.blocked().isEmpty() && !name.equals("SakuraSpiritSummonSpell"))return auto;
+            role=Role.SUMMON;target=Target.GROUND;shape=Shape.GROUND;
+        }else if(name.equals("SoulHealSpell")){role=Role.HEAL;target=Target.ALLY;shape=Shape.SELF_AREA;}
+        else if(name.equals("WeakeningSpell")){role=Role.DEBUFF;shape=Shape.SELF_AREA;}
+        else if(name.equals("ChargeSpell")){role=Role.CHARGE;target=Target.ALLY;shape=Shape.TOUCH;}
+        else if(DISPLACEMENT_SPELLS.contains(name)){role=Role.DISPLACEMENT;target=Target.SELF;}
+        else if(SELF_BUFF_SPELLS.contains(name)){role=Role.BUFF;target=Target.SELF;shape=Shape.NONE;}
+        else if(UTILITY_SPELLS.contains(name)){role=Role.UTILITY;target=Target.NONE;}
+        else if(name.equals("WindHornSpell")||name.equals("WindBlastSpell"))role=Role.CONTROL;
+        else if(id.equals(INVASION_NS+":"+ILL_NECROMANCER_SHIELD_FOCUS))role=Role.SHIELD;
+        else if(AOE_SPELLS.contains(name)||RANGED_SPELLS.contains(name)||CONE_SPELLS.contains(name)||SELF_CENTERED_AOE_SPELLS.contains(name))role=Role.DAMAGE;
+        else return auto;
+        if(role==Role.DAMAGE || role==Role.CONTROL){
+            if(SELF_CENTERED_AOE_SPELLS.contains(name))shape=Shape.SELF_AREA;
+            else if(CONE_SPELLS.contains(name))shape=Shape.CONE;
+            else if(RANGED_SPELLS.contains(name))shape=Shape.LOCK;
+        }
+        var roles=java.util.EnumSet.of(role);
+        if(name.equals("LeechingSpell"))roles.add(Role.DRAIN);
+        String block=name.equals("WardingSpell")?"仅玩家可获得护卫值":"";
+        return new FocusProfile(roles,target,shape,auto.mode(),block,null,null,auto.evidence(),"内置战术");
+    }
+
     public record FocusEntry(ItemStack stack, ISpell spell, FocusSource source, boolean fromWand,
-            int boundPackSlot) {
+            int boundPackSlot, ItemStack wand, String itemId,FocusProfile profile) {
+
+        public FocusEntry(ItemStack stack,ISpell spell,FocusSource source,boolean fromWand,int boundPackSlot,ItemStack wand){
+            this(stack,spell,source,fromWand,boundPackSlot,wand,BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(),null);
+        }
+        public FocusEntry {
+            // 同一轮决策中的多次角色查询不再构造新键；预热和重载后下次收集即使用新档案。
+            profile=FocusProfiles.get(itemId,spell);
+        }
 
         public FocusEntry(ItemStack stack, ISpell spell, FocusSource source, boolean fromWand) {
-            this(stack, spell, source, fromWand, -1);
+            this(stack, spell, source, fromWand, -1,ItemStack.EMPTY);
+        }
+
+        public FocusEntry(ItemStack stack, ISpell spell, FocusSource source, boolean fromWand,int boundPackSlot) {
+            this(stack,spell,source,fromWand,boundPackSlot,ItemStack.EMPTY);
+        }
+
+        public boolean rightStaff(){
+            return !wand.isEmpty() && spell instanceof com.Polarice3.Goety.common.magic.Spell standard && standard.rightStaff(wand);
         }
 
         public boolean isBoundPackFocus() {
@@ -134,17 +186,14 @@ public final class PlayerMobWandCasting {
             return stack.getItem();
         }
 
-        public String itemId() {
-            ResourceLocation id = BuiltInRegistries.ITEM.getKey(item());
-            return id == null ? "" : id.toString();
-        }
-
+        public boolean enabled(){return profile().usable();}
+        public boolean isDamage(){return enabled() && profile().has(Role.DAMAGE);}
         public boolean isSummon() {
-            return spell instanceof SummonSpell;
+            return profile().has(Role.SUMMON);
         }
 
         public boolean isHeal() {
-            return "SoulHealSpell".equals(spellName(spell));
+            return profile().has(Role.HEAL);
         }
 
         public boolean isChill() {
@@ -152,19 +201,19 @@ public final class PlayerMobWandCasting {
         }
 
         public boolean isWeakening() {
-            return "WeakeningSpell".equals(spellName(spell));
+            return profile().has(Role.DEBUFF) && !profile().has(Role.DAMAGE);
         }
 
         public boolean isCharge() {
-            return "ChargeSpell".equals(spellName(spell));
+            return profile().has(Role.CHARGE);
         }
 
         public boolean isSelfBuff() {
-            return SELF_BUFF_SPELLS.contains(spellName(spell));
+            return profile().has(Role.BUFF) && !isHeal() && !isDamage();
         }
 
         public boolean isDisplacement() {
-            return DISPLACEMENT_SPELLS.contains(spellName(spell));
+            return profile().has(Role.DISPLACEMENT);
         }
 
         public boolean isTeleportDisplacement() {
@@ -177,15 +226,19 @@ public final class PlayerMobWandCasting {
         }
 
         public boolean isSelfCenteredAoe() {
-            return SELF_CENTERED_AOE_SPELLS.contains(spellName(spell));
+            return profile().shape()==Shape.SELF_AREA && !isHeal();
         }
 
         public boolean isConeSpell() {
-            return CONE_SPELLS.contains(spellName(spell));
+            return profile().shape()==Shape.CONE;
         }
 
         public boolean isRangedSpell() {
-            return RANGED_SPELLS.contains(spellName(spell));
+            return switch(profile().shape()){
+                case LOCK,RAY,CHAIN,PROJECTILE -> true;
+                case GROUND -> !isSummon();
+                default -> false;
+            };
         }
 
         public boolean isWindBlast() {
@@ -193,15 +246,15 @@ public final class PlayerMobWandCasting {
         }
 
         public boolean isControl() {
-            return isWindBlast() || "WindHornSpell".equals(spellName(spell));
+            return profile().has(Role.CONTROL) && !isWeakening() && !isDamage();
         }
 
         public boolean isUtility() {
-            return UTILITY_SPELLS.contains(spellName(spell));
+            return !enabled() || profile().has(Role.UTILITY);
         }
 
         public boolean isAoe() {
-            return AOE_SPELLS.contains(spellName(spell));
+            return isSelfCenteredAoe() || isConeSpell() || AOE_SPELLS.contains(spellName(spell));
         }
 
         public boolean isSneakSelfCentered() {
@@ -280,9 +333,9 @@ public final class PlayerMobWandCasting {
         ItemStack wandFocus = IWand.getFocus(wand);
         ItemStack boundPack = boundPackInWand(wand, wandFocus);
         if (boundPack != null) {
-            addBoundPackFoci(entries, boundPack);
+            addBoundPackFoci(entries, boundPack,wand);
         } else {
-            addFocus(entries, wandFocus, null, true);
+            addFocus(entries, wandFocus, null, true,wand);
         }
 
         var storage = mob.getServantStorage();
@@ -290,16 +343,16 @@ public final class PlayerMobWandCasting {
             int slot = i;
             ItemStack stack = storage.getItem(slot);
             if (addFocus(entries, stack, FocusSource.of(() -> storage.getItem(slot),
-                    value -> storage.setItem(slot, value)), false)) {
+                    value -> storage.setItem(slot, value)), false,wand)) {
                 continue;
             }
-            addContainerFoci(entries, stack);
+            addContainerFoci(entries, stack,wand);
         }
         return entries;
     }
 
     private static boolean addFocus(List<FocusEntry> entries, ItemStack stack, FocusSource source,
-            boolean fromWand) {
+            boolean fromWand, ItemStack wand) {
         if (stack == null || stack.isEmpty() || !(stack.getItem() instanceof IFocus focus)) {
             return false;
         }
@@ -307,11 +360,12 @@ public final class PlayerMobWandCasting {
         if (spell == null) {
             return false;
         }
-        entries.add(new FocusEntry(stack, spell, source, fromWand));
+        FocusEntry entry=new FocusEntry(stack, spell, source, fromWand,-1,wand);
+        if(entry.enabled())entries.add(entry);
         return true;
     }
 
-    private static void addContainerFoci(List<FocusEntry> entries, ItemStack container) {
+    private static void addContainerFoci(List<FocusEntry> entries, ItemStack container,ItemStack wand) {
         if (container == null || container.isEmpty()) {
             return;
         }
@@ -333,7 +387,7 @@ public final class PlayerMobWandCasting {
                 if (value != null && !value.isEmpty()) {
                     handler.insertItem(slot, value, false);
                 }
-            }), false);
+            }), false,wand);
         }
     }
 
@@ -370,7 +424,7 @@ public final class PlayerMobWandCasting {
         return isBoundFocusPack(wandFocus) ? wandFocus : null;
     }
 
-    private static void addBoundPackFoci(List<FocusEntry> entries, ItemStack pack) {
+    private static void addBoundPackFoci(List<FocusEntry> entries, ItemStack pack,ItemStack wand) {
         IItemHandler handler = pack.getCapability(ForgeCapabilities.ITEM_HANDLER).orElse(null);
         if (handler == null) {
             return;
@@ -388,7 +442,8 @@ public final class PlayerMobWandCasting {
             }
             FocusSource source = FocusSource.of(() -> handler.getStackInSlot(slot), value -> {
             });
-            entries.add(new FocusEntry(inner, spell, source, slot == selected, slot));
+            FocusEntry entry=new FocusEntry(inner, spell, source, slot == selected, slot,wand);
+            if(entry.enabled())entries.add(entry);
         }
     }
 
@@ -438,8 +493,7 @@ public final class PlayerMobWandCasting {
     }
 
     public static boolean isBuffFocus(PlayerMobServant mob, FocusEntry entry) {
-        return entry != null && !entry.isWeakening() && !entry.isCharge()
-                && (entry.isSelfBuff() || !mob.getWandBuffEffects(entry.itemId()).isEmpty());
+        return entry != null && entry.enabled() && entry.isSelfBuff();
     }
 
     public static boolean isSupportOnlyCatalog(PlayerMobServant mob, ItemStack wand) {
@@ -492,19 +546,21 @@ public final class PlayerMobWandCasting {
         if (entry == null) {
             return false;
         }
-        double reach = focusRadius(mob, entry) * 8.0D;
+        if(entry.profile().target()==Target.SELF)return false;
+        boolean ladder=entry.isItem("goety_ladder","soulhealpro_spell_focus");
+        double reach = ladder?32D:focusRadius(mob, entry) * 8.0D;
         if (reach <= 0.0D) {
             return false;
         }
         for (LivingEntity ally : mob.level().getEntitiesOfClass(LivingEntity.class,
-                mob.getBoundingBox().inflate(reach))) {
+                ladder?new net.minecraft.world.phys.AABB(mob.blockPosition()).inflate(reach):mob.getBoundingBox().inflate(reach))) {
             if (!ally.isAlive() || ally == mob || !isHealAlly(mob, ally)) {
                 continue;
             }
             if (ally.getHealth() >= ally.getMaxHealth() * ALLY_HEAL_RATIO) {
                 continue;
             }
-            if (mob.distanceTo(ally) <= reach) {
+            if (ladder || mob.distanceTo(ally) <= reach) {
                 return true;
             }
         }
@@ -555,7 +611,7 @@ public final class PlayerMobWandCasting {
         return false;
     }
 
-    private static MobEffectInstance effectById(PlayerMobServant mob, String id) {
+    private static MobEffectInstance effectById(LivingEntity mob, String id) {
         ResourceLocation wanted = ResourceLocation.tryParse(id);
         if (wanted == null) {
             return null;
@@ -566,6 +622,25 @@ public final class PlayerMobWandCasting {
             }
         }
         return null;
+    }
+
+    public static boolean debuffNeeded(PlayerMobServant mob,FocusEntry entry,LivingEntity target){
+        if(target==null || !target.isAlive() || isHealAlly(mob,target))return false;
+        if(entry.isItem("goety_supreme","asphyxia_focus"))return target.getMobType()!=net.minecraft.world.entity.MobType.WATER
+                && !target.hasEffect(MobEffects.WATER_BREATHING) && !target.hasEffect(MobEffects.CONDUIT_POWER)
+                && !target.hasEffect(cn.blockforge.generated.goetysupreme.GeneratedMod.MALIGNASAUR_ASPHYXIA.get());
+        if(!entry.isItem("goety_ladder","ill_deterrence_spell_focus") && !entry.isItem("goety_ladder","voidgravity_spell_focus")
+                && !entry.isItem("goety_ladder","voidresonance_spell_focus"))return weakenNeeded(target);
+        if(!net.minecraftforge.fml.ModList.get().isLoaded("goety_ladder"))return false;
+        if(entry.isItem("goety_ladder","ill_deterrence_spell_focus")){
+            try{
+                if(!Boolean.TRUE.equals(entry.spell().getClass().getMethod("isValidTarget",LivingEntity.class,net.minecraft.world.entity.Entity.class)
+                        .invoke(entry.spell(),mob,target)))return false;
+            }catch(ReflectiveOperationException|LinkageError ex){return false;}
+            return !target.hasEffect(MobEffects.WEAKNESS)||!target.hasEffect(MobEffects.MOVEMENT_SLOWDOWN);
+        }
+        String effect=entry.isItem("goety_ladder","voidgravity_spell_focus")?"void_wane":"void_resonance";
+        return effectById(target,"goety_ladder:"+effect)==null;
     }
 
     public static boolean weakenNeeded(LivingEntity target) {
@@ -580,6 +655,19 @@ public final class PlayerMobWandCasting {
     }
 
     public static double focusRadius(PlayerMobServant mob, FocusEntry entry) {
+        if(entry.isItem("goety_supreme","asphyxia_focus") && entry.spell() instanceof com.Polarice3.Goety.common.magic.Spell spell){
+            LivingEntity owner=mob.getMasterOwner();
+            return 8D*MalignasaurFocusAim.spellLevel(spell,buildStats(spell,owner!=null?owner:mob.getTrueOwner()),entry.wand(),
+                    cn.blockforge.generated.goetysupreme.config.AsphyxiaFocusConfig.BASE_LEVEL.get(),
+                    cn.blockforge.generated.goetysupreme.config.AsphyxiaFocusConfig.STAFF_LEVEL_BONUS.get());
+        }
+        if(entry.profile().radius()!=null)return entry.profile().radius();
+        if(entry.isItem("goety_ladder","ill_deterrence_spell_focus")){
+            if(!net.minecraftforge.fml.ModList.get().isLoaded("goety_ladder"))return 0;
+            try{return ((Number)entry.spell().getClass().getMethod("areaRadius").invoke(entry.spell())).doubleValue()
+                    +entry.stack().getEnchantmentLevel(ModEnchantments.RADIUS.get());}
+            catch(ReflectiveOperationException|LinkageError ex){return 0;}
+        }
         double base = entry.spell().defaultStats().getRadius();
         Double fixed = SELF_CENTERED_FIXED_RADIUS.get(spellName(entry.spell()));
         if (fixed != null) {
@@ -591,13 +679,25 @@ public final class PlayerMobWandCasting {
             master = mob.getTrueOwner();
         }
         double attribute = master == null ? 0.0D : ModAttributes.getRadius(master);
-        return base + attribute + enchant;
+        double radius=base+attribute+enchant;
+        return switch(spellName(entry.spell())){
+            case "WindHornSpell" -> (int)radius*(entry.rightStaff()?2:1);
+            case "QuakingSpell" -> (int)radius+(entry.rightStaff()?1:0);
+            case "FrostNovaSpell","FireBlastSpell" -> radius+(entry.rightStaff()?0.5:0);
+            case "VoidGravitySpell" -> entry.rightStaff()?radius*1.5:radius;
+            case "VoidResonanceSpell" -> radius*(entry.rightStaff()?1.5:1)
+                    +(!entry.wand().isEmpty() && entry.spell().typeStaff(entry.wand(),com.Polarice3.Goety.api.magic.SpellType.WIND)?3:0);
+            default -> radius;
+        };
     }
 
     public static double focusRange(PlayerMobServant mob, FocusEntry entry) {
+        if(entry.isItem("goety_supreme","giant_hammer_focus"))return cn.blockforge.generated.goetysupreme.config.GiantHammerFocusConfig.RANGE.get();
+        if(entry.profile().range()!=null && !entry.isItem("goety_supreme","ocean_breath_focus"))return entry.profile().range();
         String name = spellName(entry.spell());
         double base = entry.spell().defaultStats().getRange();
-        Double fixed = RANGED_FIXED_RANGE.get(name);
+        Double fixed = entry.profile().range();
+        if(fixed==null)fixed=RANGED_FIXED_RANGE.get(name);
         if (fixed != null) {
             base = fixed;
         }
@@ -607,7 +707,10 @@ public final class PlayerMobWandCasting {
             master = mob.getTrueOwner();
         }
         double attribute = master == null ? 0.0D : ModAttributes.getRange(master);
-        return base + attribute + (fixed != null ? enchant : enchant * 2);
+        double reach=base+attribute;
+        if(entry.isItem("goety_supreme","ocean_breath_focus"))return reach+entry.spell().defaultStats().getRange()+enchant;
+        if(entry.isWindBlast() && entry.rightStaff())reach*=2;
+        return reach + (fixed != null ? enchant : enchant * 2);
     }
 
     public static double longestCastReach(PlayerMobServant mob, ItemStack wand) {

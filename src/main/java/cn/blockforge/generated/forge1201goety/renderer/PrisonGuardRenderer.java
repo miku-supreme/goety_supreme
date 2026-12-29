@@ -16,7 +16,7 @@ public final class PrisonGuardRenderer extends MobRenderer<PrisonGuard,PrisonGua
         });
     }
     @Override protected void scale(PrisonGuard guard,com.mojang.blaze3d.vertex.PoseStack pose,float delta){
-        pose.scale(1.15F,1.15F,1.15F);
+        pose.scale(1.265F,1.265F,1.265F);
         super.scale(guard,pose,delta);
     }
     @Override public ResourceLocation getTextureLocation(PrisonGuard guard){return BASE;}

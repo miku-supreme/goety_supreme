@@ -239,12 +239,8 @@ public final class RingServantGear {
         if (owner == null) {
             return Ring.NONE;
         }
-        if (ownerHas(owner, GeneratedMod.IMMUTABLE_RING.get())) {
-            return Ring.IMMUTABLE;
-        }
-        if (ownerHas(owner, GeneratedMod.TEMPERED_RING.get())) {
-            return Ring.TEMPERED;
-        }
+        Ring upgraded=temperedTier(owner);
+        if(upgraded!=Ring.NONE)return upgraded;
         if (ownerHas(owner, forgeRingItem())) {
             return Ring.FORGE;
         }
@@ -314,8 +310,19 @@ public final class RingServantGear {
         if (!(entity instanceof Player player)) {
             return false;
         }
-        return ownerHas(player, GeneratedMod.IMMUTABLE_RING.get())
-                || ownerHas(player, GeneratedMod.TEMPERED_RING.get());
+        return handles(temperedTier(player));
+    }
+
+    // 此处不能回调 ringOf：锻造之戒的 Curios 注入也会走到这里。
+    public static Ring temperedTier(Player player){
+        if(player==null)return Ring.NONE;
+        Item item=GeneratedMod.IMMUTABLE_RING.get();
+        if(!ownerHas(player,item)){
+            item=GeneratedMod.TEMPERED_RING.get();
+            if(!ownerHas(player,item))return Ring.NONE;
+        }
+        return item instanceof cn.blockforge.generated.goetysupreme.item.AbstractTemperedRingItem ring
+                && ring.supportsIndirectServants()?Ring.IMMUTABLE:Ring.TEMPERED;
     }
 
     public static boolean handles(Ring ring) {
@@ -376,7 +383,7 @@ public final class RingServantGear {
         equip(servant, EquipmentSlot.LEGS, tier);
         equip(servant, EquipmentSlot.FEET, tier);
         ServantArmorTrims.apply(servant);
-        if (!isIllagerServant(servant)) {
+        if (!(servant instanceof PlayerMobServant) && !isIllagerServant(servant)) {
             rollRingWeapon(servant, random, p, netheriteSwap);
         }
     }
@@ -420,10 +427,8 @@ public final class RingServantGear {
     }
 
     public static float luckBonus(Player owner) {
-        if (owner == null) {
-            return 0.095F;
-        }
-        float bonus = 0.095F + 0.05F * (float) owner.getAttributeValue(Attributes.LUCK);
+        float luck=owner==null?0F:Math.max(0F,(float)owner.getAttributeValue(Attributes.LUCK));
+        float bonus = 0.13F + 0.05F * luck;
         return Math.min(bonus, 0.5F);
     }
 
@@ -510,17 +515,14 @@ public final class RingServantGear {
         }
     }
 
-    public static ItemStack rollRingMeleeWeapon(RandomSource random, Player owner) {
-        if (random == null || !handles(ringOf(owner))) {
-            return ItemStack.EMPTY;
-        }
-        Item weapon = rollRingMeleeWeaponItem(random, luckBonus(owner), false, false, false);
-        if (weapon == null) {
-            return ItemStack.EMPTY;
-        }
-        ItemStack stack = new ItemStack(weapon);
-        markRingGear(stack);
-        return stack;
+    public static String rollPlayerMaterial(RandomSource random,Player owner){
+        return switch(rollRingArmorTier(random,luckBonus(owner),false)){
+            case TIER_CHAIN -> "stone";
+            case TIER_IRON -> "iron";
+            case TIER_DIAMOND -> "diamond";
+            case TIER_NETHERITE -> "netherite";
+            default -> throw new IllegalStateException("未知戒指武器档位");
+        };
     }
 
     private static Item rollRingMeleeWeaponItem(RandomSource random, float p, boolean netheriteSwap,

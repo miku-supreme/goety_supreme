@@ -25,6 +25,26 @@ public abstract class AbstractMutantServant extends Summoned implements IServant
 
     @Override public boolean supremeHoldMelee() { return isStaying(); }
 
+    private net.minecraft.world.entity.ai.navigation.PathNavigation lastPursuit;
+    private net.minecraft.core.BlockPos pursuitFrom,pursuitTo;
+    private int pursuitTarget, retryTick;
+    private boolean coordinates;
+
+    /** 自定义战斗目标不经过原版近战注入。复用正在行走的同格路径，失败按原版导航20刻重算。 */
+    final void pursue(net.minecraft.world.entity.LivingEntity target,double speed,boolean byPosition){
+        if(isStaying() || !target.isAlive() || target.level()!=level())return;
+        var nav=getNavigation();
+        if(nav==lastPursuit && pursuitTarget==target.getId() && byPosition==coordinates
+                && target.blockPosition().equals(pursuitTo)){
+            if(!nav.isDone() && pursuitTo.equals(nav.getTargetPos()))return;
+            if(tickCount<retryTick && blockPosition().equals(pursuitFrom))return;
+        }
+        boolean moved=byPosition?nav.moveTo(target.getX(),target.getY(),target.getZ(),speed):nav.moveTo(target,speed);
+        lastPursuit=nav;coordinates=byPosition; pursuitTarget=target.getId();
+        pursuitTo=target.blockPosition().immutable();pursuitFrom=blockPosition().immutable();
+        retryTick=moved?tickCount:tickCount+20;
+    }
+
     public static final EntityDataAccessor<Byte> SERVANT_FLAGS =
             SynchedEntityData.defineId(AbstractMutantServant.class, EntityDataSerializers.BYTE);
     public static final int WANDERING_FLAG = 1;
@@ -210,6 +230,7 @@ public abstract class AbstractMutantServant extends Summoned implements IServant
 
     @Override
     public void setStaying(boolean staying) {
+        lastPursuit=null;
         setFlag(STAYING_FLAG, staying);
         if (staying) {
             getNavigation().stop();

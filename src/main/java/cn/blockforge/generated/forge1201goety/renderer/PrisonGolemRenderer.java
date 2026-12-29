@@ -33,9 +33,11 @@ public final class PrisonGolemRenderer extends MobRenderer<PrisonGolem, PrisonGo
             ResourceLocation.fromNamespaceAndPath(GeneratedMod.MOD_ID, "textures/entity/prison_golem_pro_pink.png");
 
     private static final double RISE_HEIGHT = 3.2D;
+    private final net.minecraft.client.model.geom.ModelPart circle;
 
     public PrisonGolemRenderer(EntityRendererProvider.Context context) {
         super(context, new PrisonGolemModel(context.bakeLayer(PrisonGolemModel.LAYER)), 0.7F);
+        circle=context.bakeLayer(com.Polarice3.Goety.client.render.ModModelLayer.SUMMON_CIRCLE).getChild("summon");
         this.addLayer(new SummonProjectionLayer(this));
         // 彩蛋贴图保留了原贴图的全部发光点（104 个点一个没改），只是多盖了板甲，
         // 所以发光掩膜照用原来的那两张（用户 2026-11-24）。
@@ -86,6 +88,14 @@ public final class PrisonGolemRenderer extends MobRenderer<PrisonGolem, PrisonGo
     public void render(PrisonGolem entity, float entityYaw, float partialTicks, PoseStack poseStack,
             MultiBufferSource buffer, int packedLight) {
         float rise = entity.summonProgress(partialTicks);
+        if(entity.prisonAction()>0 && !entity.isInvisible()){
+            float elapsed=PrisonGolem.DEPLOY_TICKS-entity.prisonAction()+partialTicks;
+            for(int due=28;due<=PrisonGolem.DEPLOY_TICKS;due+=4){
+                var point=entity.circleAt(due);
+                if(point!=null)PrisonDetectorRenderer.drawBirth(circle,point.subtract(entity.getPosition(partialTicks)),
+                        entity.deploymentColor(),elapsed+PrisonGolem.WINDUP-due,poseStack,buffer);
+            }
+        }
         if (rise < 1.0F) {
             poseStack.pushPose();
             poseStack.translate(0.0D, -(1.0D - rise) * RISE_HEIGHT, 0.0D);

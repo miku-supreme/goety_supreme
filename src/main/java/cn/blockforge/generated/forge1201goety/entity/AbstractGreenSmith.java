@@ -1178,8 +1178,10 @@ public abstract class AbstractGreenSmith extends Summoned implements UndeadCapeB
     final cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper.StayReturn stayReturn =
             new cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper.StayReturn();
 
+    final CasterStance stance=new CasterStance();
     @Override
     public void aiStep() {
+        stance.observe(this);
         stayReturn.tick(this);
         super.aiStep();
         if (this.level().isClientSide && this.isSpellCastingParticles()) {
@@ -1463,6 +1465,7 @@ public abstract class AbstractGreenSmith extends Summoned implements UndeadCapeB
     }
 
     void beginCast(int animation, int effect, boolean unstoppable) {
+        if(!isFleeingWarlord())getNavigation().stop();
         this.directSummonToMaster = false;
         if (animation == CAST_SUMMON && !this.isClone()) {
             this.playGoetySound("prepare_summon", 0.85F, 1.0F);

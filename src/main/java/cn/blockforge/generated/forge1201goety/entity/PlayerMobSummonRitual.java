@@ -20,17 +20,18 @@ public final class PlayerMobSummonRitual extends SummonRitual {
     }
 
     @Override
-    public void initSummoned(LivingEntity entity, Level level, BlockPos pos,
+    public net.minecraft.world.entity.Entity createSummonedEntity(net.minecraft.world.entity.EntityType<?> type, Level level, BlockPos pos,
             DarkAltarBlockEntity altar, Player player) {
-        super.initSummoned(entity, level, pos, altar, player);
+        var entity=super.createSummonedEntity(type,level,pos,altar,player);
         if (!(entity instanceof PlayerMobServant servant) || altar == null) {
-            return;
+            return entity;
         }
         ItemStack weapon = pickWeapon(altar);
         if (!weapon.isEmpty()) {
             servant.setItemSlot(EquipmentSlot.MAINHAND, weapon.copyWithCount(1));
             servant.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
         }
+        return entity;
     }
 
     private static ItemStack pickWeapon(DarkAltarBlockEntity altar) {

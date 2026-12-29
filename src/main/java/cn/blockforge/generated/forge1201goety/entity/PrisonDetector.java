@@ -22,11 +22,6 @@ public final class PrisonDetector extends SummonedFlying {
     private static final EntityDataAccessor<Boolean> PINK=SynchedEntityData.defineId(PrisonDetector.class,EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> LOCK=SynchedEntityData.defineId(PrisonDetector.class,EntityDataSerializers.INT);
     private static final EntityDataAccessor<Long> SHOT=SynchedEntityData.defineId(PrisonDetector.class,EntityDataSerializers.LONG);
-    private static final EntityDataAccessor<Long> BIRTH=SynchedEntityData.defineId(PrisonDetector.class,EntityDataSerializers.LONG);
-    private static final EntityDataAccessor<net.minecraft.core.BlockPos> CIRCLE=SynchedEntityData.defineId(PrisonDetector.class,EntityDataSerializers.BLOCK_POS);
-    private static final EntityDataAccessor<Vector3f> FRACTION=SynchedEntityData.defineId(PrisonDetector.class,EntityDataSerializers.VECTOR3);
-    public long birth(){return entityData.get(BIRTH);}
-    public Vec3 circleCenter(){return Vec3.atLowerCornerOf(entityData.get(CIRCLE)).add(new Vec3(entityData.get(FRACTION)));}
     private static final EntityDataAccessor<Integer> FACE=SynchedEntityData.defineId(PrisonDetector.class,EntityDataSerializers.INT);
     private static final EntityDataAccessor<Vector3f> RAY=SynchedEntityData.defineId(PrisonDetector.class,EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<Vector3f> OFFSET=SynchedEntityData.defineId(PrisonDetector.class,EntityDataSerializers.VECTOR3);
@@ -61,9 +56,6 @@ public final class PrisonDetector extends SummonedFlying {
         entityData.define(RAY,new Vector3f());entityData.define(OFFSET,new Vector3f());
         entityData.define(BASE,net.minecraft.core.BlockPos.ZERO);
         entityData.define(FACE,-1);
-        entityData.define(BIRTH,-1L);
-        entityData.define(CIRCLE,net.minecraft.core.BlockPos.ZERO);
-        entityData.define(FRACTION,new Vector3f());
     }
     @Override protected void registerGoals() {
         super.registerGoals();
@@ -100,7 +92,7 @@ public final class PrisonDetector extends SummonedFlying {
     }
     public Vec3 shotOrigin(){return Vec3.atLowerCornerOf(entityData.get(BASE)).add(new Vec3(entityData.get(OFFSET)));}
 
-    static PrisonDetector spawn(ServerLevel world, PrisonGolem golem) {
+    static Vec3 prepare(ServerLevel world, PrisonGolem golem) {
         var d=ModEntityTypes.PRISON_DETECTOR.get().create(world);
         if(d==null)return null;
         for(int i=0;i<16;i++) {
@@ -109,25 +101,39 @@ public final class PrisonDetector extends SummonedFlying {
             Vec3 point=golem.getEyePosition().add(Math.cos(angle)*r,0,Math.sin(angle)*r);
             d.moveTo(point.x,point.y,point.z,golem.getYRot(),0);
             if(!world.hasChunkAt(d.blockPosition()) || !world.noCollision(d) || !golem.hasLineOfSight(d))continue;
+            if(!golem.overlapsCircle(point,d.getBbWidth()))return point;
+        }
+        return null;
+    }
+    static PrisonDetector spawn(ServerLevel world, PrisonGolem golem,Vec3 point) {
+            var d=ModEntityTypes.PRISON_DETECTOR.get().create(world);
+            if(d==null)return null;
+            d.moveTo(point.x,point.y,point.z,golem.getYRot(),0);
+            if(!world.hasChunkAt(d.blockPosition()) || !world.noCollision(d) || !golem.hasLineOfSight(d))return null;
             d.parent=golem.getUUID();d.setTrueOwner(golem);d.setPersistenceRequired();
             d.entityData.set(PINK,golem.isPink());
             d.setPlaySummonParticles(false);
             d.finalizeSpawn(world,world.getCurrentDifficultyAt(d.blockPosition()),MobSpawnType.MOB_SUMMONED,null,null);
             d.setFollowing();
             if (d.valid(golem,golem.getTarget())) d.setTarget(golem.getTarget());
-            // 锁定实际生成点，仅绘制出生法阵，不再由第二个实体重复召唤或占用名额。
-            d.entityData.set(CIRCLE,d.blockPosition());
-            d.entityData.set(FRACTION,d.position().subtract(Vec3.atLowerCornerOf(d.blockPosition())).toVector3f());
-            d.entityData.set(BIRTH,world.getGameTime());
             if(!world.addFreshEntity(d))return null;
+            com.Polarice3.Goety.utils.ServerParticleUtil.sendGodRay(world,point.x,point.y,point.z,
+                    new com.Polarice3.Goety.utils.ColorUtil(d.energyColor()));
             // 复用 Goety 召唤粒子的数量区间与散布范围，整批只发送一次。
             var dust=new net.minecraft.core.particles.DustParticleOptions(Vec3.fromRGB24(d.energyColor()).toVector3f(),1F);
             double spread=d.getBbWidth()*1.5D;
             world.sendParticles(dust,d.getX(),d.getY(0.5),d.getZ(),10+world.getRandom().nextInt(10),
                     spread,d.getBbHeight()*0.5,spread,0);
             return d;
-        }
-        return null;
+    }
+    @Override public net.minecraft.sounds.SoundEvent getHurtSound(net.minecraft.world.damagesource.DamageSource source){
+        return net.minecraft.sounds.SoundEvents.ANVIL_LAND;
+    }
+    boolean captureKill(LivingEntity victim){
+        return isAlive() && parent!=null && level() instanceof ServerLevel server
+                && server.getEntity(parent) instanceof PrisonGolem golem && golem.isAlive()
+                && golem.hasDetector(getUUID()) && golem.getTarget()==victim && !victim.isRemoved()
+                && golem.tryCapture(victim,0,true);
     }
     private boolean valid(PrisonGolem golem, LivingEntity victim) {
         return victim!=null && victim!=this && victim!=golem && victim!=golem.getTrueOwner() && victim.isAlive()
@@ -162,7 +168,11 @@ public final class PrisonDetector extends SummonedFlying {
         lookAt(EntityAnchorArgument.Anchor.EYES,target.getBoundingBox().getCenter());
         setYBodyRot(getYRot());setYHeadRot(getYRot());
         if(rest>0)return;
-        if(lock()!=target.getId()){entityData.set(LOCK,target.getId());aimTicks=0;return;}
+        if(lock()!=target.getId()){
+            entityData.set(LOCK,target.getId());aimTicks=0;
+            playSound(cn.blockforge.generated.goetysupreme.GeneratedMod.DETECTOR_CHARGE.get(),1F,1F);
+            return;
+        }
         if(++aimTicks<AIM)return;
         Vec3 eye=getEyePosition();
         BlockHitResult impact=trace(eye,target.getBoundingBox().getCenter());

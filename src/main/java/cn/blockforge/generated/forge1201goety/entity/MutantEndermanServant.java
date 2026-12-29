@@ -1213,12 +1213,12 @@ public class MutantEndermanServant extends AbstractMutantServant implements ISer
                 if (!clones.isEmpty()) {
                     if (tick % 30 == 0) {
                         for (Mob attacker : level().getEntitiesOfClass(Mob.class, getBoundingBox().inflate(24.0D),
-                                mob -> canAttack(mob) && mob.getTarget() == this)) {
+                                mob -> mob.getTarget() == this && canAttack(mob))) {
                             attacker.setTarget(clones.get(random.nextInt(clones.size())));
                         }
                     }
                     if (artTarget != null) {
-                        getNavigation().moveTo(artTarget, 1.2D);
+                        pursue(artTarget,1.2D,false);
                         if (distanceToSqr(artTarget) < 4.0D && tick % 20 == 0) {
                             hurtWithVoidEffect(artTarget, ModDamageSource.summonAttack(this, getTrueOwner()),
                                     scaleDamage(1.0F));
@@ -1603,7 +1603,7 @@ public class MutantEndermanServant extends AbstractMutantServant implements ISer
                 sendSoulParticles(position(), 256);
             }
             for (Mob attacker : level().getEntitiesOfClass(Mob.class, getBoundingBox().inflate(24.0D),
-                    mob -> canAttack(mob) && mob.getTarget() == this)) {
+                    mob -> mob.getTarget() == this && canAttack(mob))) {
                 attacker.setTarget(clones.get(random.nextInt(clones.size())));
             }
         }
@@ -1620,7 +1620,7 @@ public class MutantEndermanServant extends AbstractMutantServant implements ISer
         setMaxUpStep(1.4F);
         for (EndersoulCloneServant clone : clones) {
             for (Mob attacker : level().getEntitiesOfClass(Mob.class, clone.getBoundingBox().inflate(24.0D),
-                    mob -> canAttack(mob) && mob.getTarget() == clone)) {
+                    mob -> mob.getTarget() == clone && canAttack(mob))) {
                 attacker.setTarget(isAlive() ? this : null);
             }
             clone.dismiss();
@@ -1877,7 +1877,7 @@ public class MutantEndermanServant extends AbstractMutantServant implements ISer
             if (distSqr > 9.0D) {
                 if (--this.ticksUntilNextPathRecalculation <= 0) {
                     this.ticksUntilNextPathRecalculation = 4 + servant.getRandom().nextInt(7);
-                    servant.getNavigation().moveTo(target.getX(), target.getY(), target.getZ(), 1.2D);
+                    servant.pursue(target,1.2D,true);
                 }
             } else {
                 servant.getNavigation().stop();

@@ -9,6 +9,18 @@ import net.minecraftforge.common.ForgeConfigSpec.*;
 final class BilingualBuilder extends ForgeConfigSpec.Builder {
     private static String[] text(String key){
         return switch(key){
+            case "starting_equipment" -> new String[]{"初始装备","Starting equipment"};
+            case "equipment_revision" -> new String[]{"警卫默认属性迁移标记，无需手动修改","Guard defaults migration version; leave unchanged"};
+            case "weapon_chance" -> new String[]{"普通主手装备概率（%）","Starting weapon chance (%)"};
+            case "shield_chance" -> new String[]{"剑、斧、三叉戟的副手生成概率（%，淬炼系列固定配盾）","Offhand chance for swords, axes and tridents (%); upgraded rings guarantee shields"};
+            case "abyss_trident_chance" -> new String[]{"每件深渊王冠或长袍的三叉戟概率（%）","Trident chance per equipped abyss crown or robe (%)"};
+            case "abyss_trident_cap" -> new String[]{"三叉戟概率上限（%）","Maximum trident chance (%)"};
+            case "weapon_types" -> new String[]{"三叉戟未抽中时的武器权重","Weapon weights after the trident roll"};
+            case "weapon_materials" -> new String[]{"普通剑斧品质权重","Regular sword and axe material weights"};
+            case "armor_sets" -> new String[]{"护甲组合权重，upper 表示头盔加胸甲","Armor combinations; upper means helmet and chestplate"};
+            case "armor_materials" -> new String[]{"普通护甲的统一材质权重","Shared armor material weights"};
+            case "custom_mainhand" -> new String[]{"自定义主手池","Custom main hand pool: item ID@weight"};
+            case "custom_offhand" -> new String[]{"自定义副手池","Custom offhand pool: item ID@weight"};
             case "Force Items Spawn" -> new String[]{"强制物品生成","Force items spawn"};
             case "Mob Names" -> new String[]{"玩家生物名称列表。","Names available to player mobs."};
             case "Offhand Spawn Chance" -> new String[]{"副手生成概率","Offhand spawn chance"};

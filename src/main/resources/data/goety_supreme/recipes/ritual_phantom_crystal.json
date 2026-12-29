@@ -9,6 +9,9 @@
   "duration": 10,
   "ingredients": [
     {
+      "item": "goety:illusion_focus"
+    },
+    {
       "item": "minecraft:shield"
     },
     {

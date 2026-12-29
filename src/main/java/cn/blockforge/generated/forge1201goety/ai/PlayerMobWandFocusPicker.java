@@ -238,7 +238,7 @@ final class PlayerMobWandFocusPicker {
     }
 
     static boolean isUsable(PlayerMobWandSpellGoal goal, FocusEntry entry, LivingEntity target) {
-        if (!goal.rotation.ready(entry.itemId(), goal.mob.tickCount)) return false;
+        if (!entry.enabled() || !goal.rotation.ready(entry.itemId(), goal.mob.tickCount)) return false;
         if (entry.isDisplacement() || entry.isUtility() || goal.mob.isWandFocusOnCooldown(entry.itemId())) {
             return false;
         }
@@ -283,7 +283,7 @@ final class PlayerMobWandFocusPicker {
             return goal.buffNeeded(entry);
         }
         if (entry.isWeakening()) {
-            return goal.weakenNeeded(target) && goal.inFocusRadius(entry, target);
+            return goal.inFocusRadius(entry,target) && PlayerMobWandCasting.debuffNeeded(goal.mob,entry,target);
         }
         return true;
     }
@@ -343,6 +343,8 @@ final class PlayerMobWandFocusPicker {
             return true;
         }
         String name = spell.getClass().getSimpleName();
+        if(entry.isItem("goety_ladder","soulhealpro_spell_focus"))
+            return !PlayerMobWandCasting.selfHealNeeded(goal.mob) && PlayerMobWandCasting.allyHealNeeded(goal.mob,entry);
         if ("ZombieSpell".equals(name)) {
             // 晋升之环 + 下界之杖：概率潜行施法，召唤下界合金套猪灵蛮兵
             // 概率照 Barricade 现有的 getRandom().nextBoolean()（50%）

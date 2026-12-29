@@ -1447,7 +1447,7 @@ public final class PlayerMobWandSpellGoal extends Goal {
         }
         if (entry.isRangedSpell() || entry.isConeSpell()) {
             double reach = PlayerMobWandCasting.focusRange(mob, entry);
-            return reach <= 0.0D || reach > APPROACH_MIN_REACH;
+            return reach > APPROACH_MIN_REACH;
         }
         return true;
     }
@@ -1485,9 +1485,7 @@ public final class PlayerMobWandSpellGoal extends Goal {
     boolean closeRangeForSneak(double range) { return PlayerMobWandFocusPicker.closeRangeForSneak(this, range); }
 
     boolean isDamageFocus(FocusEntry entry) {
-        return !entry.isControl() && !entry.isSummon() && !entry.isHeal() && !entry.isChill()
-                && !entry.isWeakening() && !entry.isCharge() && !entry.isDisplacement()
-                && !isBuffFocus(entry) && !entry.isUtility() && !entry.isNecroShield();
+        return entry.isDamage();
     }
 
     boolean isBuffFocus(FocusEntry entry) {
@@ -1541,7 +1539,7 @@ public final class PlayerMobWandSpellGoal extends Goal {
             return false;
         }
         double range = PlayerMobWandCasting.focusRange(mob, entry);
-        return range <= 0.0D || mob.distanceTo(target) <= range;
+        return range > 0.0D && mob.distanceTo(target) <= range;
     }
 
     boolean buffNeeded(FocusEntry entry) {

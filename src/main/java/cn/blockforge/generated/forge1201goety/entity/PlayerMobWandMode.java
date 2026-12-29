@@ -268,7 +268,7 @@ final class PlayerMobWandMode {
 
     private boolean hasReadyWeakening() {
         LivingEntity target = mob.getTarget();
-        if (target == null || !target.isAlive() || !PlayerMobWandCasting.weakenNeeded(target)) {
+        if (target == null || !target.isAlive()) {
             return false;
         }
         ItemStack wand = GoetyStaffGuard.isGoetyStaff(mob.getOffhandItem())
@@ -278,6 +278,7 @@ final class PlayerMobWandMode {
         }
         for (PlayerMobWandCasting.FocusEntry entry : PlayerMobWandCasting.catalog(mob, wand)) {
             if (entry.isWeakening() && !mob.isWandFocusOnCooldown(entry.itemId())
+                    && PlayerMobWandCasting.debuffNeeded(mob,entry,target)
                     && mob.distanceTo(target) <= PlayerMobWandCasting.focusRadius(mob, entry)) {
                 return true;
             }

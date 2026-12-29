@@ -41,12 +41,10 @@ public final class AbstractReaperNecromancerGoals {
             }
             this.mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
             double distSqr = this.mob.distanceToSqr(target);
-            if (distSqr > AbstractReaperNecromancer.MELEE_RANGE_SQR) {
-                this.mob.getNavigation().moveTo(target, 1.0D);
-            } else {
-                this.mob.getNavigation().stop();
-            }
+            boolean melee=distSqr<=AbstractReaperNecromancer.MELEE_RANGE_SQR;
+            mob.stance.update(mob,target,melee);
             if (this.mob.attackCooldown <= 0 && !this.mob.isCasting() && this.mob.hasLineOfSight(target)
+                    && (melee || mob.isStaying() || mob.stance.inPosition(mob,target))
                     && distSqr <= AbstractReaperNecromancer.ATTACK_RANGE_SQR) {
                 this.mob.startCast(AbstractReaperNecromancer.CAST_ATTACK,
                         distSqr <= AbstractReaperNecromancer.MELEE_RANGE_SQR);

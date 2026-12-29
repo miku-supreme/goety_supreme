@@ -409,6 +409,8 @@ public final class GeneratedMod {
     public static final RegistryObject<SoundEvent> PRISON_GOLEM_HURT = SOUNDS.register("prison_golem_hurt",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MOD_ID, "prison_golem_hurt")));
 
+    public static final RegistryObject<SoundEvent> DETECTOR_CHARGE = SOUNDS.register("detector_charge",
+            () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MOD_ID, "detector_charge")));
     public static final RegistryObject<SoundEvent> DETECTOR_LASER = SOUNDS.register("detector_laser",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MOD_ID, "detector_laser")));
     public static final RegistryObject<SoundEvent> PRISON_GOLEM_STEP = SOUNDS.register("prison_golem_step",
@@ -1227,6 +1229,8 @@ public final class GeneratedMod {
     public GeneratedMod() {
         SupremeResearch.register();
         consolidateConfigs();
+        cn.blockforge.generated.goetysupreme.config.EquipmentMigration.beforeRegistration(
+                net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get().resolve("goety_supreme"),SupremeServantConfigs.SPEC);
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, SupremeServantConfigs.SPEC,
                 "goety_supreme/servants.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, ServantLimitsConfigs.SPEC,

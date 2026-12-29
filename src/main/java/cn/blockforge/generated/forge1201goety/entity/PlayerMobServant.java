@@ -548,6 +548,7 @@ public class PlayerMobServant extends Summoned
     private final Map<String, Integer> wandFocusCooldowns = new HashMap<>();
     private int wandSummonCooldown;
     private final Map<String, List<String>> wandBuffEffects = new HashMap<>();
+    private final Map<String, Set<String>> wandObservations = new HashMap<>();
 
     private boolean wandLongWindup;
 
@@ -591,14 +592,11 @@ public class PlayerMobServant extends Summoned
         if (this.equipment.isConfigured()) {
             return;
         }
-        super.populateDefaultEquipmentSlots(random, difficulty);
-        if (!this.equipment.isConfigured()) {
-            this.populateDefaultWeapons(random, difficulty);
-        }
+        this.populateDefaultWeapons(random, difficulty);
     }
 
-    private void applyRingArmorIfMissing(RandomSource random) {
-        this.equipment.applyRingArmorIfMissing(random);
+    public static void invalidateEquipmentTables() {
+        PlayerMobServantEquipment.invalidate();
     }
 
     @Override
@@ -609,7 +607,6 @@ public class PlayerMobServant extends Summoned
         setHealth(getMaxHealth());
         ensureMobName();
         populateDefaultEquipmentSlots(level.getRandom(), difficulty);
-        applyRingArmorIfMissing(level.getRandom());
         initServantSurvival();
         setPersistenceRequired();
         setWandering(false);
@@ -2133,9 +2130,13 @@ public class PlayerMobServant extends Summoned
         if (itemId == null || itemId.isEmpty() || effectIds == null || effectIds.isEmpty()) {
             return;
         }
-        Set<String> merged = new HashSet<>(getWandBuffEffects(itemId));
-        merged.addAll(effectIds);
-        wandBuffEffects.put(itemId, new ArrayList<>(merged));
+        // 仅接受连续两次自然释放都出现的效果。观察数据不决定法术的主要用途。
+        Set<String> previous=wandObservations.put(itemId,Set.copyOf(effectIds));
+        if(previous==null)return;
+        var common=new HashSet<>(previous);
+        common.retainAll(effectIds);
+        if(common.isEmpty())wandBuffEffects.remove(itemId);
+        else wandBuffEffects.put(itemId,List.copyOf(common));
     }
 
     public void setCastingHand(int hand) {
@@ -2215,6 +2216,7 @@ public class PlayerMobServant extends Summoned
                 buffs.put(focusId, list);
             });
             tag.put("WandBuffEffects", buffs);
+            tag.putInt("WandObservationVersion",1);
         }
     }
 
@@ -2222,6 +2224,7 @@ public class PlayerMobServant extends Summoned
         wandFocusCooldowns.clear();
         wandSummonCooldown = 0;
         wandBuffEffects.clear();
+        wandObservations.clear();
         meleeWandMode = tag.getBoolean("MeleeWandMode");
         meleeWandStashed = tag.getBoolean("MeleeWandStashed");
         weakeningInterlude = false;
@@ -2242,7 +2245,8 @@ public class PlayerMobServant extends Summoned
                 effectIds.add(list.getString(i));
             }
             if (!effectIds.isEmpty()) {
-                wandBuffEffects.put(key, effectIds);
+                wandObservations.put(key,Set.copyOf(effectIds));
+                if(tag.getInt("WandObservationVersion")==1)wandBuffEffects.put(key,effectIds);
             }
         }
     }

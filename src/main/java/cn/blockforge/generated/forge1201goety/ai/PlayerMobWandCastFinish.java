@@ -105,11 +105,20 @@ final class PlayerMobWandCastFinish {
             }
             cn.blockforge.generated.goetysupreme.util.SpellArc.face(goal.mob,arc);
         }
-        boolean healInterludeCast = goal.mob.isHealInterlude() && spell != null
-                && "SoulHealSpell".equals(spell.getClass().getSimpleName());
-        boolean weakeningInterludeCast = goal.mob.isWeakeningInterlude() && spell != null
-                && "WeakeningSpell".equals(spell.getClass().getSimpleName());
-        Set<String> before = goal.beneficialEffectIds();
+        var entry=new cn.blockforge.generated.goetysupreme.util.PlayerMobWandCasting.FocusEntry(goal.castingFocus,spell,null,true,-1,goal.castingWand);
+        if(fireResult && (!PlayerMobWandCastBegin.validImpact(goal,entry) || entry.isWeakening() && (!goal.inFocusRadius(entry,goal.mob.getTarget())
+                || !cn.blockforge.generated.goetysupreme.util.PlayerMobWandCasting.debuffNeeded(goal.mob,entry,goal.mob.getTarget())))){
+            goal.interruptCast();goal.state=State.IDLE;return;
+        }
+        boolean ladderHeal=entry.isItem("goety_ladder","soulhealpro_spell_focus");
+        if(fireResult && ladderHeal){
+            if(!goal.healCondition(entry)){goal.interruptCast();goal.state=State.IDLE;return;}
+            goal.castingSneakBranch=!cn.blockforge.generated.goetysupreme.util.PlayerMobWandCasting.selfHealNeeded(goal.mob);
+        }
+        boolean healInterludeCast = goal.mob.isHealInterlude() && entry.isHeal();
+        boolean weakeningInterludeCast = goal.mob.isWeakeningInterlude() && entry.isWeakening();
+        boolean learn=fireResult && entry.isSelfBuff();
+        Set<String> before = learn?goal.beneficialEffectIds():Set.of();
         LivingEntity master = goal.master();
         LivingEntity context = master != null ? master : goal.mob;
         boolean paid = true;
@@ -126,8 +135,9 @@ final class PlayerMobWandCastFinish {
             if (paid) {
                 boolean barricade = "BarricadeSpell".equals(spell.getClass().getSimpleName());
                 boolean sneakBranch = !barricade && goal.castingSneakBranch;
-                boolean prevShift = (barricade || sneakBranch) && goal.mob.isShiftKeyDown();
-                if (barricade) {
+                boolean prevShift = (ladderHeal || barricade || sneakBranch) && goal.mob.isShiftKeyDown();
+                if(ladderHeal){goal.mob.setShiftKeyDown(sneakBranch);}
+                else if (barricade) {
                     goal.mob.setShiftKeyDown(goal.mob.getRandom().nextBoolean());
                 } else if (sneakBranch) {
                     goal.mob.setShiftKeyDown(true);
@@ -149,7 +159,7 @@ final class PlayerMobWandCastFinish {
                         spell.SpellResult(level, goal.mob, goal.castingWand, goal.castingStats);
                     }
                 } finally {
-                    if (barricade || sneakBranch) {
+                    if (ladderHeal || barricade || sneakBranch) {
                         goal.mob.setShiftKeyDown(prevShift);
                     }
                 }
@@ -161,7 +171,7 @@ final class PlayerMobWandCastFinish {
                         SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.7F, 0.6F);
             }
         }
-        if (paid) {
+        if (paid && (fireResult || goal.channelShots>0)) {
             int cooldown = Math.max(0, spell.spellCooldown(context));
             // 晋升之环：冷却归零或减半（照启示录 defaultSpellCooldown 的 Mixin）
             if (cn.blockforge.generated.goetysupreme.spell.PlayerMobHaloSpells.ownerHasHalo(goal.mob)) {
@@ -178,10 +188,10 @@ final class PlayerMobWandCastFinish {
                     GoetySummonFx.playAt(level, goal.mob.getX(), goal.mob.getY(), goal.mob.getZ());
                 }
             }
-            Set<String> gained = new HashSet<>(goal.beneficialEffectIds());
-            gained.removeAll(before);
-            if (!gained.isEmpty() && !goal.castingFocusId.isEmpty()) {
-                goal.mob.rememberWandBuffEffects(goal.castingFocusId, gained);
+            if (learn && !goal.castingFocusId.isEmpty()) {
+                Set<String> gained = new HashSet<>(goal.beneficialEffectIds());
+                gained.removeAll(before);
+                if(!gained.isEmpty())goal.mob.rememberWandBuffEffects(goal.castingFocusId,gained);
             }
         }
         if (!paid || fireResult && spell instanceof com.Polarice3.Goety.common.magic.spells.BulwarkSpell bulwark

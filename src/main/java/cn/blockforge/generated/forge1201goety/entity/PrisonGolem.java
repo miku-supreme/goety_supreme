@@ -160,6 +160,50 @@ public class PrisonGolem extends AbstractGolemServant {
             SynchedEntityData.defineId(PrisonGolem.class, EntityDataSerializers.INT);
     private final java.util.Set<java.util.UUID> detectors = new java.util.HashSet<>();
     private int deployCooldown, deployLeft;
+    private boolean legacyDeployment;
+    private static final EntityDataAccessor<CompoundTag> CIRCLES =
+            SynchedEntityData.defineId(PrisonGolem.class,EntityDataSerializers.COMPOUND_TAG);
+    public static final int WINDUP=cn.blockforge.generated.goetysupreme.util.ExtraSummonWindup.TICKS;
+    public Vec3 circleAt(int due){
+        var data=entityData.get(CIRCLES);
+        String key=Integer.toString(due);
+        if(!data.contains(key))return null;
+        var p=data.getCompound(key);
+        return new Vec3(p.getDouble("x"),p.getDouble("y"),p.getDouble("z"));
+    }
+    boolean overlapsCircle(Vec3 position,float width){
+        for(int due=28;due<=DEPLOY_TICKS;due+=4){
+            Vec3 other=circleAt(due);
+            if(other!=null && position.distanceToSqr(other)<width*width)return true;
+        }
+        return false;
+    }
+    private void updateCircles(ServerLevel server,int elapsed){
+        if(elapsed%4!=0)return;
+        var data=entityData.get(CIRCLES);
+        Vec3 point=circleAt(elapsed);
+        if(elapsed>=28 && deployLeft>0 && detectors.size()<6){
+            // 兼容旧存档在前摇结束前保存的召唤；新阵位不可用时不在别处瞬移出生。
+            if(legacyDeployment && point==null && data.isEmpty())point=PrisonDetector.prepare(server,this);
+            var detector=point==null?null:PrisonDetector.spawn(server,this,point);
+            if(detector!=null){detectors.add(detector.getUUID());--deployLeft;}
+        }
+        int due=elapsed+WINDUP;
+        if(data.contains(Integer.toString(elapsed))){
+            data=data.copy();data.remove(Integer.toString(elapsed));entityData.set(CIRCLES,data);
+        }
+        if(due<28 || due>DEPLOY_TICKS || data.size()>=deployLeft)return;
+        Vec3 next=PrisonDetector.prepare(server,this);
+        if(next==null)return;
+        var pos=new CompoundTag();pos.putDouble("x",next.x);pos.putDouble("y",next.y);pos.putDouble("z",next.z);
+        data=data.copy();data.put(Integer.toString(due),pos);entityData.set(CIRCLES,data);
+    }
+    private void handRay(ServerLevel server,double x,double z){
+        // 原始召唤动画第12刻的双手末端，模型像素转为世界坐标。
+        var offset=new Vec3(x,0,-z).scale(SCALE/16D).yRot(-yBodyRot*Mth.DEG_TO_RAD);
+        ServerParticleUtil.sendGodRay(server,getX()+offset.x,com.Polarice3.Goety.utils.BlockFinder.moveDownToGround(this),
+                getZ()+offset.z,new ColorUtil(deploymentColor()));
+    }
 
     public int prisonAction() { return entityData.get(DATA_ACTION); }
 
@@ -195,20 +239,13 @@ public class PrisonGolem extends AbstractGolemServant {
             entityData.set(DATA_ACTION, action + 1);
         } else if (action > 0) {
             int elapsed = DEPLOY_TICKS - action + 1;
+            if(elapsed==12){handRay(server,-11.42728096,-8.32878761);handRay(server,11.52446407,-8.4089895);}
             if (elapsed == 27) {
-                playSound(ModSounds.GRAVE_MONSTROSITY_SUMMON.get());
                 ServerParticleUtil.windShockwaveParticle(server, new ColorUtil(deploymentColor()),
                         (float)SHOCKWAVE_RADIUS, 0.0F, 12, position().add(0,0.15D,0));
                 com.Polarice3.Goety.common.entities.util.CameraShake.cameraShake(level(),position(),25.0F,0.3F,0,20);
             }
-            // 墓灵巨像：第 27 刻起，每 4 刻放出一个，每只独立检查落点及名额。
-            if (elapsed >= 27 && elapsed % 4 == 0 && deployLeft > 0 && detectors.size() < 6) {
-                PrisonDetector detector = PrisonDetector.spawn(server, this);
-                if (detector != null) {
-                    detectors.add(detector.getUUID());
-                    --deployLeft;
-                }
-            }
+            updateCircles(server,elapsed);
             entityData.set(DATA_ACTION, action - 1);
             if (action == 1) {
                 playSound(ModSounds.GRAVE_MONSTROSITY_SUMMON_END.get());
@@ -219,6 +256,8 @@ public class PrisonGolem extends AbstractGolemServant {
             if (isSummoning() || isAttackAnimating() || isCharging() || deployCooldown > 0
                     || detectors.size() >= 6 || target == null || !target.isAlive() || !canAttack(target)) return;
             deployLeft = Math.min(6 - detectors.size(), 2 + random.nextInt(2));
+            legacyDeployment=false;
+            entityData.set(CIRCLES,new CompoundTag());
             entityData.set(DATA_ACTION, DEPLOY_TICKS);
             playSound(ModSounds.GRAVE_MONSTROSITY_SUMMON_START.get());
         }
@@ -420,6 +459,7 @@ public class PrisonGolem extends AbstractGolemServant {
         this.entityData.define(DATA_VARIANT, VARIANT_RED);
         this.entityData.define(DATA_SUMMON_TICK, 0);
         this.entityData.define(DATA_ACTION, 0);
+        this.entityData.define(CIRCLES,new CompoundTag());
     }
 
     public boolean isPink() {
@@ -533,6 +573,10 @@ public class PrisonGolem extends AbstractGolemServant {
         tag.putInt("DeployCooldown", deployCooldown);
         tag.putInt("PrisonAction", prisonAction());
         tag.putInt("DeployLeft", deployLeft);
+        if(prisonAction()>0){
+            tag.put("DetectorCircles",entityData.get(CIRCLES).copy());
+            if(legacyDeployment)tag.putBoolean("LegacyDeployment",true);
+        }
         ListTag linked = new ListTag();
         for (var id:detectors) linked.add(NbtUtils.createUUID(id));
         tag.put("PrisonDetectors",linked);
@@ -559,6 +603,8 @@ public class PrisonGolem extends AbstractGolemServant {
         deployCooldown = tag.getInt("DeployCooldown");
         entityData.set(DATA_ACTION, Mth.clamp(tag.getInt("PrisonAction"),-WAKE_TICKS,DEPLOY_TICKS));
         deployLeft = Mth.clamp(tag.getInt("DeployLeft"),0,3);
+        legacyDeployment=prisonAction()>0 && (!tag.contains("DetectorCircles") || tag.getBoolean("LegacyDeployment"));
+        entityData.set(CIRCLES,tag.getCompound("DetectorCircles").copy());
         detectors.clear();
         for (var id:tag.getList("PrisonDetectors",11)) detectors.add(NbtUtils.loadUUID(id));
         this.prisonBinds.clear();
@@ -727,13 +773,17 @@ public class PrisonGolem extends AbstractGolemServant {
 
     private boolean tryCaptureDefeatedEnemy(Entity target, float bonus) {
         if (level().isClientSide || !(target instanceof LivingEntity living)) return false;
-        if (!living.isAlive() || living instanceof Player || isAlliedTo(living)) return false;
+        return tryCapture(living,bonus,false);
+    }
+
+    boolean tryCapture(LivingEntity living,float bonus,boolean confirmedKill){
+        if ((!confirmedKill && !living.isAlive()) || living instanceof Player || isAlliedTo(living)) return false;
         if (getTrueOwner() == null) return false;
         BlockPos prison = pickPrisonForCapture(living);
         if (prison == null && GolemServantConfig.PRISON.CONVERT_REQUIRES_PRISON.get()) return false;
         if (living.getMaxHealth() > GolemServantConfig.PRISON.CONVERT_MAX_HEALTH.get()) return false;
         if (isBossLike(living)) return false;
-        if (!wouldDefeat(living, bonus)) return false;
+        if (!confirmedKill && !wouldDefeat(living, bonus)) return false;
         if (random.nextFloat() * 100.0F >= GolemServantConfig.PRISON.CONVERT_CHANCE_PERCENT.get()) return false;
         return capture(living, prison);
     }
