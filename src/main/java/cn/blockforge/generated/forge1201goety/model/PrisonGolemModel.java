@@ -34,21 +34,63 @@ public final class PrisonGolemModel extends AbstractGolemServantModel<PrisonGole
 
     public PrisonGolemModel(ModelPart root) {
         super(root);
+        parts=root.getAllParts().toArray(ModelPart[]::new);
+    }
+
+    final ModelPart[] parts;
+    final org.joml.Vector3f keyframeBuffer=new org.joml.Vector3f();
+    final java.util.Map<String,ModelPart> actionBones=new java.util.HashMap<>();
+    private final java.util.Map<PrisonGolem,Blend> history=new java.util.WeakHashMap<>();
+    // 同 WitherWarlordModel 的四刻全身过渡，缓存数组按实体隔离，同一帧重复绘制不推进。
+    private static final class Blend {
+        int mode;
+        float last=Float.NEGATIVE_INFINITY, start=Float.NEGATIVE_INFINITY;
+        final float[] previous, from;
+        Blend(int n){previous=new float[n*6];from=new float[n*6];}
+    }
+
+    private void blend(PrisonGolem entity,int mode,float age){
+        Blend state=history.computeIfAbsent(entity,key->new Blend(parts.length));
+        if(age<state.last || age-state.last>4)state.start=Float.NEGATIVE_INFINITY;
+        else if(state.mode!=mode){
+            System.arraycopy(state.previous,0,state.from,0,state.previous.length);
+            state.start=age;
+        }
+        float t=Math.min(1,(age-state.start)/4F);
+        t=t*t*(3-2*t);
+        float[] f=state.from,p=state.previous;
+        int i=0;
+        for(var part:parts){
+            if(t<1){
+                part.x=f[i]+(part.x-f[i])*t;part.y=f[i+1]+(part.y-f[i+1])*t;part.z=f[i+2]+(part.z-f[i+2])*t;
+                part.xRot=angle(f[i+3],part.xRot,t);part.yRot=angle(f[i+4],part.yRot,t);part.zRot=angle(f[i+5],part.zRot,t);
+            }
+            p[i++]=part.x;p[i++]=part.y;p[i++]=part.z;p[i++]=part.xRot;p[i++]=part.yRot;p[i++]=part.zRot;
+        }
+        state.mode=mode;state.last=age;
+    }
+    private static float angle(float from,float to,float fraction){
+        return from+net.minecraft.util.Mth.wrapDegrees((to-from)*net.minecraft.util.Mth.RAD_TO_DEG)*net.minecraft.util.Mth.DEG_TO_RAD*fraction;
     }
 
     @Override public void setupAnim(PrisonGolem entity, float swing, float amount, float age, float yaw, float pitch) {
         int action = entity.prisonAction();
-        float partial = net.minecraft.util.Mth.frac(age);
+        int mode;
         if (action < 0) {
-            PrisonActions.apply(this, PrisonActions.WAKE, (PrisonGolem.WAKE_TICKS + action + partial) / 20F);
+            mode=-1;
+            PrisonActions.apply(this, PrisonActions.WAKE, entity.actionAge(age)/20F);
         } else if (action > 0) {
-            PrisonActions.apply(this, PrisonActions.DEPLOY, (PrisonGolem.DEPLOY_TICKS - action + partial) / 20F);
+            mode=1;
+            PrisonActions.apply(this, PrisonActions.DEPLOY, entity.actionAge(age)/20F);
         } else if (entity.isCharging() && !entity.isAttackAnimating()) {
+            mode=2;
             float phase = net.minecraft.util.Mth.frac(swing / (2F * (float)Math.PI));
             PrisonActions.apply(this, PrisonActions.CHARGE, phase * CHARGE_LENGTH / 20F);
         } else {
+            mode=entity.isAttackAnimating()?3+entity.getAttackAnimation():0;
             super.setupAnim(entity,swing,amount,age,yaw,pitch);
         }
+        blend(entity,mode,age);
     }
 
     public static LayerDefinition createBodyLayer() {
@@ -199,7 +241,12 @@ public final class PrisonGolemModel extends AbstractGolemServantModel<PrisonGole
     }
 
     /** 原动画「走路」，1.0 秒 = 20 tick，loop=True。 */
-    public GolemClip walkClip() {
+    public GolemClip walkClip() { return Cycles.WALK; }
+    private static final class Cycles {
+        // 轨道采样只写目标 ModelPart，不能每帧重建全部关键帧并重新合并时间点。
+        static final GolemClip WALK=makeWalk(), CHARGE=makeCharge(), SWEEP=makeSweep(), SMASH=makeSmash();
+    }
+    private static GolemClip makeWalk() {
         GolemClip clip = new GolemClip(20);
         rotOff(clip, "head",
                 frames(0F, 0F, 5F, 0F, 10F, 0F, -7.5F, 0F, 20F, 0F, 5F, 0F),
@@ -223,7 +270,8 @@ public final class PrisonGolemModel extends AbstractGolemServantModel<PrisonGole
     }
 
     /** 原动画「冲锋」，0.75 秒 = 15 tick，loop=True。 */
-    public GolemClip chargeClip() {
+    public GolemClip chargeClip() { return Cycles.CHARGE; }
+    private static GolemClip makeCharge() {
         GolemClip clip = new GolemClip(15);
         rotOff(clip, "head",
                 frames(0F, -5F, 0F, 0F, 4.166F, -11.3701F, 4.912F, -0.9349F, 7.5F, -5F, 0F, 0F, 11.666F, -11.3701F, -4.912F, 0.9349F, 15F, -5F, 0F, 0F),
@@ -247,7 +295,8 @@ public final class PrisonGolemModel extends AbstractGolemServantModel<PrisonGole
     }
 
     /** 原动画「横扫攻击」，1.25 秒 = 25 tick，loop=False。 */
-    public GolemClip sweepClip() {
+    public GolemClip sweepClip() { return Cycles.SWEEP; }
+    private static GolemClip makeSweep() {
         GolemClip clip = new GolemClip(25);
         rotOff(clip, "head",
                 frames(0F, 0F, 0F, 0F, 6.666F, 24.2296F, -5.9045F, 4.231F, 10F, 20.2486F, -16.1712F, 2.9161F, 12.5F, -5.4437F, -6.7654F, 6.3858F, 19.166F, 3.9458F, -26.4317F, 2.8828F, 25F, 0F, 0F, 0F),
@@ -271,7 +320,8 @@ public final class PrisonGolemModel extends AbstractGolemServantModel<PrisonGole
     }
 
     /** 原动画「下砸攻击」，1.8333 秒 = 37 tick，loop=False。 */
-    public GolemClip smashClip() {
+    public GolemClip smashClip() { return Cycles.SMASH; }
+    private static GolemClip makeSmash() {
         GolemClip clip = new GolemClip(37);
         rotOff(clip, "head",
                 frames(0F, 0F, 0F, 0F, 5F, -2.5F, 0F, 0F, 15F, -12.5F, 0F, 0F, 18.334F, -25F, 0F, 0F, 20F, -30F, 0F, 0F, 21.666F, 32.5F, 0F, 0F, 25F, 20F, 0F, 0F, 30F, -2.5F, 0F, 0F, 36.666F, 0F, 0F, 0F),

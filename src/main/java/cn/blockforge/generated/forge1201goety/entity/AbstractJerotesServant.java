@@ -88,7 +88,11 @@ import cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper;
 import cn.blockforge.generated.goetysupreme.entity.SnowGolemServant;
 
 public abstract class AbstractJerotesServant extends Summoned implements IServant, OwnableEntity,
-        cn.blockforge.generated.goetysupreme.data.SerponRelations.SummonTrust {
+        cn.blockforge.generated.goetysupreme.data.SerponRelations.SummonTrust, MeleePathPolicy {
+
+    @Override public boolean supremeHoldMelee() {
+        return isCasting() || (isStaying() && !(getControllingPassenger() instanceof Player));
+    }
 
     public static final int JEROTES_SERVANT_LIFESPAN_TICKS = 60 * 20;
 
@@ -662,10 +666,7 @@ public abstract class AbstractJerotesServant extends Summoned implements IServan
         }
         updateCommand();
         updateGuardPosition();
-        if (isStaying() && !(getControllingPassenger() instanceof Player)) {
-            getNavigation().stop();
-        }
-        if (isCasting()) {
+        if (supremeHoldMelee() && getNavigation().getPath()!=null) {
             getNavigation().stop();
         }
         ServantTeleportHelper.tick(this);

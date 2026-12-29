@@ -28,21 +28,23 @@ final class LaserScatter {
     private int next;
     private long emitted=Long.MIN_VALUE;
     private Vec3 side;
+    private boolean fullWidth;
     LaserScatter(UUID id,boolean green){
         this(id,green?0xCFFF85:0xCAAFFF,green?0x8AFA36:0x8655FF);
+        fullWidth=green;
     }
     LaserScatter(UUID id,int bright,int mid){
         rng=new SplittableRandom(id.getMostSignificantBits()^id.getLeastSignificantBits());
         this.bright=bright;
         this.mid=mid;
     }
-    private static final class Mote {
+    private final class Mote {
         double born,life,along,cos,sin,speed,drift,size,x,y,z,dx,dy,dz;
         int sprite,color;
         boolean attached;
         void anchor(Vec3 start,Vec3 axis,Vec3 side,Vec3 up,double length,float strength){
             double at=along*length;
-            double radius=0.34*BeamSockets.scale(at)*strength;
+            double radius=0.34*BeamSockets.spread(at,length,fullWidth)*strength;
             double rx=side.x*cos+up.x*sin,ry=side.y*cos+up.y*sin,rz=side.z*cos+up.z*sin;
             x=start.x+axis.x*at+rx*radius;
             y=start.y+axis.y*at+ry*radius;
@@ -102,7 +104,7 @@ final class LaserScatter {
             if(face!=null){
                 // 接触点仅保留贴近光束宽度的柔光，不能按首次接触次数放大白色星片。
                 float glow=strength*LaserEnvelope.smooth((time-contact)/LaserEnvelope.IN);
-                double size=0.34*BeamSockets.scale(length)*LaserEnvelope.core(glow);
+                double size=0.34*BeamSockets.spread(length,length,fullWidth)*LaserEnvelope.core(glow);
                 batch.sprite(end.x,end.y,end.z,size*2,mid,glow,HALO);
                 batch.sprite(end.x,end.y,end.z,size,bright,glow,HALO);
             }

@@ -120,6 +120,9 @@
       "goety_supreme:prison_golem/hurt4"
     ]
   },
+  "detector_laser": {
+    "sounds": ["goety_supreme:prison_golem/detector_laser"]
+  },
   "prison_golem_step": {
     "subtitle": "subtitle.goety_supreme.prison_golem_step",
     "sounds": [

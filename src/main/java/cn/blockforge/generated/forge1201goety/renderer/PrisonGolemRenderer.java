@@ -41,6 +41,39 @@ public final class PrisonGolemRenderer extends MobRenderer<PrisonGolem, PrisonGo
         // 所以发光掩膜照用原来的那两张（用户 2026-11-24）。
         this.addLayer(new EntityEmissiveMaskLayer<>(this,
                 entity -> entity.isPink() ? PINK_GLOW : RED_GLOW));
+        this.addLayer(new DeploymentLayer());
+    }
+
+    private final class DeploymentLayer extends RenderLayer<PrisonGolem,PrisonGolemModel> {
+        private final java.util.Map<PrisonGolem,Integer> last=new java.util.WeakHashMap<>();
+        DeploymentLayer(){super(PrisonGolemRenderer.this);}
+        @Override public void render(PoseStack ps, MultiBufferSource buffers,int light,PrisonGolem mob,
+                float swing,float amount,float partial,float age,float yaw,float pitch){
+            if(mob.prisonAction()<=0 || mob.isInvisible())return;
+            float t=mob.actionAge(age);
+            float glow=t<27?LaserEnvelope.smooth(t/27):LaserEnvelope.closing(t-27);
+            if(glow>0)getParentModel().renderToBuffer(ps,buffers.getBuffer(RenderType.eyes(mob.isPink()?PINK_GLOW:RED_GLOW)),
+                    net.minecraft.client.renderer.LightTexture.FULL_BRIGHT,OverlayTexture.NO_OVERLAY,glow,glow,glow,glow);
+            if(t>=27 || last.getOrDefault(mob,-1)==mob.tickCount || net.minecraft.client.Minecraft.getInstance().isPaused())return;
+            last.put(mob,mob.tickCount);
+            var model=getParentModel();
+            ps.pushPose();model.root.translateAndRotate(ps);model.upperBody.translateAndRotate(ps);
+            hand(ps,mob,model.rightArm,-2);hand(ps,mob,model.leftArm,2);
+            ps.popPose();
+        }
+        private void hand(PoseStack ps, PrisonGolem mob,net.minecraft.client.model.geom.ModelPart arm,int x){
+            // 手臂长 30 像素，按已混合的上身和双臂姿态取实际末端，避免镜头帧数影响粒子数。
+            ps.pushPose();arm.translateAndRotate(ps);ps.translate(x/16D,27.5/16D,0);
+            var matrix=ps.last().pose();
+            var camera=net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera();
+            var point=new org.joml.Vector3f(-matrix.m30(),matrix.m31(),-matrix.m32());
+            camera.rotation().transform(point);ps.popPose();
+            var tip=camera.getPosition().add(point.x,point.y,point.z);
+            if(tip.distanceToSqr(mob.position())>4*mob.getBbHeight()*mob.getBbHeight())return;
+            var fx=new com.Polarice3.Goety.client.particles.GatherTrailParticleOption(
+                    new com.Polarice3.Goety.utils.ColorUtil(mob.deploymentColor()),tip);
+            mob.level().addParticle(fx,mob.getRandomX(1.5),mob.getRandomY(),mob.getRandomZ(1.5),0,0,0);
+        }
     }
 
     @Override

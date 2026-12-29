@@ -21,7 +21,9 @@ import net.minecraft.world.level.Level;
 import cn.blockforge.generated.goetysupreme.ai.CommandPositionGoal;
 import cn.blockforge.generated.goetysupreme.entity.AbstractMutantServant;
 
-public abstract class AbstractMutantServant extends Summoned implements IServant, net.minecraft.world.entity.OwnableEntity {
+public abstract class AbstractMutantServant extends Summoned implements IServant, net.minecraft.world.entity.OwnableEntity, MeleePathPolicy {
+
+    @Override public boolean supremeHoldMelee() { return isStaying(); }
 
     public static final EntityDataAccessor<Byte> SERVANT_FLAGS =
             SynchedEntityData.defineId(AbstractMutantServant.class, EntityDataSerializers.BYTE);

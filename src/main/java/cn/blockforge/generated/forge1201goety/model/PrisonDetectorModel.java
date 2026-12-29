@@ -29,7 +29,6 @@ public final class PrisonDetectorModel extends HierarchicalModel<PrisonDetector>
     }
     @Override public void setupAnim(PrisonDetector entity,float swing,float amount,float age,float yaw,float pitch){
         head.yRot=yaw*Mth.DEG_TO_RAD;head.xRot=pitch*Mth.DEG_TO_RAD;
-        // 不洁圣冠 halo1 的角速度；探测器的环平放，绕自身 Y 轴旋转。
-        ring.yRot=age*0.01F;
+        ring.yRot=entity.ringRotation(net.minecraft.util.Mth.frac(age));
     }
 }

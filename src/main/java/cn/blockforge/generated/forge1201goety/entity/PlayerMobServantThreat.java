@@ -51,14 +51,11 @@ final class PlayerMobServantThreat {
     }
 
     public boolean isHostileTowardServant(LivingEntity entity) {
-        if (entity == null || entity == mob || !entity.isAlive()
-                || !this.isValidCombatTargetForGoal(entity)) {
-            return false;
-        }
-        if (entity instanceof Mob mobEntity && mobEntity.getTarget() == mob) {
-            return true;
-        }
-        return entity instanceof NeutralMob neutral && neutral.isAngryAt(mob);
+        if (entity == null || entity == mob || !entity.isAlive()) return false;
+        // 只有攻击自己或正对自己愤怒的单位才需解析主人及阵营。
+        return ((entity instanceof Mob attacker && attacker.getTarget()==mob)
+                || (entity instanceof NeutralMob neutral && neutral.isAngryAt(mob)))
+                && isValidCombatTargetForGoal(entity);
     }
 
     public List<LivingEntity> nearbyAttackers(double radius) {
@@ -91,7 +88,10 @@ final class PlayerMobServantThreat {
     public LivingEntity nearestThreat(@Nullable LivingEntity target, double radius) {
         LivingEntity nearest = target != null && target.isAlive() ? target : null;
         double best = nearest == null ? Double.MAX_VALUE : mob.distanceTo(nearest);
-        for (LivingEntity attacker : this.nearbyAttackers(radius)) {
+        // 使用本刻已排序的全量缓存并就地过滤，避免每个施法分支另建列表。
+        double limit=radius*radius;
+        for (LivingEntity attacker : this.nearbyAttackers(ATTACKER_SCAN_RADIUS)) {
+            if (radius<ATTACKER_SCAN_RADIUS && mob.distanceToSqr(attacker)>limit) continue;
             double distance = mob.distanceTo(attacker);
             if (distance < best) {
                 best = distance;

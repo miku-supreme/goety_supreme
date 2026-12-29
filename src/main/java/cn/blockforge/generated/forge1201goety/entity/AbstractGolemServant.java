@@ -79,7 +79,9 @@ import cn.blockforge.generated.goetysupreme.compat.ServantTeleportHelper;
 import cn.blockforge.generated.goetysupreme.renderer.SnowGolemClips;
 import cn.blockforge.generated.goetysupreme.entity.SnowGolemServant;
 
-public abstract class AbstractGolemServant extends Summoned implements IServant, OwnableEntity, com.Polarice3.Goety.api.entities.IGolem {
+public abstract class AbstractGolemServant extends Summoned implements IServant, OwnableEntity, com.Polarice3.Goety.api.entities.IGolem, MeleePathPolicy {
+
+    @Override public boolean supremeHoldMelee() { return isStaying(); }
 
     private static final int WANDERING_FLAG = 1;
     private static final int STAYING_FLAG = 2;

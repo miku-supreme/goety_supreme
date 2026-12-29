@@ -22,6 +22,11 @@ public final class PrisonDetector extends SummonedFlying {
     private static final EntityDataAccessor<Boolean> PINK=SynchedEntityData.defineId(PrisonDetector.class,EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> LOCK=SynchedEntityData.defineId(PrisonDetector.class,EntityDataSerializers.INT);
     private static final EntityDataAccessor<Long> SHOT=SynchedEntityData.defineId(PrisonDetector.class,EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Long> BIRTH=SynchedEntityData.defineId(PrisonDetector.class,EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<net.minecraft.core.BlockPos> CIRCLE=SynchedEntityData.defineId(PrisonDetector.class,EntityDataSerializers.BLOCK_POS);
+    private static final EntityDataAccessor<Vector3f> FRACTION=SynchedEntityData.defineId(PrisonDetector.class,EntityDataSerializers.VECTOR3);
+    public long birth(){return entityData.get(BIRTH);}
+    public Vec3 circleCenter(){return Vec3.atLowerCornerOf(entityData.get(CIRCLE)).add(new Vec3(entityData.get(FRACTION)));}
     private static final EntityDataAccessor<Integer> FACE=SynchedEntityData.defineId(PrisonDetector.class,EntityDataSerializers.INT);
     private static final EntityDataAccessor<Vector3f> RAY=SynchedEntityData.defineId(PrisonDetector.class,EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<Vector3f> OFFSET=SynchedEntityData.defineId(PrisonDetector.class,EntityDataSerializers.VECTOR3);
@@ -29,6 +34,16 @@ public final class PrisonDetector extends SummonedFlying {
     private UUID parent;
     private int aimTicks, rest;
     private boolean notified;
+    // 只在客户端累加。每个实体独立保留相位，状态变化只影响角速度。
+    private float ringAngle, ringSpeed=0.10F, ringStep;
+    public float ringRotation(float partial) { return ringAngle+partial*ringStep; }
+    private void advanceRing() {
+        long elapsed=level().getGameTime()-shot();
+        float wanted=shot()>=0 && elapsed>=0 && elapsed<15 ? 0.30F : lock()>=0 ? 0.20F : 0.10F;
+        ringAngle=(ringAngle+ringStep)%(float)(Math.PI*2);
+        ringSpeed=net.minecraft.util.Mth.approach(ringSpeed,wanted,0.10F/5F);
+        ringStep=ringSpeed;
+    }
 
     public PrisonDetector(EntityType<? extends PrisonDetector> type, Level level) {
         super(type,level);
@@ -46,10 +61,21 @@ public final class PrisonDetector extends SummonedFlying {
         entityData.define(RAY,new Vector3f());entityData.define(OFFSET,new Vector3f());
         entityData.define(BASE,net.minecraft.core.BlockPos.ZERO);
         entityData.define(FACE,-1);
+        entityData.define(BIRTH,-1L);
+        entityData.define(CIRCLE,net.minecraft.core.BlockPos.ZERO);
+        entityData.define(FRACTION,new Vector3f());
     }
     @Override protected void registerGoals() {
         super.registerGoals();
-        goalSelector.addGoal(5,new FloatAroundGoal<>(this,8F,4,0.25));
+        net.minecraft.world.entity.ai.goal.Goal cruise=new FloatAroundGoal<>(this,8F,4,0.25);
+        goalSelector.addGoal(5,new net.minecraft.world.entity.ai.goal.Goal() {
+            { setFlags(cruise.getFlags()); }
+            @Override public boolean canUse() {
+                return PrisonDetector.this.getTarget()==null && cruise.canUse();
+            }
+            @Override public boolean canContinueToUse(){return cruise.canContinueToUse();}
+            @Override public void start(){cruise.start();}
+        });
     }
     @Override public void followGoal() {} // 与迷你恶魂相同，由 FloatAroundGoal 跟随，不走地面寻路。
     @Override public void targetSelectGoal() {
@@ -62,6 +88,9 @@ public final class PrisonDetector extends SummonedFlying {
     }
     @Override protected float getStandingEyeHeight(Pose pose, EntityDimensions size) { return 6F/16F; }
     public boolean pink(){return entityData.get(PINK);}
+    // 两种机体发光纹理的亮色、深色，服务端出场粒子与客户端光束共用。
+    public int energyColor(){return pink()?0xFF0DF6:0xFF0006;}
+    public int rimColor(){return pink()?0xAD05A7:0xCC0106;}
     public int lock(){return entityData.get(LOCK);}
     public long shot(){return entityData.get(SHOT);}
     public Vec3 ray(){return new Vec3(entityData.get(RAY));}
@@ -81,10 +110,22 @@ public final class PrisonDetector extends SummonedFlying {
             d.moveTo(point.x,point.y,point.z,golem.getYRot(),0);
             if(!world.hasChunkAt(d.blockPosition()) || !world.noCollision(d) || !golem.hasLineOfSight(d))continue;
             d.parent=golem.getUUID();d.setTrueOwner(golem);d.setPersistenceRequired();
+            d.entityData.set(PINK,golem.isPink());
+            d.setPlaySummonParticles(false);
             d.finalizeSpawn(world,world.getCurrentDifficultyAt(d.blockPosition()),MobSpawnType.MOB_SUMMONED,null,null);
-            d.entityData.set(PINK,golem.isPink());d.setFollowing();
+            d.setFollowing();
             if (d.valid(golem,golem.getTarget())) d.setTarget(golem.getTarget());
-            return world.addFreshEntity(d)?d:null;
+            // 锁定实际生成点，仅绘制出生法阵，不再由第二个实体重复召唤或占用名额。
+            d.entityData.set(CIRCLE,d.blockPosition());
+            d.entityData.set(FRACTION,d.position().subtract(Vec3.atLowerCornerOf(d.blockPosition())).toVector3f());
+            d.entityData.set(BIRTH,world.getGameTime());
+            if(!world.addFreshEntity(d))return null;
+            // 复用 Goety 召唤粒子的数量区间与散布范围，整批只发送一次。
+            var dust=new net.minecraft.core.particles.DustParticleOptions(Vec3.fromRGB24(d.energyColor()).toVector3f(),1F);
+            double spread=d.getBbWidth()*1.5D;
+            world.sendParticles(dust,d.getX(),d.getY(0.5),d.getZ(),10+world.getRandom().nextInt(10),
+                    spread,d.getBbHeight()*0.5,spread,0);
+            return d;
         }
         return null;
     }
@@ -100,6 +141,7 @@ public final class PrisonDetector extends SummonedFlying {
     private void unlock(){aimTicks=0;if(lock()!=-1)entityData.set(LOCK,-1);}
     @Override public void tick() {
         super.tick();
+        if (level().isClientSide) advanceRing();
         if (!(level() instanceof ServerLevel server) || !isAlive())return;
         if (rest>0)--rest;
         PrisonGolem golem=parent!=null && server.getEntity(parent) instanceof PrisonGolem owner?owner:null;
@@ -130,6 +172,7 @@ public final class PrisonDetector extends SummonedFlying {
         entityData.set(OFFSET,eye.subtract(Vec3.atLowerCornerOf(blockPosition())).toVector3f());
         entityData.set(RAY,end.subtract(eye).toVector3f());
         entityData.set(SHOT,server.getGameTime());
+        playSound(cn.blockforge.generated.goetysupreme.GeneratedMod.DETECTOR_LASER.get(),1F,1F);
         unlock();rest=INTERVAL;
         for(LivingEntity hit:server.getEntitiesOfClass(LivingEntity.class,new AABB(eye,end))) {
             if(!valid(golem,hit))continue;
@@ -158,8 +201,20 @@ public final class PrisonDetector extends SummonedFlying {
         entityData.set(PINK,tag.getBoolean("DetectorPink"));rest=tag.getInt("LaserRest");
     }
     private static final class DetectorFlight extends MoveControl {
-        DetectorFlight(PrisonDetector detector){super(detector);}
+        private final PrisonDetector detector;
+        private int enemyId=-1;
+        private Vec3 drift;
+        private boolean retreating;
+        DetectorFlight(PrisonDetector detector){super(detector);this.detector=detector;}
         @Override public void tick(){
+            LivingEntity enemy=detector.getTarget();
+            if(enemy!=null && enemy.isAlive() && !detector.isCommanded() && !detector.isStaying()) {
+                // 不沿用 FloatAroundGoal 的敌人头顶落点；无目标时仍走原版巡航。
+                operation=Operation.WAIT;
+                combat(enemy);
+                return;
+            }
+            drift=null;enemyId=-1;retreating=false;
             if(operation!=Operation.MOVE_TO)return;
             Vec3 delta=new Vec3(wantedX,wantedY,wantedZ).subtract(mob.position());
             if(delta.length()<mob.getBoundingBox().getSize() || mob.horizontalCollision || mob.verticalCollision){
@@ -173,6 +228,30 @@ public final class PrisonDetector extends SummonedFlying {
                 mob.setYRot((float)Math.toDegrees(Math.atan2(-motion.x,motion.z)));
                 mob.setYBodyRot(mob.getYRot());mob.setYHeadRot(mob.getYRot());
             }
+        }
+
+        private void combat(LivingEntity enemy) {
+            Vec3 here=mob.getBoundingBox().getCenter();
+            AABB box=enemy.getBoundingBox().inflate(mob.getBbWidth()/2,mob.getBbHeight()/2,mob.getBbWidth()/2);
+            Vec3 away=DetectorDrift.outward(here,box);
+            double gap=away.length();
+            if(gap==0)away=here.subtract(box.getCenter());
+            if(away.lengthSqr()<1.0E-8)away=new Vec3(0,1,0);
+            away=away.normalize();
+            Vec3 velocity=mob.getDeltaMovement();
+            boolean blocked=mob.horizontalCollision || mob.verticalCollision;
+            boolean retreat=gap<10;
+            if(enemyId!=enemy.getId() || retreating!=retreat || drift==null || blocked
+                    || drift.distanceToSqr(here)<1 || !DetectorDrift.safe(here,drift,away,gap)) {
+                enemyId=enemy.getId();retreating=retreat;
+                var rng=mob.getRandom();
+                drift=DetectorDrift.pick(here,away,gap,rng.nextDouble(),rng.nextDouble(),rng.nextDouble());
+            }
+            Vec3 heading=drift.subtract(here).normalize();
+            // 只抵消逼近方向的惯性，不清零横向或上下漂移。过近时直接沿最近表面撤出。
+            if(gap<6 && !blocked)heading=away;
+            if(blocked)velocity=velocity.scale(0.5);
+            mob.setDeltaMovement(DetectorDrift.steer(velocity,heading,away,gap));
         }
     }
 }

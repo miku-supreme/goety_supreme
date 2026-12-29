@@ -8,6 +8,7 @@ import com.Polarice3.Goety.api.entities.ally.IServant;
 import com.Polarice3.Goety.client.particles.SmashParticleOption;
 import com.Polarice3.Goety.common.entities.ally.Summoned;
 import com.Polarice3.Goety.utils.ColorUtil;
+import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.ModDamageSource;
 import com.Polarice3.Goety.utils.ServerParticleUtil;
 import net.minecraft.core.BlockPos;
@@ -194,6 +195,12 @@ public class PrisonGolem extends AbstractGolemServant {
             entityData.set(DATA_ACTION, action + 1);
         } else if (action > 0) {
             int elapsed = DEPLOY_TICKS - action + 1;
+            if (elapsed == 27) {
+                playSound(ModSounds.GRAVE_MONSTROSITY_SUMMON.get());
+                ServerParticleUtil.windShockwaveParticle(server, new ColorUtil(deploymentColor()),
+                        (float)SHOCKWAVE_RADIUS, 0.0F, 12, position().add(0,0.15D,0));
+                com.Polarice3.Goety.common.entities.util.CameraShake.cameraShake(level(),position(),25.0F,0.3F,0,20);
+            }
             // 墓灵巨像：第 27 刻起，每 4 刻放出一个，每只独立检查落点及名额。
             if (elapsed >= 27 && elapsed % 4 == 0 && deployLeft > 0 && detectors.size() < 6) {
                 PrisonDetector detector = PrisonDetector.spawn(server, this);
@@ -203,16 +210,36 @@ public class PrisonGolem extends AbstractGolemServant {
                 }
             }
             entityData.set(DATA_ACTION, action - 1);
-            if (action == 1) { deployCooldown = 15 * 20; deployLeft = 0; }
+            if (action == 1) {
+                playSound(ModSounds.GRAVE_MONSTROSITY_SUMMON_END.get());
+                deployCooldown = 15 * 20; deployLeft = 0;
+            }
         } else {
             var target = getTarget();
             if (isSummoning() || isAttackAnimating() || isCharging() || deployCooldown > 0
                     || detectors.size() >= 6 || target == null || !target.isAlive() || !canAttack(target)) return;
             deployLeft = Math.min(6 - detectors.size(), 2 + random.nextInt(2));
             entityData.set(DATA_ACTION, DEPLOY_TICKS);
+            playSound(ModSounds.GRAVE_MONSTROSITY_SUMMON_START.get());
         }
         getNavigation().stop();
         setDeltaMovement(0, getDeltaMovement().y, 0);
+    }
+
+    public int deploymentColor(){return isPink()?0xFF0DF6:0xFF0006;}
+
+    // 只由客户端推进表现时钟；首次跟踪按同步余量定位，后续不让重复包把局部时间拉回去。
+    private int visualMode, visualStart;
+    public float actionAge(float age) { return Math.max(0, age-visualStart); }
+    @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (key==DATA_ACTION && level().isClientSide) {
+            int remaining=prisonAction(), mode=Integer.signum(remaining);
+            if(mode!=visualMode){
+                visualMode=mode;
+                visualStart=tickCount-(mode<0?WAKE_TICKS+remaining:DEPLOY_TICKS-remaining);
+            }
+        }
     }
 
     private final List<PrisonBind> prisonBinds = new ArrayList<>();

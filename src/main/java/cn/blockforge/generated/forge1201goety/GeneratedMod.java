@@ -409,6 +409,8 @@ public final class GeneratedMod {
     public static final RegistryObject<SoundEvent> PRISON_GOLEM_HURT = SOUNDS.register("prison_golem_hurt",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MOD_ID, "prison_golem_hurt")));
 
+    public static final RegistryObject<SoundEvent> DETECTOR_LASER = SOUNDS.register("detector_laser",
+            () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MOD_ID, "detector_laser")));
     public static final RegistryObject<SoundEvent> PRISON_GOLEM_STEP = SOUNDS.register("prison_golem_step",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MOD_ID, "prison_golem_step")));
 

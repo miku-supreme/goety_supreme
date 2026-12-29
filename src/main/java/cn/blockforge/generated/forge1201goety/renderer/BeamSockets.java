@@ -67,10 +67,10 @@ public final class BeamSockets {
                 float scroll=(age+(float)tail)*0.45F;
                 // 沿腐化射线的横截面分三层。亮芯使用白底纹理，不让绿色纹理反复乘色。
                 var inner=buffers.getBuffer(RenderType.eyes(WHITE));
-                tube(ps.last(),inner,length,0.11F*core,-scroll,green?0xCFFF85:0x8C8CFF,0.9F,core);
+                tube(ps.last(),inner,length,0.11F*core,-scroll,green?0xCFFF85:0x8C8CFF,0.9F,core,green);
                 var out=buffers.getBuffer(RenderType.eyes(texture));
-                tube(ps.last(),out,length,0.2F*amount,scroll*0.5F,green?0xFFFFFF:0x3359FF,0.8F,amount);
-                tube(ps.last(),out,length,0.34F*outer,scroll,green?0x8AFA36:0x8C1AFF,0.5F,outer);
+                tube(ps.last(),out,length,0.2F*amount,scroll*0.5F,green?0xFFFFFF:0x3359FF,0.8F,amount,green);
+                tube(ps.last(),out,length,0.34F*outer,scroll,green?0x8AFA36:0x8C1AFF,0.5F,outer,green);
                 ps.popPose();
             }
             scatter.draw(ps,buffers,camera,start,axis,length,normal,time,contact,amount,stopped>=0);
@@ -157,15 +157,15 @@ public final class BeamSockets {
     private static final ResourceLocation WHITE=ResourceLocation.fromNamespaceAndPath(GeneratedMod.MOD_ID,"textures/entity/green_smith_laser_beam.png");
     static final double NECK=1.8;
     static double scale(double z){return 1-(1-0.11/0.34)*Math.max(0,1-z/NECK);}
-    static double spread(double z,double length,boolean green){return scale(z);}
-    private static void tube(PoseStack.Pose pose,VertexConsumer out,double length,float w,float scroll,int color,float alpha,float intensity){
+    static double spread(double z,double length,boolean green){return green?1:scale(z);}
+    private static void tube(PoseStack.Pose pose,VertexConsumer out,double length,float w,float scroll,int color,float alpha,float intensity,boolean green){
         int red=(int)((color>>16&255)*intensity),g=(int)((color>>8&255)*intensity),b=(int)((color&255)*intensity);
         for(double z=0;z<length;) {
-            double end=z==0?Math.min(length,NECK):length;
+            double end=!green && z==0?Math.min(length,NECK):length;
             for(int i=0;i<4;i++)for(int j=0;j<8;j++) {
                 int k=j<4?j:7-j;
                 int corner=(i+((k==1||k==2)?1:0))%4;
-                double d=k<2?z:end;float half=(float)(w*scale(d));
+                double d=k<2?z:end;float half=(float)(w*spread(d,length,green));
                 out.vertex(pose.pose(),corner==0||corner==3?-half:half,corner<2?-half:half,(float)d)
                         .color(red,g,b,(int)(255*alpha*intensity))
                         .uv(k==1||k==2?1:0,scroll+(float)(d/1.5)).overlayCoords(OverlayTexture.NO_OVERLAY)

@@ -8,8 +8,8 @@ import org.joml.Vector3f;
 final class PrisonActions {
     record Track(String bone, AnimationChannel channel) {}
     static void apply(PrisonGolemModel model, Track[] tracks, float seconds) {
-        Vector3f temp=new Vector3f();
-        model.root.getAllParts().forEach(net.minecraft.client.model.geom.ModelPart::resetPose);
+        Vector3f temp=model.keyframeBuffer;
+        for(var part:model.parts)part.resetPose();
         for (Track track:tracks) {
             Keyframe[] frames=track.channel.keyframes();
             int to=0;
@@ -17,7 +17,9 @@ final class PrisonActions {
             int from=Math.max(0,to-1);
             float t=to==from?0:Mth.clamp((seconds-frames[from].timestamp())/(frames[to].timestamp()-frames[from].timestamp()),0,1);
             frames[to].interpolation().apply(temp,t,frames,from,to,1.0F);
-            track.channel.target().apply(model.resolveBone(track.bone),temp);
+            var part=model.actionBones.get(track.bone);
+            if(part==null){part=model.resolveBone(track.bone);model.actionBones.put(track.bone,part);}
+            track.channel.target().apply(part,temp);
         }
     }
 
