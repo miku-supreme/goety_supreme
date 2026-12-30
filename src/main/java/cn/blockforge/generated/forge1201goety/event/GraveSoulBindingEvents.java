@@ -165,18 +165,28 @@ public final class GraveSoulBindingEvents {
     @SubscribeEvent
     public static void onEntityJoin(EntityJoinLevelEvent event) {
         if (!(event.getEntity() instanceof LivingEntity haunt)
-                || !hasKey(ForgeRegistries.ENTITY_TYPES.getKey(haunt.getType()), "goety:haunt")
                 || !(haunt.level() instanceof ServerLevel server)) {
             return;
         }
+        var id=ForgeRegistries.ENTITY_TYPES.getKey(haunt.getType());
+        boolean original=hasKey(id,"goety:haunt"),cube=hasKey(id,"goety:grave_cube");
+        if(!original && !cube && !hasKey(id,"goetyominous:necro_haunt"))return;
         Entity owner = haunt instanceof IOwned owned ? owned.getTrueOwner() : null;
+        if(cube && owner instanceof LivingEntity host && colossus(host) && !event.loadedFromDisk()){
+            var roster=cn.blockforge.generated.goetysupreme.data.GraveCubeRoster.get(server);
+            if(roster.count(host.getUUID())>=8 && !roster.contains(haunt.getUUID())){event.setCanceled(true);return;}
+            roster.track(haunt.getUUID(),host.getUUID());
+        }
+        if(cube && event.loadedFromDisk() && haunt instanceof IOwned owned && owned.getOwnerId()!=null)
+            cn.blockforge.generated.goetysupreme.data.GraveCubeRoster.get(server).track(haunt.getUUID(),owned.getOwnerId());
         if (!(owner instanceof LivingEntity golem) || !isBound(golem)) {
             return;
         }
+        if(!original && !colossus(golem))return;
         int level = golem.getPersistentData().getInt(BOUND_LEVEL);
         if (level >= 2) {
             haunt.getPersistentData().putUUID(BOUND_HAUNT, golem.getUUID());
-            if (haunt instanceof Summoned summoned) {
+            if (original && haunt instanceof Summoned summoned) {
                 summoned.setHasLifespan(false);
             }
             haunt.addEffect(new MobEffectInstance(GoetyEffects.BUFF.get(), -1, 0, false, false));
@@ -475,8 +485,27 @@ public final class GraveSoulBindingEvents {
         return isBound(entity) && data.hasUUID(BOUND_OWNER) && data.getUUID(BOUND_OWNER).equals(player.getUUID());
     }
 
+    public static boolean colossus(Entity entity){
+        return entity!=null && net.minecraftforge.fml.ModList.get().isLoaded("goetyominous") && hasKey(ForgeRegistries.ENTITY_TYPES.getKey(entity.getType()),"goetyominous:grave_colossus");
+    }
+    @SubscribeEvent public static void left(net.minecraftforge.event.entity.EntityLeaveLevelEvent event){
+        Entity e=event.getEntity();
+        if(e.level() instanceof ServerLevel server && e.getRemovalReason()!=null && e.getRemovalReason().shouldDestroy()
+                && hasKey(ForgeRegistries.ENTITY_TYPES.getKey(e.getType()),"goety:grave_cube"))
+            cn.blockforge.generated.goetysupreme.data.GraveCubeRoster.get(server).forget(e.getUUID());
+    }
+    public static void expire(LivingEntity haunt){
+        if(!(haunt.level() instanceof ServerLevel) || !haunt.isAlive() || !hasKey(ForgeRegistries.ENTITY_TYPES.getKey(haunt.getType()),"goetyominous:necro_haunt"))return;
+        LivingEntity golem=haunt instanceof IOwned owned?owned.getTrueOwner():null;
+        if(colossus(golem) && golem.isAlive() && isBound(golem)){
+            if(haunt.getPersistentData().getBoolean("GoetySupremeHauntExpired"))return;
+            haunt.getPersistentData().putBoolean("GoetySupremeHauntExpired",true);
+            golem.heal(2F);
+            healBoundGolem(haunt);
+        }
+    }
     private static boolean isGraveGolem(LivingEntity entity) {
-        return hasKey(ForgeRegistries.ENTITY_TYPES.getKey(entity.getType()), GRAVE_GOLEM);
+        return hasKey(ForgeRegistries.ENTITY_TYPES.getKey(entity.getType()), GRAVE_GOLEM) || colossus(entity);
     }
 
     private static boolean hasKey(net.minecraft.resources.ResourceLocation key, String expected) {

@@ -11,6 +11,14 @@ public final class PrisonGuardRenderer extends MobRenderer<PrisonGuard,PrisonGua
     private static final RenderType GLOW=RenderType.eyes(ResourceLocation.fromNamespaceAndPath("goety_supreme","textures/entity/prison_guard_glow.png"));
     public PrisonGuardRenderer(EntityRendererProvider.Context context){
         super(context,new PrisonGuardModel(),.5F);
+        addLayer(new net.minecraft.client.renderer.entity.layers.CustomHeadLayer<PrisonGuard,PrisonGuardModel>(this,context.getModelSet(),context.getItemInHandRenderer()){
+            @Override public void render(com.mojang.blaze3d.vertex.PoseStack pose,net.minecraft.client.renderer.MultiBufferSource buffers,int light,
+                    PrisonGuard guard,float swing,float amount,float partial,float age,float yaw,float pitch){
+                if(guard.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).isEmpty())return;
+                pose.pushPose();getParentModel().root().getChild("body").translateAndRotate(pose);
+                super.render(pose,buffers,light,guard,swing,amount,partial,age,yaw,pitch);pose.popPose();
+            }
+        });
         addLayer(new EyesLayer<PrisonGuard,PrisonGuardModel>(this){
             @Override public RenderType renderType(){return GLOW;}
         });

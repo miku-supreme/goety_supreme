@@ -32,7 +32,9 @@ public record PlayerMobCombatProfile(boolean mainWand, boolean support, boolean 
             ranged|=ranged(s);sword|=s.is(net.minecraft.tags.ItemTags.SWORDS);
             shield|=off && PlayerMobServant.isShieldItem(s);
         }
-        return new PlayerMobCombatProfile(main, !main && off && any && !output, main || off && output,
+        // 没有主手武器时，副手独杖也要负责走位；剑杖、弓杖才交由主武器接管。
+        boolean soleWand=(main || off) && m.isPureWandCasterSetup();
+        return new PlayerMobCombatProfile(main, !soleWand && off && any && !output, soleWand || off && output,
                 area,melee,ranged,sword,shield && m.getShieldDisableTicks()==0);
     }
 }

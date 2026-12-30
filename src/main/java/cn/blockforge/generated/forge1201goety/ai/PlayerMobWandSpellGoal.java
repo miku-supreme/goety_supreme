@@ -180,6 +180,9 @@ public final class PlayerMobWandSpellGoal extends Goal {
 
     String lastFocusId = "";
     final PlayerMobFocusRotation rotation = new PlayerMobFocusRotation();
+    boolean buffUsed;
+    boolean castingVirtual;
+    LivingEntity buffEncounter;
 
     boolean strafeClockwise;
     int strafeTime = -1;
@@ -293,7 +296,10 @@ public final class PlayerMobWandSpellGoal extends Goal {
             if(mob.isUsingItem() && !mob.isUsingShieldAnyHand() && !mob.isUnderPanicEscape())return false;
             return supportActions.choose(foe)!=null || resolveManeuver(layout,foe)!=Maneuver.NONE;
         }
-        if (foe!=null && foe.isAlive() && mob.tactics.profile().caster())return true;
+        if (foe!=null && foe.isAlive() && mob.tactics.profile().caster()){
+            cn.blockforge.generated.goetysupreme.entity.BattleTrace.note(mob,"法杖接管","主战",layout.name(),foe.getId());
+            return true;
+        }
         if (resolveManeuver(layout, mob.getTarget()) != Maneuver.NONE) {
             return probeCanUse("机动=" + resolveManeuver(layout, mob.getTarget()), true);
         }
@@ -394,6 +400,8 @@ public final class PlayerMobWandSpellGoal extends Goal {
             return;
         }
         boolean movingSpell=fixedCast();
+        if(cn.blockforge.generated.goetysupreme.entity.BattleTrace.enabled(mob))
+            cn.blockforge.generated.goetysupreme.entity.BattleTrace.note(mob,"法杖入口",state.name(),resolveLayout().name(),gapTicks,maneuverSettleTicks,closeRangeAssault,movingSpell,mob.isMeleeWandMode(),mob.isHealInterlude(),mob.isWeakeningInterlude());
         tickAction();
         if(cn.blockforge.generated.goetysupreme.entity.BattleTrace.enabled(mob))cn.blockforge.generated.goetysupreme.entity.BattleTrace.note(mob,"法师",state.name(),castingFocusId,castTicks,castTotal,castingDisplacement,closeRangeAssault,fixedCast(),gapTicks);
         // 读条和施法不因普通后撤而中断；位移、触摸、近战突击及地雷避险拥有优先权。
@@ -576,6 +584,7 @@ public final class PlayerMobWandSpellGoal extends Goal {
             return true;
         }
         FocusEntry entry = pickFocus(target, layout);
+        cn.blockforge.generated.goetysupreme.entity.BattleTrace.note(mob,"聚晶选择",entry==null?"无可用聚晶":entry.itemId(),layout.name());
         if (entry == null) {
             cn.blockforge.generated.goetysupreme.debug.WandCastProbe.cast(
                     "pickFocus=null（无可用聚晶）layout=" + layout + " target=" + probeTarget(target));
@@ -608,6 +617,17 @@ public final class PlayerMobWandSpellGoal extends Goal {
             return false;
         }
         double distance = mob.distanceTo(target);
+        if(!mob.isStaying() && !mob.isCommanded() && !mob.hasLineOfSight(target)){
+            for(FocusEntry entry:PlayerMobWandCasting.catalog(mob,wand)){
+                if(!entry.isDamage() || mob.isWandFocusOnCooldown(entry.itemId())
+                        || !(entry.isRangedSpell() || entry.isConeSpell())
+                        || cn.blockforge.generated.goetysupreme.util.SpellArc.supports(entry.spell()))continue;
+                var nav=mob.getNavigation();
+                if(!nav.isDone() && target.blockPosition().equals(nav.getTargetPos()))return true;
+                if(nav.moveTo(target,1.2D))return true;
+                break;
+            }
+        }
         if (closeRangeAssault) {
             double reach = closeRangeAssaultReach(wand);
             if (reach <= 0.0D) {
@@ -829,6 +849,7 @@ public final class PlayerMobWandSpellGoal extends Goal {
         List<FocusEntry> candidates = new ArrayList<>();
         for (FocusEntry entry : PlayerMobWandCasting.catalog(mob, wand)) {
             if (!entry.isDisplacement()
+                    || !cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.ready(mob,entry)
                     || (mode == Maneuver.DASH_CROWD && !entry.isDashCharge())
                     || mob.isWandFocusOnCooldown(entry.itemId())) {
                 continue;
@@ -1220,6 +1241,8 @@ public final class PlayerMobWandSpellGoal extends Goal {
             FocusEntry entry) {
         ISpell spell = entry.spell();
         LivingEntity master = masterOf(mob);
+        SpellStat stats = PlayerMobWandCasting.buildStats(spell, master);
+        if(!cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.path(mob,entry,stats))return false;
         LivingEntity context = master != null ? master : mob;
         int cost = Math.max(0, spell.soulCost(context, wand));
         if (master instanceof Player player && !player.isCreative()) {
@@ -1230,7 +1253,6 @@ public final class PlayerMobWandSpellGoal extends Goal {
             }
             SEHelper.decreaseSouls(player, cost);
         }
-        SpellStat stats = PlayerMobWandCasting.buildStats(spell, master);
         InteractionHand hand = GoetyStaffGuard.isGoetyStaff(mob.getMainHandItem())
                 ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
         SoundEvent sound = spell.CastingSound(mob);
@@ -1238,7 +1260,8 @@ public final class PlayerMobWandSpellGoal extends Goal {
             level.playSound(null, mob.getX(), mob.getY(0.5D), mob.getZ(), sound,
                     SoundSource.PLAYERS, spell.castingVolume(), spell.castingPitch());
         }
-        spell.SpellResult(level, mob, wand, stats);
+        if(cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.directed(entry.itemId()))cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.dash(level,mob,entry,stats);
+        else spell.SpellResult(level, mob, wand, stats);
         int cooldown = Math.max(0, spell.spellCooldown(context));
         if (cooldown > 0) {
             mob.addWandFocusCooldown(entry.itemId(), cooldown);

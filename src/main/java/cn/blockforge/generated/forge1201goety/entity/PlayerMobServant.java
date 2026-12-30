@@ -382,6 +382,8 @@ public class PlayerMobServant extends Summoned
 
     public static AttributeSupplier.Builder createServantAttributes() {
         return Mob.createMobAttributes()
+                .add(com.Polarice3.Goety.init.ModAttributes.SPELL_POTENCY.get())
+                .add(com.Polarice3.Goety.init.ModAttributes.COOLDOWN_DISCOUNT.get())
                 .add(Attributes.ATTACK_SPEED)
                 .add(Attributes.MAX_HEALTH, PlayerMobServantConfig.MAX_HEALTH.get())
                 .add(Attributes.FOLLOW_RANGE, PlayerMobServantConfig.FOLLOW_RANGE.get())
@@ -2084,7 +2086,17 @@ public class PlayerMobServant extends Summoned
         return shieldDisableTicks;
     }
 
+    public cn.blockforge.generated.goetysupreme.compat.LadderCannon.Clock activeCannon;
+    public final cn.blockforge.generated.goetysupreme.compat.LadderPassives ladderPassives=new cn.blockforge.generated.goetysupreme.compat.LadderPassives();
+    public ItemStack cannonWand=ItemStack.EMPTY;
+    @Override public void onRemovedFromWorld(){
+        ladderPassives.closeAll(this);
+        cn.blockforge.generated.goetysupreme.compat.LadderCannon.close(this);
+        super.onRemovedFromWorld();
+    }
     public void tickWandCastingState() {
+        if(activeCannon!=null && cn.blockforge.generated.goetysupreme.util.PlayerMobSoulAccount.owner(this)==null)
+            cn.blockforge.generated.goetysupreme.compat.LadderCannon.close(this);
         if (wandSummonCooldown > 0) {
             wandSummonCooldown--;
         }
@@ -2203,6 +2215,12 @@ public class PlayerMobServant extends Summoned
             wandFocusCooldowns.forEach(cooldowns::putInt);
             tag.put("WandFocusCooldowns", cooldowns);
         }
+        if(activeCannon instanceof com.Polarice3.Goety.api.magic.ISpell spell){
+            var cooldowns=tag.getCompound("WandFocusCooldowns");
+            cooldowns.putInt(cn.blockforge.generated.goetysupreme.compat.LadderCannon.ID,spell.defaultSpellCooldown());
+            tag.put("WandFocusCooldowns",cooldowns);
+        }
+        ladderPassives.saveCooldowns(tag);
         if (wandSummonCooldown > 0) {
             tag.putInt("WandSummonCooldown", wandSummonCooldown);
         }

@@ -173,6 +173,7 @@ final class PlayerMobWandLocomotion {
     }
 
     static void tickStrafe(PlayerMobWandSpellGoal goal, LivingEntity target) {
+        cn.blockforge.generated.goetysupreme.entity.BattleTrace.note(goal.mob,"法杖横移请求",goal.strafeClockwise,goal.strafeTime,target==null?-1:target.getId());
         if (target == null || !target.isAlive()) {
             goal.mob.getNavigation().stop();
             return;

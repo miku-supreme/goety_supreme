@@ -222,7 +222,7 @@ public final class PlayerMobWandCasting {
         }
 
         public boolean isDashCharge() {
-            return "BoltingSpell".equals(spellName(spell));
+            return "BoltingSpell".equals(spellName(spell)) || cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.HOG.equals(itemId());
         }
 
         public boolean isSelfCenteredAoe() {
@@ -348,6 +348,7 @@ public final class PlayerMobWandCasting {
             }
             addContainerFoci(entries, stack,wand);
         }
+        cn.blockforge.generated.goetysupreme.compat.LadderEquipment.append(mob,wand,entries);
         return entries;
     }
 
@@ -536,10 +537,21 @@ public final class PlayerMobWandCasting {
         if (entry == null) {
             return false;
         }
-        if (selfHealNeeded(mob)) {
-            return true;
+        if(!selfHealNeeded(mob) && !allyHealNeeded(mob,entry))return false;
+        if(entry.isItem("goety_ladder","soulhealpro_spell_focus")){
+            // 阶梯直接以有效强效乘治疗量，没有额外的基础 1 级。不能把纯回魂当作急救。
+            var owner=PlayerMobSoulAccount.owner(mob);
+            if(owner==null)return false;
+            int potency=entry.spell().defaultStats().getPotency()+ModAttributes.getPotency(owner,entry.spell())+mob.ladderPassives.potency(mob);
+            try(var ignored=PlayerMobWandFocusContext.use(mob,entry.wand(),entry.stack())){
+                if(com.Polarice3.Goety.utils.WandUtil.enchantedFocus(mob))potency+=com.Polarice3.Goety.utils.WandUtil.getPotencyLevel(mob);
+            }
+            if(potency<=0){
+                cn.blockforge.generated.goetysupreme.entity.BattleTrace.note(mob,"治愈跳过","有效强效为零",entry.itemId());
+                return false;
+            }
         }
-        return allyHealNeeded(mob, entry);
+        return true;
     }
 
     public static boolean allyHealNeeded(PlayerMobServant mob, FocusEntry entry) {
@@ -589,6 +601,7 @@ public final class PlayerMobWandCasting {
     }
 
     public static boolean buffNeeded(PlayerMobServant mob, FocusEntry entry) {
+        if(entry.profile().mode()==Mode.TOGGLE)return mob.ladderPassives.wanted(mob,entry.spell());
         // Goety 的 WardingSpell 只为 Player 增加护卫值，生物施放不会产生效果。
         if (entry.spell().getClass() == com.Polarice3.Goety.common.magic.spells.WardingSpell.class) return false;
         if (entry.spell() instanceof com.Polarice3.Goety.common.magic.spells.IronHideSpell iron) {
@@ -681,6 +694,9 @@ public final class PlayerMobWandCasting {
         double attribute = master == null ? 0.0D : ModAttributes.getRadius(master);
         double radius=base+attribute+enchant;
         return switch(spellName(entry.spell())){
+            case "AnnihilationOverloadSpell" -> 5D+focusRange(mob,entry);
+            case "RoundTeethSpell" -> radius+(entry.rightStaff()?1:0)+(entry.spell().typeStaff(entry.wand(),com.Polarice3.Goety.api.magic.SpellType.NETHER)?1:0);
+            case "VoidVesselSpell" -> cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.vesselRadius(entry,radius,focusRange(mob,entry));
             case "WindHornSpell" -> (int)radius*(entry.rightStaff()?2:1);
             case "QuakingSpell" -> (int)radius+(entry.rightStaff()?1:0);
             case "FrostNovaSpell","FireBlastSpell" -> radius+(entry.rightStaff()?0.5:0);
@@ -708,6 +724,8 @@ public final class PlayerMobWandCasting {
         }
         double attribute = master == null ? 0.0D : ModAttributes.getRange(master);
         double reach=base+attribute;
+        if(entry.isItem("goetyominous","atomic_bomb_focus"))return reach+5D*enchant;
+        if(entry.isItem("goety_ladder","void_light_spell") || entry.isItem("goety_ladder","void_spell"))return 16D;
         if(entry.isItem("goety_supreme","ocean_breath_focus"))return reach+entry.spell().defaultStats().getRange()+enchant;
         if(entry.isWindBlast() && entry.rightStaff())reach*=2;
         return reach + (fixed != null ? enchant : enchant * 2);

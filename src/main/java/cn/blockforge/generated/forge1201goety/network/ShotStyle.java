@@ -46,6 +46,7 @@ public record ShotStyle(int id,UUID uuid,int style,net.minecraft.world.phys.Vec3
         int style=stormStyle(p);
         if(style!=0){ModNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(()->player),new ShotStyle(p,style));return;}
         if(p.getClass()==NecroBolt.class && p.getOwner() instanceof AbstractGreenSmith) style=1;
+        else if(cn.blockforge.generated.goetysupreme.event.GraveSoulBindingEvents.colossus(p.getOwner()) && p.getOwner().getPersistentData().getBoolean("GoetySupremeGraveSoulBound") && java.util.Set.of("goetyominous:grave_colossus_skull","goetyominous:grave_colossus_soul_bomb").contains(String.valueOf(net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(p.getType()))))style=9;
         else if(p instanceof HauntedSkullProjectile && p.getOwner() instanceof GraveGolem g && GraveSoulBoundEnhancements.stages(g)>0)style=2;
         else if(p instanceof ServantWitherSkull && p.getOwner() instanceof NamelessWither)style=3;
         else if(p instanceof EnhancedWitherSkull || p instanceof FurnaceGolemFireball || p instanceof MagmaGolemFireball
@@ -77,7 +78,7 @@ public record ShotStyle(int id,UUID uuid,int style,net.minecraft.world.phys.Vec3
                     h.xPower=p.power.x;h.yPower=p.power.y;h.zPower=p.power.z;
                 }
                 if(p.style!=0)e.getPersistentData().putInt(KEY,p.style);
-                if(p.style==4 || p.style==5 || p.style==7 || p.style==8)cn.blockforge.generated.goetysupreme.renderer.ClientMissileEffects.special(e,p.style);
+                if(p.style==4 || p.style==5 || p.style==7 || p.style==8 || p.style==9)cn.blockforge.generated.goetysupreme.renderer.ClientMissileEffects.special(e,p.style);
             }
         }
     }

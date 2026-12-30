@@ -5,7 +5,7 @@ import cn.blockforge.generated.goetysupreme.util.*;
 import static cn.blockforge.generated.goetysupreme.config.PrisonGuardConfig.*;
 import com.Polarice3.Goety.api.entities.IOwned;
 import com.Polarice3.Goety.api.entities.ally.IServant;
-import com.Polarice3.Goety.common.entities.ally.Summoned;
+import com.Polarice3.Goety.common.entities.ally.illager.AbstractIllagerServant;
 import com.Polarice3.Goety.common.effects.GoetyEffects;
 import com.Polarice3.Goety.utils.MobUtil;
 import net.minecraft.core.BlockPos;
@@ -28,7 +28,18 @@ import net.minecraftforge.eventbus.api.*;
 import java.util.EnumSet;
 
 @net.minecraftforge.fml.common.Mod.EventBusSubscriber(modid=GeneratedMod.MOD_ID)
-public final class PrisonGuard extends Summoned {
+public final class PrisonGuard extends AbstractIllagerServant {
+    @Override public boolean canBreed(){return false;}
+    // 编译依赖是 SRG 的刌民基类，直接返回父类的同一个库存，不另存第二份。
+    @Override public net.minecraft.world.SimpleContainer getInventory(){return super.m_35311_();}
+    public static final int SWING=1,WHISTLE=2,COMBO=3,READY=4,RUSH=5,FINISH=6;
+    public int action(){return entityData.get(ACTION);}
+    private int misses,rushCooldown;
+    private float rushYaw;
+    private double remaining;
+    private LivingEntity pushed;
+    private Vec3 pushDir;
+    private int hitTick;
     private static final EntityDataAccessor<Integer> ACTION=SynchedEntityData.defineId(PrisonGuard.class,EntityDataSerializers.INT);
     public final AnimationState attackAnimationState=new AnimationState(),whistleAnimationState=new AnimationState();
     public final AnimationState idleAnimation=new AnimationState(),lookAroundAnimation=new AnimationState();
@@ -87,7 +98,8 @@ public final class PrisonGuard extends Summoned {
                 neutralTicks=lookAroundTicks=0;
                 idleAnimation.stop();lookAroundAnimation.stop();
             }
-            attackAnimationState.animateWhen(entityData.get(ACTION)==1,tickCount);
+            if(action()!=0 && action()!=WHISTLE)attackAnimationState.start(tickCount);
+            else attackAnimationState.stop();
             whistleAnimationState.animateWhen(entityData.get(ACTION)==2,tickCount);
         }
     }
@@ -111,10 +123,12 @@ public final class PrisonGuard extends Summoned {
     public void bindMobilePrison(BlockPos anchor){prison=anchor.immutable();dimension=level().dimension().location().toString();}
     @Override public void addAdditionalSaveData(CompoundTag tag){
         super.addAdditionalSaveData(tag);tag.putInt("GuardCooldown",cooldown);
+        tag.putInt("GuardMisses",misses);tag.putInt("GuardRush",rushCooldown);
         if(prison!=null){tag.putLong("GuardCell",prison.asLong());tag.putString("GuardDim",dimension);}
     }
     @Override public void readAdditionalSaveData(CompoundTag tag){
         super.readAdditionalSaveData(tag);cooldown=tag.getInt("GuardCooldown");
+        misses=net.minecraft.util.Mth.clamp(tag.getInt("GuardMisses"),0,3);rushCooldown=Math.max(0,tag.getInt("GuardRush"));
         prison=tag.contains("GuardCell")?BlockPos.of(tag.getLong("GuardCell")):null;dimension=tag.getString("GuardDim");
     }
     @Override public void registerGoals(){
@@ -128,21 +142,81 @@ public final class PrisonGuard extends Summoned {
             @Override public void stop(){getNavigation().stop();setAggressive(false);}
             @Override public void tick(){
                 LivingEntity target=getTarget();
-                if(entityData.get(ACTION)!=0){getNavigation().stop();return;}
+                if(action()!=0){
+                    if(action()==RUSH)rush(target);
+                    else if(action()==SWING || action()==COMBO || action()==READY)track(target);
+                    else getNavigation().stop();
+                    return;
+                }
                 if(cooldown<=0 && !allies().isEmpty()){
                     begin(2);cooldown=COOLDOWN.get();
                     return;
                 }
                 if(target==null || !target.isAlive())return;
                 getLookControl().setLookAt(target,30,30);lookAt(target,30,30);
-                if(inSwing(target) && hasLineOfSight(target))begin(1);
+                if(inSwing(target) && hasLineOfSight(target)){
+                    boolean combo=misses>=3 || random.nextFloat()<0.30F;
+                    misses=combo?0:misses+1;begin(combo?COMBO:SWING);
+                }else if(!isStaying() && onGround() && rushCooldown==0 && distanceToSqr(target)>64 && hasLineOfSight(target)){
+                    begin(READY);rushCooldown=200;
+                }
                 else if(!isStaying())getNavigation().moveTo(target,1);
             }
         });
         goalSelector.addGoal(8,new WaterAvoidingRandomStrollGoal(this,1){@Override public boolean canUse(){return isWandering() && super.canUse();}});
         goalSelector.addGoal(9,new LookAtPlayerGoal(this,Player.class,8));
     }
-    private void begin(int id){getNavigation().stop();elapsed=0;entityData.set(ACTION,id);}
+    private void begin(int id){
+        if(id!=SWING && id!=COMBO)getNavigation().stop();
+        elapsed=0;entityData.set(ACTION,id);
+    }
+    private void track(LivingEntity target){
+        if(target==null || !target.isAlive() || !canAttack(target)){getNavigation().stop();return;}
+        getLookControl().setLookAt(target,30,30);lookAt(target,30,30);
+        if(isStaying() || action()==READY || getBoundingBox().intersects(target.getBoundingBox()))getNavigation().stop();
+        else getNavigation().moveTo(target,1);
+    }
+    private void rush(LivingEntity target){
+        if(isStaying() || target==null || !target.isAlive() || !canAttack(target) || horizontalCollision || remaining<=0){begin(FINISH);return;}
+        var delta=target.position().subtract(position());
+        float desired=(float)Math.toDegrees(Math.atan2(-delta.x,delta.z));
+        rushYaw=net.minecraft.util.Mth.approachDegrees(rushYaw,desired,getMaxHeadYRot()/Math.max(1F,18F));
+        setYRot(rushYaw);setYBodyRot(rushYaw);setYHeadRot(rushYaw);
+        Vec3 dir=Vec3.directionFromRotation(0,rushYaw);
+        double step=getAttributeValue(Attributes.MOVEMENT_SPEED)*1.4D;
+        if(step<=0){begin(FINISH);return;}
+        var move=dir.scale(Math.min(step,remaining));
+        var next=getBoundingBox().move(move);
+        if(level().getBlockCollisions(this,next).iterator().hasNext() || !level().getBlockCollisions(this,next.move(0,-maxUpStep(),0)).iterator().hasNext()){begin(FINISH);return;}
+        LivingEntity first=null;double best=Double.POSITIVE_INFINITY;
+        for(var e:level().getEntitiesOfClass(LivingEntity.class,getBoundingBox().expandTowards(move))){
+            if(e==this || !e.isAlive() || ally(e) || !canAttack(e) || !hasLineOfSight(e)
+                    || !(e==target || MobUtil.isOwnedTargetable(this,e) || e instanceof Mob m && m.getTarget()!=null && ally(m.getTarget())))continue;
+            double ahead=e.position().subtract(position()).dot(dir);
+            var expanded=e.getBoundingBox().inflate(getBbWidth()/2D,0,getBbWidth()/2D);
+            var origin=new Vec3(getX(),Math.max(e.getY(),getY()),getZ());
+            if(!expanded.contains(origin) && expanded.clip(origin,origin.add(move)).isEmpty())continue;
+            if(ahead>=0 && ahead<best){first=e;best=ahead;}
+        }
+        if(first!=null){
+            begin(FINISH);
+            if(first.hurt(damageSources().mobAttack(this),(float)(getAttributeValue(Attributes.ATTACK_DAMAGE)*2D/3D)) && first.isAlive()){
+                first.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,80,1),this);
+                Vec3 before=first.getDeltaMovement();first.knockback(2D,-dir.x,-dir.z);
+                if(first.getDeltaMovement().subtract(before).dot(dir)>0){pushed=first;pushDir=dir;hitTick=first.tickCount;}
+                playSound(GeneratedMod.GUARD_HIT.get(),1,1);
+            }
+            return;
+        }
+        remaining-=move.length();setDeltaMovement(move.x,getDeltaMovement().y,move.z);
+    }
+    private void wallImpact(){
+        if(pushed==null || pushed.tickCount==hitTick)return;
+        if(!pushed.isAlive() || pushed.level()!=level() || pushed.getLastHurtByMob()!=this){pushed=null;return;}
+        if(pushed.horizontalCollision && !level().noCollision(pushed,pushed.getBoundingBox().move(pushDir.scale(pushed.getBbWidth()/2D)))){
+            pushed.addEffect(new MobEffectInstance(GoetyEffects.STUNNED.get(),60,0),this);pushed=null;
+        }else if(pushed.getDeltaMovement().dot(pushDir)<=0 || pushed.hurtTime<=0)pushed=null;
+    }
     private boolean ally(LivingEntity e){return e==getTrueOwner() || e.isAlliedTo(this) || MobUtil.areAllies(this,e) || e instanceof IOwned o && o.getTrueOwner()==this;}
     private java.util.List<LivingEntity> allies(){return level().getEntitiesOfClass(LivingEntity.class,getBoundingBox().inflate(8),
             e->e!=this && e.isAlive() && !e.isSpectator() && distanceToSqr(e)<=64 && ally(e));}
@@ -151,12 +225,17 @@ public final class PrisonGuard extends Summoned {
         double forward=d.dot(f),side=d.x*f.z-d.z*f.x;
         return forward>=0 && forward<=2 && Math.abs(side)<=1.5 && e.getBoundingBox().maxY>getY() && e.getY()<getBoundingBox().maxY;
     }
-    private void strike(){
+    private boolean inThrust(LivingEntity e){
+        Vec3 d=e.position().subtract(position()),f=Vec3.directionFromRotation(0,getYRot());
+        return d.dot(f)>=0 && d.dot(f)<=3 && Math.abs(d.x*f.z-d.z*f.x)<=0.5
+                && e.getBoundingBox().maxY>getY() && e.getY()<getBoundingBox().maxY;
+    }
+    private void strike(boolean thrust){
         boolean hit=false;
-        for(LivingEntity e:level().getEntitiesOfClass(LivingEntity.class,getBoundingBox().inflate(2.5D),
-                e->e!=this && e.isAlive() && !ally(e) && canAttack(e) && inSwing(e) && hasLineOfSight(e)
+        for(LivingEntity e:level().getEntitiesOfClass(LivingEntity.class,getBoundingBox().inflate(thrust?3D:2.5D),
+                e->e!=this && e.isAlive() && !ally(e) && canAttack(e) && (thrust?inThrust(e):inSwing(e)) && hasLineOfSight(e)
                         && (e==getTarget() || MobUtil.isOwnedTargetable(this,e) || e instanceof Mob m && m.getTarget()!=null && ally(m.getTarget())))) {
-            if(e.hurt(damageSources().mobAttack(this),DAMAGE.get().floatValue())){
+            if(e.hurt(damageSources().mobAttack(this),(float)getAttributeValue(Attributes.ATTACK_DAMAGE)+(thrust?5:0))){
                 hit=true;
                 if(e.isAlive())e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,100,0),this);
             }
@@ -174,12 +253,30 @@ public final class PrisonGuard extends Summoned {
         if(level().isClientSide){tickIdleAnimations();return;}
         if(!isAlive())return;
         if(cooldown>0)--cooldown;
+        if(rushCooldown>0)--rushCooldown;
+        wallImpact();
         int action=entityData.get(ACTION);if(action==0)return;
         ++elapsed;
         // 原模型棍击 0.45833 秒，左手到嘴 0.75 秒，挥棍强化 2 秒。
         // 原片起挥 0.29167 秒，破空录音约 0.13 秒后达到峰值。
         if(action==1 && elapsed==6)playSound(GeneratedMod.GUARD_SWING.get(),1,1);
-        if(action==1 && elapsed==9)strike();
+        if(action==SWING && elapsed==9)strike(false);
+        if(action==COMBO){
+            if(elapsed==8 || elapsed==19 || elapsed==31)playSound(GeneratedMod.GUARD_SWING.get(),1,1);
+            if(elapsed==11 || elapsed==22 || elapsed==34)strike(elapsed==34);
+        }
+        if(action==READY){
+            var target=getTarget();
+            if(isStaying() || target==null || !target.isAlive() || !hasLineOfSight(target)){begin(FINISH);return;}
+            if(elapsed>=18){rushYaw=getYRot();remaining=distanceTo(target);begin(RUSH);}
+            return;
+        }
+        if(action==RUSH || action==FINISH){
+            if(action==FINISH || isStaying())setDeltaMovement(0,getDeltaMovement().y,0);
+            if(action==RUSH && isStaying())begin(FINISH);
+            if(action==FINISH && elapsed>=24)begin(0);
+            return;
+        }
         if(action==2 && elapsed==15){
             playSound(GeneratedMod.GUARD_WHISTLE.get(),1,1);
             for(var e:allies())if(e instanceof Mob m && m instanceof IServant s && !s.isStaying() && !s.isCommanded()
@@ -187,7 +284,7 @@ public final class PrisonGuard extends Summoned {
                     || p.isCastingWand() || p.recoveryActive() || p.isTrappedInHazard())))m.getNavigation().moveTo(this,1);
         }
         if(action==2 && elapsed==40){inspire(this);allies().forEach(this::inspire);}
-        if(elapsed>=(action==1?20:50))entityData.set(ACTION,0);
+        if(elapsed>=(action==SWING?20:action==COMBO?45:50))entityData.set(ACTION,0);
     }
 
     @SubscribeEvent(priority=EventPriority.LOWEST)

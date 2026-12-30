@@ -126,6 +126,7 @@ public final class PrisonDetector extends SummonedFlying {
                     spread,d.getBbHeight()*0.5,spread,0);
             return d;
     }
+    @Override public net.minecraft.sounds.SoundEvent getDeathSound(){return cn.blockforge.generated.goetysupreme.GeneratedMod.DETECTOR_DEATH.get();}
     @Override public net.minecraft.sounds.SoundEvent getHurtSound(net.minecraft.world.damagesource.DamageSource source){
         return net.minecraft.sounds.SoundEvents.ANVIL_LAND;
     }

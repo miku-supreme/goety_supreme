@@ -32,7 +32,8 @@ public record GraveSoulBoundVisualPacket(int entityId, UUID entityUuid, boolean 
                 return;
             }
             var entity = level.getEntity(packet.entityId());
-            if (entity instanceof com.Polarice3.Goety.common.entities.ally.undead.GraveGolem
+            if ((entity instanceof com.Polarice3.Goety.common.entities.ally.undead.GraveGolem
+                    || cn.blockforge.generated.goetysupreme.event.GraveSoulBindingEvents.colossus(entity))
                     && entity.getUUID().equals(packet.entityUuid())) {
                 entity.getPersistentData().putBoolean("GoetySupremeGraveSoulBound", packet.bound());
             }

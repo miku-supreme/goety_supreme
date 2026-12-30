@@ -106,6 +106,9 @@ final class PlayerMobWandCastFinish {
             cn.blockforge.generated.goetysupreme.util.SpellArc.face(goal.mob,arc);
         }
         var entry=new cn.blockforge.generated.goetysupreme.util.PlayerMobWandCasting.FocusEntry(goal.castingFocus,spell,null,true,-1,goal.castingWand);
+        if(fireResult && (!cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.ready(goal.mob,entry) || !cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.path(goal.mob,entry,goal.castingStats))){
+            goal.interruptCast();goal.state=State.IDLE;return;
+        }
         if(fireResult && (!PlayerMobWandCastBegin.validImpact(goal,entry) || entry.isWeakening() && (!goal.inFocusRadius(entry,goal.mob.getTarget())
                 || !cn.blockforge.generated.goetysupreme.util.PlayerMobWandCasting.debuffNeeded(goal.mob,entry,goal.mob.getTarget())))){
             goal.interruptCast();goal.state=State.IDLE;return;
@@ -125,16 +128,21 @@ final class PlayerMobWandCastFinish {
         if (!fireResult) {
             spell.stopSpell(level, goal.mob, goal.castingWand, goal.castingFocus, goal.castTicks, goal.castingStats);
         } else {
-            int cost = Math.max(0, spell.soulCost(context, goal.castingWand));
-            if (master instanceof Player player && !player.isCreative()) {
+            if(entry.profile().mode()==cn.blockforge.generated.goetysupreme.focus.FocusProfile.Mode.TOGGLE){
+                paid=goal.mob.ladderPassives.wanted(goal.mob,spell)
+                        && cn.blockforge.generated.goetysupreme.util.PlayerMobSoulAccount.pay(goal.mob,spell.defaultSoulCost());
+            }else if(ladderHeal)paid=cn.blockforge.generated.goetysupreme.util.PlayerMobSoulAccount.pay(goal.mob,spell.soulCost(context,goal.castingWand));
+            else if(cn.blockforge.generated.goetysupreme.compat.LadderCannon.ID.equals(entry.itemId()))
+                paid=cn.blockforge.generated.goetysupreme.compat.LadderCannon.pay(goal.mob,spell,goal.castingWand);
+            else if (master instanceof Player player && !player.isCreative()) {
+                int cost = Math.max(0, spell.soulCost(context, goal.castingWand));
                 paid = SEHelper.getSoulsAmount(player, cost);
-                if (paid) {
-                    SEHelper.decreaseSouls(player, cost);
-                }
+                if (paid) SEHelper.decreaseSouls(player, cost);
             }
             if (paid) {
                 boolean barricade = "BarricadeSpell".equals(spell.getClass().getSimpleName());
-                boolean sneakBranch = !barricade && goal.castingSneakBranch;
+                boolean nuke=entry.itemId().equals(cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.NUKE);
+                boolean sneakBranch = !barricade && !nuke && goal.castingSneakBranch;
                 boolean prevShift = (ladderHeal || barricade || sneakBranch) && goal.mob.isShiftKeyDown();
                 if(ladderHeal){goal.mob.setShiftKeyDown(sneakBranch);}
                 else if (barricade) {
@@ -143,7 +151,16 @@ final class PlayerMobWandCastFinish {
                     goal.mob.setShiftKeyDown(true);
                 }
                 try {
-                    if (spell instanceof ITouchSpell touchSpell && goal.castingTouchTarget != null
+                    if(cn.blockforge.generated.goetysupreme.compat.LadderAnnihilation.SLAM.equals(entry.itemId())){
+                        cn.blockforge.generated.goetysupreme.compat.LadderAnnihilation.slam(level,goal.mob,goal.castingStats);
+                    }else if(cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.directed(entry.itemId())){
+                        cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.dash(level,goal.mob,entry,goal.castingStats);
+                    }else if(entry.itemId().equals(cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.WRAITH)){
+                        if(!cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.summon(level,goal.mob,entry,goal.castingStats)){
+                            if(master instanceof Player owner && !owner.isCreative())SEHelper.increaseSouls(owner,Math.max(0,spell.soulCost(context,goal.castingWand)));
+                            goal.interruptCast();goal.state=State.IDLE;return;
+                        }
+                    }else if (spell instanceof ITouchSpell touchSpell && goal.castingTouchTarget != null
                             && goal.castingTouchTarget.isAlive()) {
                         touchSpell.touchResult(level, goal.mob, goal.castingTouchTarget, goal.castingWand, goal.castingStats);
                     } else if (cn.blockforge.generated.goetysupreme.spell.PlayerMobHaloSpells.isGuarded(spell)) {
@@ -166,13 +183,18 @@ final class PlayerMobWandCastFinish {
                 if (goal.castingInvasionCleanup && goal.surrenderedCleanupWanted()) {
                     goal.executeOwnInvasionServants();
                 }
+                // 瞬发也必须通过有效性和付费判定，中断时不能挥手。
+                if(goal.castTotal<=0)goal.mob.swing(goal.castingHand);
             } else {
                 level.playSound(null, goal.mob.getX(), goal.mob.getY(0.5D), goal.mob.getZ(),
                         SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.7F, 0.6F);
             }
         }
         if (paid && (fireResult || goal.channelShots>0)) {
+            if(entry.isSelfBuff())goal.buffUsed=true;
+            else if(entry.isDamage() || entry.isSummon())goal.buffUsed=false;
             int cooldown = Math.max(0, spell.spellCooldown(context));
+            cooldown=goal.mob.ladderPassives.cooldown(goal.mob,cooldown);
             // 晋升之环：冷却归零或减半（照启示录 defaultSpellCooldown 的 Mixin）
             if (cn.blockforge.generated.goetysupreme.spell.PlayerMobHaloSpells.ownerHasHalo(goal.mob)) {
                 cooldown = cn.blockforge.generated.goetysupreme.spell.PlayerMobHaloSpells
@@ -267,6 +289,7 @@ final class PlayerMobWandCastFinish {
 
     static void resetCast(PlayerMobWandSpellGoal goal) {
         goal.mob.setHealingCast(false);
+        goal.castingVirtual=false;
         goal.castingSpell = null;
         goal.castingStats = null;
         goal.castingFocus = ItemStack.EMPTY;

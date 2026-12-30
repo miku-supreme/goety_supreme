@@ -86,9 +86,16 @@ final class PlayerMobWandCastBegin {
         if (wand.isEmpty()) {
             return false;
         }
+        LivingEntity aimTarget=goal.castingAimEntity instanceof LivingEntity living?living:goal.mob.getTarget();
+        if(blocked(goal,entry,aimTarget))return false;
+        if(!cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.ready(goal.mob,entry))return false;
+        boolean virtual=cn.blockforge.generated.goetysupreme.compat.LadderEquipment.virtual(entry.source());
+        if(virtual && !cn.blockforge.generated.goetysupreme.compat.LadderEquipment.valid(goal.mob,entry.stack()))return false;
+        goal.castingVirtual=virtual;
         goal.castingSpell = entry.spell();
         LivingEntity master = goal.master();
         goal.castingStats = PlayerMobWandCasting.buildStats(goal.castingSpell, master);
+        goal.castingStats.increasePotency(goal.mob.ladderPassives.potency(goal.mob));
         goal.castingTouchTarget = null;
         if (goal.castingSpell instanceof ITouchSpell) {
             goal.castingTouchTarget = goal.resolveTouchTarget(entry);
@@ -155,9 +162,7 @@ final class PlayerMobWandCastBegin {
         goal.castingInvasionCleanup = goal.isInvasionCleanupCast(goal.castingFocus, goal.castingSpell);
         goal.mob.setWandSneakCast(goal.castingSneakBranch);
         if (goal.castTotal <= 0) {
-            InteractionHand hand = goal.castingHand;
             goal.completeCast();
-            goal.mob.swing(hand);
         } else {
             goal.state = State.WINDUP;
             goal.mob.setCastingHand(goal.castingHand == InteractionHand.MAIN_HAND ? 0 : 1);
@@ -263,7 +268,8 @@ final class PlayerMobWandCastBegin {
             goal.state = State.IDLE;
             return;
         }
-        if(!cn.blockforge.generated.goetysupreme.focus.FocusProfiles.get(goal.castingFocusId,goal.castingSpell).usable()){
+        if(!cn.blockforge.generated.goetysupreme.focus.FocusProfiles.get(goal.castingFocusId,goal.castingSpell).usable()
+                || goal.castingVirtual && !cn.blockforge.generated.goetysupreme.compat.LadderEquipment.valid(goal.mob,goal.castingFocus)){
             goal.interruptCast();goal.state=State.IDLE;return;
         }
         goal.mob.getNavigation().stop();
@@ -291,7 +297,10 @@ final class PlayerMobWandCastBegin {
             goal.completeCast(goal.castingCharging == null);
             return;
         }
-        goal.castingSpell.useSpell(level, goal.mob, goal.castingWand, goal.castTicks, goal.castingStats);
+        if(cn.blockforge.generated.goetysupreme.compat.LadderAnnihilation.SLAM.equals(goal.castingFocusId)){
+            if(goal.mob.isStaying() || goal.mob.isCommanded()){goal.interruptCast();return;}
+            cn.blockforge.generated.goetysupreme.compat.LadderAnnihilation.lift(level,goal.mob,goal.castTicks);
+        }else goal.castingSpell.useSpell(level, goal.mob, goal.castingWand, goal.castTicks, goal.castingStats);
         goal.castingSpell.useParticle(level, goal.mob, goal.castingWand);
         if (goal.castingSpell instanceof IBreathingSpell breathing && goal.castingCharging != null
                 && goal.castTicks > goal.castingCastUp) {
@@ -334,11 +343,13 @@ final class PlayerMobWandCastBegin {
 
     static boolean fireChargingShot(PlayerMobWandSpellGoal goal, ServerLevel level) {
         var entry=new FocusEntry(goal.castingFocus,goal.castingSpell,null,true,-1,goal.castingWand);
-        if(!validImpact(goal,entry))return false;
+        if(!validImpact(goal,entry) || !cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.path(goal.mob,entry,goal.castingStats))return false;
         LivingEntity master = goal.master();
         LivingEntity context = master != null ? master : goal.mob;
         int cost = Math.max(0, goal.castingSpell.soulCost(context, goal.castingWand));
-        if (goal.castingCharging.everCharge() && ++goal.channelSoulCounter % 20 != 0) {
+        if(cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.HOG.equals(entry.itemId())){
+            if(goal.channelShots>0)cost=0;
+        }else if (goal.castingCharging.everCharge() && ++goal.channelSoulCounter % 20 != 0) {
             cost = 0;
         }
         if (cost > 0 && master instanceof Player player && !player.isCreative()) {
@@ -349,8 +360,18 @@ final class PlayerMobWandCastBegin {
             }
             SEHelper.decreaseSouls(player, cost);
         }
-        goal.castingSpell.SpellResult(level, goal.mob, goal.castingWand, goal.castingStats);
+        if(cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.directed(entry.itemId()))cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.dash(level,goal.mob,entry,goal.castingStats);
+        else goal.castingSpell.SpellResult(level, goal.mob, goal.castingWand, goal.castingStats);
         goal.channelShots++;
+        return true;
+    }
+
+    static boolean blocked(PlayerMobWandSpellGoal goal,FocusEntry entry,LivingEntity target){
+        if(!(entry.isDamage() || entry.isControl()) || !(entry.isRangedSpell() || entry.isConeSpell())
+                || cn.blockforge.generated.goetysupreme.util.SpellArc.supports(entry.spell()))return false;
+        if(target==null || !target.isAlive() || target.level()!=goal.mob.level())return true;
+        if(goal.mob.hasLineOfSight(target))return false;
+        cn.blockforge.generated.goetysupreme.entity.BattleTrace.note(goal.mob,"法术遮挡",entry.itemId(),target.getId());
         return true;
     }
 
@@ -358,12 +379,13 @@ final class PlayerMobWandCastBegin {
     static boolean validImpact(PlayerMobWandSpellGoal goal,FocusEntry entry){
         if(!entry.enabled())return false;
         if(goal.castingSpell instanceof ITouchSpell)return goal.castingTouchTarget!=null && goal.castingTouchTarget.isAlive();
-        if(!entry.isDamage() || goal.castingSneakBranch || cn.blockforge.generated.goetysupreme.util.SpellArc.supports(entry.spell()))return true;
         LivingEntity target=goal.castingAimEntity instanceof LivingEntity aim?aim:goal.mob.getTarget();
+        if(blocked(goal,entry,target))return false;
+        if(!entry.isDamage() || goal.castingSneakBranch || cn.blockforge.generated.goetysupreme.util.SpellArc.supports(entry.spell()))return true;
         if(target==null || !target.isAlive() || target.level()!=goal.mob.level() || goal.mob.isAlliedTo(target))return false;
         if(entry.isSelfCenteredAoe())return goal.inFocusRadius(entry,target);
         if(entry.isConeSpell())return goal.inConeRange(entry,target);
-        if(entry.isRangedSpell())return goal.inFocusRange(entry,target) && goal.mob.hasLineOfSight(target);
+        if(entry.isRangedSpell())return goal.inFocusRange(entry,target);
         return false;
     }
 

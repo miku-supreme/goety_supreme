@@ -113,7 +113,8 @@ public final class ClientMissileEffects {
                 }
                 return true;
             }
-            if(flight.special!=8 && e instanceof ServantWitherSkull skull && !skull.isAstralSkull()) {
+            if(flight.special==9)flight.grave=true;
+            else if(flight.special!=8 && e instanceof ServantWitherSkull skull && !skull.isAstralSkull()) {
                 if(!(skull.getOwner() instanceof NamelessWither) && !ShotStyle.is(e,3)) return false;
                 flight.spirit=true;
                 if(!flight.echoes.isEmpty() && flight.echoes.getFirst().pos.distanceToSqr(e.position())>=16) flight.echoes.clear();
@@ -335,7 +336,7 @@ public final class ClientMissileEffects {
             }
             return;
         }
-        if(f.special!=0) {
+        if(f.special!=0 && f.special!=9) {
             if(f.arrow!=null && !f.arrow.isRemoved())path[0]=arrowCenter(f.arrow,partial).subtract(camera);
             boolean ice=f.special==4;
             Vec3 prev=null;
@@ -373,7 +374,7 @@ public final class ClientMissileEffects {
             return;
         }
         if(f.spirit || f.grave) {
-            int tint=f.spirit?0x65FF43:0x57FFFF;
+            int tint=f.special==9?0x36DC0B:f.spirit?0x65FF43:0x57FFFF;
             for(int i=0;i<n;i+=near?STEPS:1) {
                 float age=i/(float)n;
                 double size=(1-age)*fade*0.35;

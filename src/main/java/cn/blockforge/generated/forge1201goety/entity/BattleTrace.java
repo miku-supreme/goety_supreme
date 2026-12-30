@@ -49,12 +49,13 @@ public final class BattleTrace {
  }
  @SubscribeEvent public static void start(ServerStartedEvent e){try{
   tracks.clear();kite.clear();tick=-1;
-  if(!cn.blockforge.generated.goetysupreme.config.PlayerMobServantConfig.BATTLE_DIAGNOSTICS.get())return;
+   boolean probe=BattleTrace.class.getResource("/assets/goety_supreme/wand-test.marker")!=null;
+   if(!probe && !cn.blockforge.generated.goetysupreme.config.PlayerMobServantConfig.BATTLE_DIAGNOSTICS.get())return;
   var root=net.minecraftforge.fml.loading.FMLPaths.GAMEDIR.get().resolve("logs/goety_supreme_diagnostics");Files.createDirectories(root);
   Path dir=Files.createTempDirectory(root,LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-")));
   sink=new Sink(dir);sink.add("测试环境.txt","战斗诊断启动："+OffsetDateTime.now()+"\n每刻采样；事件含实体ID、游戏刻和毫秒时间。每32MiB分段，单次512MiB上限。异常仅供排查。\n"+net.minecraftforge.fml.ModList.get().getMods().stream().map(m->m.getModId()+"="+m.getVersion()).sorted().toList());
   sink.add("字段说明.txt","每行：[游戏刻,系统毫秒,实体ID,UUID,事件或状态,参数]；负一代表未取得。\n战术：主目标/临时目标/队伍Boss/追击者/有支援/人数/序号/前排/清杂/主攻ID/绕圈中/撤退/归队/受击次数/上次受击刻/举盾截止/上次危险级。\n画像：敌人年龄/近战/射击/上次射击/范围/闪现/召唤/切目标/滞空开始/抗箭/控制/持续射击/近战。\n攻击几何：中心距/碰撞箱间距/攻击距离/部件ID/碰撞箱/视线/保护。\n导航：完成/终点/节点数/索引/可达/下一节点/有移动请求/目标XYZ/横向与前进输入。\n时间分布按刻计。同一分段的阶段累计是快照，不要累加。伤害为Forge事件观察值，异常标签不等于故障。\n朝向误差为头身、头对敌、身体对敌的带符号角度；连跳为组次、模式、余跳、预计落地刻；法师后撤为威胁、间距、阈值、疾跑、方向。日志自动分段，退出世界后再压缩。 ");
-  com.mojang.logging.LogUtils.getLogger().info("仆从自动诊断已启动：{}",dir);
+   com.mojang.logging.LogUtils.getLogger().info("仆从自动诊断已启动：{}，魔杖停步测试={}",dir,probe);
  }catch(Exception ex){com.mojang.logging.LogUtils.getLogger().warn("无法启动诊断",ex);}}
  @SubscribeEvent public static void stop(ServerStoppedEvent e){var s=sink;if(s==null)return;tracks.forEach((id,t)->summary(t,id,"退出世界"));sink=null;s.done=true;try{s.worker.join(5000);}catch(InterruptedException interrupted){Thread.currentThread().interrupt();}tracks.clear();kite.clear();}
  static void summary(Track t,UUID id,String why){if(sink==null||t.frames==0)return;sink.add("战斗总结.txt",why+" | "+t.name+" "+id+" 分段="+t.segment+" 目标="+t.foe+" 起始刻="+t.start+" 采样刻="+t.frames+" 有目标刻="+t.combat+" 状态刻数="+t.time+" 攻击尝试="+t.attacks+" 成功="+t.hits+" 未命中="+t.misses+" 剑气尝试="+t.tries+" 释放="+t.waves+" 格挡判定="+t.blocks+" 举盾刻="+t.guard+" 蹲盾刻="+t.crouch+" 起跳="+t.jumps+" 造成伤害="+t.damage+" 承受伤害="+t.taken+" 异常候选="+t.flags);}
@@ -89,6 +90,19 @@ public final class BattleTrace {
   if(!goals.equals(t.goals)){event(m,"任务变化",t.goals,goals);t.goals=goals;}
   StringBuilder gear=new StringBuilder();for(var slot:EquipmentSlot.values())gear.append(slot).append('=').append(stack(m.getItemBySlot(slot))).append(';');String kit=gear.toString();if(!kit.equals(t.gear)){event(m,"装备",kit);t.gear=kit;}
   d.put("主手",stack(m.getMainHandItem()));d.put("副手",stack(m.getOffhandItem()));
+  if(t.frames==1 || t.frames%20==0){
+   var slots=new java.util.ArrayList<String>();
+   for(int i=0;i<m.getActiveStorageSize();i++){
+    var item=m.getServantStorage().getItem(i);
+    if(item.getItem() instanceof com.Polarice3.Goety.api.items.magic.IFocus focus){
+     String key=String.valueOf(net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(item.getItem()));
+     try{var p=cn.blockforge.generated.goetysupreme.focus.FocusProfiles.get(key,focus.getSpell());
+      slots.add(i+":"+key+" "+p.roles()+" "+p.shape()+" "+p.reason()+" 冷却="+m.isWandFocusOnCooldown(key));
+     }catch(RuntimeException|LinkageError ex){slots.add(i+":"+key+" "+ex);}
+    }
+   }
+   event(m,"聚晶背包",slots,goals,m.xxa,m.zza,nav.isDone(),move);
+  }
   String mode=e==null?"非战斗":m.tactics.onCircuit()?"牵制":m.tactics.retreating()?"撤离":m.isCrouchGuarding()?"蹲盾":m.isUsingShield()?"举盾":m.isCastingWand()?"施法":m.swinging?"挥击":move<.001?"静止":"移动";
   t.time.merge(mode,1,Integer::sum);if(m.isUsingShield())t.guard++;if(m.isCrouchGuarding())t.crouch++;
   if(e!=null){float yaw=(float)Math.toDegrees(Math.atan2(e.getZ()-m.getZ(),e.getX()-m.getX()))-90F;

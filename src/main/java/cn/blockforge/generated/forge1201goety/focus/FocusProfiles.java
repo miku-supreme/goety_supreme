@@ -44,6 +44,12 @@ public final class FocusProfiles {
     private static FocusProfile resolve(Index snapshot,Key key){
         FocusProfile p=cn.blockforge.generated.goetysupreme.util.PlayerMobWandCasting.knownProfile(
                 key.id,key.impl,snapshot.auto.getOrDefault(key.impl,UNKNOWN));
+        if(key.id.equals(cn.blockforge.generated.goetysupreme.compat.LadderCannon.ID)
+                && cn.blockforge.generated.goetysupreme.compat.LadderCannon.supports(key.impl))
+            p=cn.blockforge.generated.goetysupreme.compat.LadderCannon.profile(p);
+        if(cn.blockforge.generated.goetysupreme.compat.LadderPassives.supports(key.id,key.impl))
+            p=cn.blockforge.generated.goetysupreme.compat.LadderPassives.profile(p);
+        p=cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.profile(key.id,key.impl,p);
         for(Rule r:snapshot.rules){
             boolean matches=switch(r.kind){
                 case "focus"->key.id.equals(r.match);

@@ -89,6 +89,11 @@ final class PlayerMobWandFocusPicker {
         if (allyHeal != null) {
             return probePick("盟友治疗", allyHeal);
         }
+        if(goal.mob.activeCannon!=null){
+            for(var entry:usable)if(entry.spell()==goal.mob.activeCannon
+                    && cn.blockforge.generated.goetysupreme.compat.LadderCannon.ID.equals(entry.itemId()))
+                return probePick("灵魂加农炮续射",entry);
+        }
         FocusEntry convertUndead = goal.pickRandomMatching(usable,
                 entry -> entry.isNecroShield() && goal.necroShieldWantsConvert());
         if (convertUndead != null) {
@@ -99,7 +104,19 @@ final class PlayerMobWandFocusPicker {
         if (surrenderedCleanup != null) {
             return probePick("投降清理", surrenderedCleanup);
         }
-        // 急救、间奏、亡灵转化和投降清理在前面处理，不被普通战斗轮换拖延。
+        // 起手只准备一项增益，正常输出一次后再穿插。加农炮续射与急救已优先处理。
+        if(goal.buffEncounter!=target){goal.buffEncounter=target;goal.buffUsed=false;}
+        if(goal.mob.isUnderFocusFire() || goal.mob.tactics.guardingShot()){
+            for(var e:usable)if(e.itemId().equals(cn.blockforge.generated.goetysupreme.compat.LadderPassives.BARRIER))return probePick("紧急屏障",e);
+        }
+        var buffs=usable.stream().filter(FocusEntry::isSelfBuff).toList();
+        if(!buffs.isEmpty() && !goal.buffUsed && goal.mob.activeCannon==null){
+            return probePick("独立增益",goal.pickFrom(goal.rotation.next(buffs,FocusEntry::itemId)));
+        }
+        if(!buffs.isEmpty() && (goal.buffUsed || usable.stream().anyMatch(e->e.isDamage() || e.isSummon() || e.isControl() || e.isWeakening())))
+            usable=usable.stream().filter(e->!e.isSelfBuff()).toList();
+        if(goal.mob.activeCannon!=null)usable=usable.stream().filter(e->!e.isSelfBuff()).toList();
+        if(usable.isEmpty())return null;
         usable = goal.rotation.next(usable, FocusEntry::itemId);
         FocusEntry control = goal.pickRandomMatching(usable, FocusEntry::isControl);
         if (control != null) return probePick("近身控制", control);
@@ -238,7 +255,16 @@ final class PlayerMobWandFocusPicker {
     }
 
     static boolean isUsable(PlayerMobWandSpellGoal goal, FocusEntry entry, LivingEntity target) {
+        boolean result=checkCandidate(goal,entry,target);
+        if(cn.blockforge.generated.goetysupreme.entity.BattleTrace.enabled(goal.mob))
+            cn.blockforge.generated.goetysupreme.entity.BattleTrace.note(goal.mob,"候选:"+entry.itemId(),result,entry.profile().roles().toString(),entry.profile().shape().name(),goal.mob.isWandFocusOnCooldown(entry.itemId()),target==null?-1:goal.mob.distanceTo(target));
+        return result;
+    }
+
+    private static boolean checkCandidate(PlayerMobWandSpellGoal goal, FocusEntry entry, LivingEntity target) {
         if (!entry.enabled() || !goal.rotation.ready(entry.itemId(), goal.mob.tickCount)) return false;
+        if(!cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.ready(goal.mob,entry))return false;
+        if(PlayerMobWandCastBegin.blocked(goal,entry,target))return false;
         if (entry.isDisplacement() || entry.isUtility() || goal.mob.isWandFocusOnCooldown(entry.itemId())) {
             return false;
         }
