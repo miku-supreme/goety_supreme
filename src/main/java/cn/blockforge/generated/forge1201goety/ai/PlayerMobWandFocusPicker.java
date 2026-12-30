@@ -273,7 +273,7 @@ final class PlayerMobWandFocusPicker {
         }
         if (entry.isControl() && (target == null || goal.mob.distanceToSqr(target)>36)) return false;
         if(cn.blockforge.generated.goetysupreme.util.SpellArc.supports(entry.spell())) {
-            return target!=null && cn.blockforge.generated.goetysupreme.util.SpellArc.find(goal.mob,target,entry.spell(),
+            return target!=null && cn.blockforge.generated.goetysupreme.util.SpellArc.find(goal.mob,target,entry,
                     PlayerMobWandCasting.buildStats(entry.spell(),goal.master()))!=null;
         }
         if (target != null && entry.isSelfCenteredAoe() && !goal.inFocusRadius(entry, target)) {

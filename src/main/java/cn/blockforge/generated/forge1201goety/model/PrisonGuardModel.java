@@ -1045,7 +1045,48 @@ public final class PrisonGuardModel extends HierarchicalModel<PrisonGuard> imple
         state.updateTime(age,1F);
         if(state.isStarted() && weight>0)KeyframeAnimations.animate(this,clip,state.getAccumulatedTime(),weight,scratch);
     }
+    private final ModelPart[] parts=root.getAllParts().toArray(ModelPart[]::new);
+    private final java.util.Map<PrisonGuard,Blend> history=new java.util.WeakHashMap<>();
+    // 同 WitherWarlordModel 的四刻全身过渡，缓存数组按实体隔离，同一帧重复绘制不推进。
+    private static final class Blend {
+        int mode;
+        float last=Float.NEGATIVE_INFINITY, start=Float.NEGATIVE_INFINITY;
+        final float[] previous, from;
+        Blend(int n){previous=new float[n*6];from=new float[n*6];}
+    }
+
+    private void blend(PrisonGuard entity,int mode,float age){
+        Blend state=history.computeIfAbsent(entity,key->new Blend(parts.length));
+        if(age<state.last || age-state.last>4)state.start=Float.NEGATIVE_INFINITY;
+        else if(state.mode!=mode){
+            System.arraycopy(state.previous,0,state.from,0,state.previous.length);
+            state.start=age;
+        }
+        float t=Math.min(1,(age-state.start)/4F);
+        t=t*t*(3-2*t);
+        float[] f=state.from,p=state.previous;
+        int i=0;
+        for(var part:parts){
+            if(t<1){
+                part.x=f[i]+(part.x-f[i])*t;part.y=f[i+1]+(part.y-f[i+1])*t;part.z=f[i+2]+(part.z-f[i+2])*t;
+                part.xRot=angle(f[i+3],part.xRot,t);part.yRot=angle(f[i+4],part.yRot,t);part.zRot=angle(f[i+5],part.zRot,t);
+            }
+            p[i++]=part.x;p[i++]=part.y;p[i++]=part.z;p[i++]=part.xRot;p[i++]=part.yRot;p[i++]=part.zRot;
+        }
+        state.mode=mode;state.last=age;
+    }
+    private static float angle(float from,float to,float fraction){
+        return from+net.minecraft.util.Mth.wrapDegrees((to-from)*net.minecraft.util.Mth.RAD_TO_DEG)*net.minecraft.util.Mth.DEG_TO_RAD*fraction;
+    }
+
     @Override public void setupAnim(PrisonGuard mob,float swing,float amount,float age,float yaw,float pitch){
+        sample(mob,swing,amount,age,yaw,pitch);
+        int mode=mob.action();
+        if(mode==PrisonGuard.RUSH && mob.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED))mode=-PrisonGuard.RUSH;
+        if(mode==0 && mob.lookAroundAnimation.isStarted())mode=-PrisonGuard.WHISTLE;
+        blend(mob,mode,age);
+    }
+    private void sample(PrisonGuard mob,float swing,float amount,float age,float yaw,float pitch){
         root.getAllParts().forEach(ModelPart::resetPose);
         float free=1F;
         boolean whistle=mob.whistleAnimationState.isStarted();

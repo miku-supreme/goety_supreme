@@ -159,7 +159,12 @@ public class PrisonGolem extends AbstractGolemServant {
     private static final EntityDataAccessor<Integer> DATA_ACTION =
             SynchedEntityData.defineId(PrisonGolem.class, EntityDataSerializers.INT);
     private final java.util.Set<java.util.UUID> detectors = new java.util.HashSet<>();
-    private int deployCooldown, deployLeft;
+    private int deployCooldown, deployLeft, deployed;
+    private boolean deploymentReady(){
+        var target=getTarget();
+        return prisonAction()==0 && !isSummoning() && !isAttackAnimating() && deployCooldown<=0
+                && detectors.size()<6 && target!=null && target.isAlive() && canAttack(target);
+    }
     private boolean legacyDeployment;
     private static final EntityDataAccessor<CompoundTag> CIRCLES =
             SynchedEntityData.defineId(PrisonGolem.class,EntityDataSerializers.COMPOUND_TAG);
@@ -186,7 +191,7 @@ public class PrisonGolem extends AbstractGolemServant {
             // 兼容旧存档在前摇结束前保存的召唤；新阵位不可用时不在别处瞬移出生。
             if(legacyDeployment && point==null && data.isEmpty())point=PrisonDetector.prepare(server,this);
             var detector=point==null?null:PrisonDetector.spawn(server,this,point);
-            if(detector!=null){detectors.add(detector.getUUID());--deployLeft;}
+            if(detector!=null){detectors.add(detector.getUUID());--deployLeft;++deployed;}
         }
         int due=elapsed+WINDUP;
         if(data.contains(Integer.toString(elapsed))){
@@ -249,12 +254,15 @@ public class PrisonGolem extends AbstractGolemServant {
             entityData.set(DATA_ACTION, action - 1);
             if (action == 1) {
                 playSound(ModSounds.GRAVE_MONSTROSITY_SUMMON_END.get());
-                deployCooldown = 15 * 20; deployLeft = 0;
+                // 整批无有效落点时仅等待原有法阵前摇，防止空耗完整召唤冷却。
+                deployCooldown = deployed>0?15*20:WINDUP;
+                if(deployed==0)com.mojang.logging.LogUtils.getLogger().debug("监狱傀儡 {} 部署失败：无可用阵位或加入世界被拒绝，计划={}，名册={}",getUUID(),deployLeft,detectors.size());
+                deployLeft = 0;
             }
         } else {
-            var target = getTarget();
-            if (isSummoning() || isAttackAnimating() || isCharging() || deployCooldown > 0
-                    || detectors.size() >= 6 || target == null || !target.isAlive() || !canAttack(target)) return;
+            // isCharging 仅表示追击移速，不是技能锁；近战结束后优先部署。
+            if(!deploymentReady())return;
+            deployed=0;
             deployLeft = Math.min(6 - detectors.size(), 2 + random.nextInt(2));
             legacyDeployment=false;
             entityData.set(CIRCLES,new CompoundTag());
@@ -385,6 +393,7 @@ public class PrisonGolem extends AbstractGolemServant {
         @Override public void start() { if (!golem.isStaying()) super.start(); }
 
         @Override public void tick() {
+            if(golem.deploymentReady()){golem.getNavigation().stop();return;}
             if (!golem.isStaying()) { super.tick(); return; }
             var enemy = golem.getTarget();
             if (enemy != null && inReach() && !golem.isAttackAnimating()) {
@@ -573,6 +582,7 @@ public class PrisonGolem extends AbstractGolemServant {
         tag.putInt("DeployCooldown", deployCooldown);
         tag.putInt("PrisonAction", prisonAction());
         tag.putInt("DeployLeft", deployLeft);
+        tag.putInt("DeployedCount",deployed);
         if(prisonAction()>0){
             tag.put("DetectorCircles",entityData.get(CIRCLES).copy());
             if(legacyDeployment)tag.putBoolean("LegacyDeployment",true);
@@ -604,6 +614,7 @@ public class PrisonGolem extends AbstractGolemServant {
         entityData.set(DATA_ACTION, Mth.clamp(tag.getInt("PrisonAction"),-WAKE_TICKS,DEPLOY_TICKS));
         deployLeft = Mth.clamp(tag.getInt("DeployLeft"),0,3);
         legacyDeployment=prisonAction()>0 && (!tag.contains("DetectorCircles") || tag.getBoolean("LegacyDeployment"));
+        deployed=tag.getInt("DeployedCount");
         entityData.set(CIRCLES,tag.getCompound("DetectorCircles").copy());
         detectors.clear();
         for (var id:tag.getList("PrisonDetectors",11)) detectors.add(NbtUtils.loadUUID(id));

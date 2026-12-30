@@ -1034,6 +1034,11 @@ public class PlayerMobServant extends Summoned
         return super.isAlliedTo(entity);
     }
 
+    private LivingEntity spellAim;
+    /** 只在同步调用法术期间借用瞄准对象，不写入Mob仇恨和主人指令。 */
+    public LivingEntity swapSpellAim(LivingEntity next){LivingEntity old=spellAim;spellAim=next;return old;}
+    @Override public LivingEntity getTarget(){return spellAim!=null?spellAim:super.getTarget();}
+
     @Override
     public void setTarget(LivingEntity target) {
         super.setTarget(target != null && isValidCombatTargetForGoal(target) ? target : null);

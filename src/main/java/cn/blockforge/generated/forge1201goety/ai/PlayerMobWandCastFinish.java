@@ -90,9 +90,10 @@ final class PlayerMobWandCastFinish {
             goal.state = State.IDLE;
             return;
         }
+        var entry=new cn.blockforge.generated.goetysupreme.util.PlayerMobWandCasting.FocusEntry(goal.castingFocus,spell,null,true,-1,goal.castingWand);
         if(fireResult && cn.blockforge.generated.goetysupreme.util.SpellArc.supports(spell)) {
-            var target=goal.mob.getTarget();
-            var arc=cn.blockforge.generated.goetysupreme.util.SpellArc.find(goal.mob,target,spell,goal.castingStats);
+            var target=goal.castingAimEntity instanceof LivingEntity aim?aim:goal.mob.getTarget();
+            var arc=cn.blockforge.generated.goetysupreme.util.SpellArc.find(goal.mob,target,entry,goal.castingStats);
             if(arc==null) {
                 goal.rotation.failed(goal.castingFocusId, goal.mob.tickCount + PlayerMobWandSpellGoal.MIN_GAP_TICKS);
                 goal.interruptCast();goal.state=State.IDLE;
@@ -105,7 +106,6 @@ final class PlayerMobWandCastFinish {
             }
             cn.blockforge.generated.goetysupreme.util.SpellArc.face(goal.mob,arc);
         }
-        var entry=new cn.blockforge.generated.goetysupreme.util.PlayerMobWandCasting.FocusEntry(goal.castingFocus,spell,null,true,-1,goal.castingWand);
         if(fireResult && (!cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.ready(goal.mob,entry) || !cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.path(goal.mob,entry,goal.castingStats))){
             goal.interruptCast();goal.state=State.IDLE;return;
         }
@@ -297,6 +297,7 @@ final class PlayerMobWandCastFinish {
         goal.castingFocusId = "";
         goal.castingTouchTarget = null;
         goal.castingAimEntity = null;
+        goal.secondary=null;
         goal.castingAimYawOffset = 0.0D;
         goal.castingDisplacement = false;
         goal.castingReposition = false;

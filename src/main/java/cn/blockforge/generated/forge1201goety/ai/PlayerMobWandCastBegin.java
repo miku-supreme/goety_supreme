@@ -67,6 +67,7 @@ import cn.blockforge.generated.goetysupreme.ai.PlayerMobWandSpellGoal.State;
 final class PlayerMobWandCastBegin {
     static boolean beginCast(PlayerMobWandSpellGoal goal, FocusEntry entry, Layout layout) {
         ItemStack wand = goal.wandOf(layout);
+        var originalAim=goal.mob.swapSpellAim(goal.secondary);
         try (cn.blockforge.generated.goetysupreme.util.PlayerMobWandFocusContext.Scope ignored =
                 cn.blockforge.generated.goetysupreme.util.PlayerMobWandFocusContext.use(goal.mob, wand, entry.stack())) {
             if (!entry.isDisplacement()) goal.rotation.attempted(entry.itemId());
@@ -75,7 +76,7 @@ final class PlayerMobWandCastBegin {
                 goal.rotation.failed(entry.itemId(), goal.mob.tickCount + PlayerMobWandSpellGoal.MIN_GAP_TICKS);
             }
             return started;
-        }
+        }finally{goal.mob.swapSpellAim(originalAim);}
     }
 
     private static boolean beginCastWithFocus(PlayerMobWandSpellGoal goal, FocusEntry entry, Layout layout) {
@@ -256,11 +257,15 @@ final class PlayerMobWandCastBegin {
     }
 
     static void tickWindup(PlayerMobWandSpellGoal goal) {
+        if(goal.secondary!=null && (!goal.mob.isValidCombatTargetForGoal(goal.secondary) || goal.secondary.level()!=goal.mob.level() || goal.secondary.isSpectator())){
+            goal.interruptCast();goal.state=State.IDLE;return;
+        }
+        var originalAim=goal.mob.swapSpellAim(goal.secondary);
         try (cn.blockforge.generated.goetysupreme.util.PlayerMobWandFocusContext.Scope ignored =
                 cn.blockforge.generated.goetysupreme.util.PlayerMobWandFocusContext.use(
                         goal.mob, goal.castingWand, goal.castingFocus)) {
             tickWindupWithFocus(goal);
-        }
+        }finally{goal.mob.swapSpellAim(originalAim);}
     }
 
     private static void tickWindupWithFocus(PlayerMobWandSpellGoal goal) {
@@ -273,6 +278,10 @@ final class PlayerMobWandCastBegin {
             goal.interruptCast();goal.state=State.IDLE;return;
         }
         goal.mob.getNavigation().stop();
+        if(blocked(goal,new FocusEntry(goal.castingFocus,goal.castingSpell,null,true,-1,goal.castingWand),
+                goal.castingAimEntity instanceof LivingEntity t?t:goal.mob.getTarget())){
+            goal.interruptCast();goal.state=State.IDLE;return;
+        }
         goal.tickWindupStrafe();
         if (goal.breakWindupForRetreat()) {
             return;

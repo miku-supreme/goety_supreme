@@ -38,6 +38,8 @@ public final class PrisonGuard extends AbstractIllagerServant {
     private float rushYaw;
     private double remaining;
     private LivingEntity pushed;
+    private LivingEntity rushVictim;
+    private Vec3 rushDirection;
     private Vec3 pushDir;
     private int hitTick;
     private static final EntityDataAccessor<Integer> ACTION=SynchedEntityData.defineId(PrisonGuard.class,EntityDataSerializers.INT);
@@ -167,6 +169,7 @@ public final class PrisonGuard extends AbstractIllagerServant {
         goalSelector.addGoal(9,new LookAtPlayerGoal(this,Player.class,8));
     }
     private void begin(int id){
+        rushVictim=null;rushDirection=null;
         if(id!=SWING && id!=COMBO)getNavigation().stop();
         elapsed=0;entityData.set(ACTION,id);
     }
@@ -200,15 +203,22 @@ public final class PrisonGuard extends AbstractIllagerServant {
         }
         if(first!=null){
             begin(FINISH);
-            if(first.hurt(damageSources().mobAttack(this),(float)(getAttributeValue(Attributes.ATTACK_DAMAGE)*2D/3D)) && first.isAlive()){
-                first.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,80,1),this);
-                Vec3 before=first.getDeltaMovement();first.knockback(2D,-dir.x,-dir.z);
-                if(first.getDeltaMovement().subtract(before).dot(dir)>0){pushed=first;pushDir=dir;hitTick=first.tickCount;}
-                playSound(GeneratedMod.GUARD_HIT.get(),1,1);
-            }
+            rushVictim=first; rushDirection=dir;
             return;
         }
         remaining-=move.length();setDeltaMovement(move.x,getDeltaMovement().y,move.z);
+    }
+    private void finishImpact(){
+        var first=rushVictim;var dir=rushDirection;
+        rushVictim=null;rushDirection=null;
+        if(first==null || dir==null || !first.isAlive() || first.isRemoved() || first.level()!=level() || ally(first)
+                || !canAttack(first) || !hasLineOfSight(first) || !inSwing(first))return;
+        if(!first.hurt(damageSources().mobAttack(this),(float)(getAttributeValue(Attributes.ATTACK_DAMAGE)*2D/3D)))return;
+        playSound(GeneratedMod.GUARD_HIT.get(),1,1);
+        if(!first.isAlive())return;
+        first.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,80,1),this);
+        Vec3 before=first.getDeltaMovement();first.knockback(2D,-dir.x,-dir.z);
+        if(first.getDeltaMovement().subtract(before).dot(dir)>0){pushed=first;pushDir=dir;hitTick=first.tickCount;}
     }
     private void wallImpact(){
         if(pushed==null || pushed.tickCount==hitTick)return;
@@ -272,6 +282,8 @@ public final class PrisonGuard extends AbstractIllagerServant {
             return;
         }
         if(action==RUSH || action==FINISH){
+            if(action==FINISH && elapsed==9 && rushVictim!=null)playSound(GeneratedMod.GUARD_SWING.get(),1,1);
+            if(action==FINISH && elapsed==12)finishImpact();
             if(action==FINISH || isStaying())setDeltaMovement(0,getDeltaMovement().y,0);
             if(action==RUSH && isStaying())begin(FINISH);
             if(action==FINISH && elapsed>=24)begin(0);

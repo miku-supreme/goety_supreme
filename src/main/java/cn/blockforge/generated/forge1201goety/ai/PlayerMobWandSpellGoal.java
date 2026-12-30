@@ -455,7 +455,8 @@ public final class PlayerMobWandSpellGoal extends Goal {
             } else if (wandDrivesMovement(resolveLayout()) && maneuverSettleTicks <= 0) {
                 LivingEntity gapTarget = mob.getTarget();
                 if (gapTarget != null && gapTarget.isAlive()
-                        && mob.distanceTo(gapTarget) > engageMaxDistance(resolveLayout())) {
+                        && !mob.isStaying() && !mob.isCommanded() && mob.hasLineOfSight(gapTarget)
+                        && mob.distanceTo(gapTarget) > engageMaxDistance(resolveLayout()) && !reachableShot(gapTarget)) {
                     mob.setCombatChaseSprint(true);
                     mob.getNavigation().moveTo(gapTarget, 1.2D);
                     cn.blockforge.generated.goetysupreme.debug.WandCastProbe.log(
@@ -499,11 +500,15 @@ public final class PlayerMobWandSpellGoal extends Goal {
             tryManeuver(layout,target);
             return;
         }
+        if(!mob.isMeleeWandMode() && !mob.isCommanded() && !mob.isHealInterlude() && !mob.isWeakeningInterlude()
+                && !mob.recoveryActive() && tryAlternate(target))return;
         tickCloseRangeAssault(layout, target);
         if (tryManeuver(layout, target)) {
             return;
         }
-        if (distance > engageMaxDistance(layout)) {
+        if (distance > engageMaxDistance(layout) && !reachableShot(target)) {
+            if(!mob.hasLineOfSight(target)){if(!seekFiringPosition(target))tickStrafe(target);return;}
+            if(mob.isStaying() || mob.isCommanded())return;
             mob.setCombatChaseSprint(true);
             mob.getNavigation().moveTo(target, 1.2D);
             cn.blockforge.generated.goetysupreme.debug.WandCastProbe.log(
@@ -577,6 +582,82 @@ public final class PlayerMobWandSpellGoal extends Goal {
         return fallback;
     }
 
+    private boolean reachableShot(LivingEntity enemy){
+        return !PlayerMobWandArsenal.candidates(mob,e->e.isDamage() && !e.isDisplacement() && isUsable(e,enemy)).isEmpty();
+    }
+    private boolean tryAlternate(LivingEntity main){
+        if(!(mob.level() instanceof ServerLevel server) || reachableShot(main))return false;
+        var enemies=new java.util.ArrayList<>(mob.nearbyAttackers(THREAT_SCAN_RADIUS));
+        for(var other:cn.blockforge.generated.goetysupreme.entity.PlayerMobBattlefield.around(server,mob,THREAT_SCAN_RADIUS)){
+            if(other!=main && other!=mob && !enemies.contains(other) && mob.isValidCombatTargetForGoal(other)
+                    && com.Polarice3.Goety.utils.MobUtil.isOwnedTargetable(mob,other))enemies.add(other);
+        }
+        enemies.sort(java.util.Comparator.comparingDouble(mob::distanceTo));
+        for(var enemy:enemies){
+            if(enemy==main || enemy.isSpectator() || !mob.canAttack(enemy) || !mob.isValidCombatTargetForGoal(enemy))continue;
+            var choices=PlayerMobWandArsenal.candidates(mob,e->e.isDamage() && !e.isDisplacement() && !e.isHeal() && !e.isWeakening()
+                    && (e.isRangedSpell() || e.isConeSpell() || e.isSelfCenteredAoe()) && isUsable(e,enemy));
+            if(choices.isEmpty())continue;
+            var selected=choices.stream().filter(c->mob.activeCannon!=null && c.entry().spell()==mob.activeCannon).findFirst()
+                    .orElseGet(()->rotation.next(choices,c->c.entry().itemId()).get(0));
+            if(!PlayerMobWandArsenal.equipWand(mob,selected.wand()))return false;
+            castingAimEntity=enemy;secondary=enemy;
+            boolean started=false;
+            try{
+                started=beginCast(selected.entry(),resolveLayout());
+                if(started)cn.blockforge.generated.goetysupreme.entity.BattleTrace.event(mob,"备用施法目标",main.getId(),enemy.getId(),selected.entry().itemId());
+                return started;
+            }finally{if(!started){castingAimEntity=null;secondary=null;}}
+        }
+        return false;
+    }
+    LivingEntity secondary;
+    private Vec3 firingPoint;
+    private LivingEntity firingTarget;
+    private int searchAfter;
+    private boolean seekFiringPosition(LivingEntity target){
+        if(mob.isStaying() || mob.isCommanded() || mob.isPassenger() || mob.tactics.retreating() || !(mob.getNavigation() instanceof PlayerMobHazards nav))return false;
+        if(firingTarget==target && firingPoint!=null && !nav.isDone() && net.minecraft.core.BlockPos.containing(firingPoint).equals(nav.getTargetPos()) && firingPoint.distanceTo(target.position())>=RETREAT_TRIGGER_DISTANCE
+                && nav.safeStep(firingPoint.subtract(mob.position())))return true;
+        if(mob.tickCount<searchAfter)return false;
+        firingPoint=null;firingTarget=target;searchAfter=mob.tickCount+MIN_GAP_TICKS;
+        double furthest=0;
+        var arcs=new java.util.ArrayList<FocusEntry>();
+        for(var candidate:PlayerMobWandArsenal.candidates(mob,e->e.isDamage() && !e.isDisplacement() && !mob.isWandFocusOnCooldown(e.itemId()) && (e.isRangedSpell() || e.isConeSpell()))){
+            var entry=candidate.entry();
+            if(cn.blockforge.generated.goetysupreme.util.SpellArc.direct(entry)){furthest=Double.POSITIVE_INFINITY;break;}
+            if(cn.blockforge.generated.goetysupreme.util.SpellArc.supports(entry.spell()))arcs.add(entry);
+            else furthest=Math.max(furthest,PlayerMobWandCasting.focusRange(mob,entry));
+        }
+        if(furthest<=0 && arcs.isEmpty())return false;
+        Vec3 forward=target.position().subtract(mob.position()).multiply(1,0,1).normalize();
+        Vec3 side=new Vec3(-forward.z,0,forward.x).scale(strafeClockwise?1:-1);
+        var attackers=mob.nearbyAttackers(THREAT_SCAN_RADIUS);
+        var directions=new Vec3[]{side,side.reverse(),side.add(forward).normalize(),forward.subtract(side).normalize(),forward,side.subtract(forward).normalize(),side.add(forward).normalize().reverse()};
+        int arcBudget=directions.length;
+        for(double length=mob.getBbWidth();length<=THREAT_SCAN_RADIUS;length+=mob.getBbWidth()){
+            for(Vec3 dir:directions){
+                Vec3 delta=dir.scale(length),point=mob.position().add(delta);
+                double dist=point.distanceTo(target.position());
+                if(dist<RETREAT_TRIGGER_DISTANCE || !mob.isWithinRestriction(net.minecraft.core.BlockPos.containing(point)))continue;
+                var ray=new net.minecraft.world.level.ClipContext(mob.getEyePosition().add(delta),target.getBoundingBox().getCenter(),net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,mob);
+                if(mob.level().clip(ray).getType()!=net.minecraft.world.phys.HitResult.Type.MISS)continue;
+                if(dist>furthest && (arcs.isEmpty() || arcBudget<=0))continue;
+                if(!nav.safeStep(delta))continue;
+                if(attackers.stream().anyMatch(e->PlayerMobMeleeAttackGoal.gapDistanceSqr(mob.getBoundingBox().move(delta),e.getBoundingBox())<=mob.meleeAttackReachSqr()))continue;
+                if(dist>furthest){
+                    boolean possible=false;
+                    for(var arc:arcs){
+                        if(arcBudget--<=0)break;
+                        if(cn.blockforge.generated.goetysupreme.util.SpellArc.fromOffset(mob,target,arc,PlayerMobWandCasting.buildStats(arc.spell(),master()),delta)!=null){possible=true;break;}
+                    }
+                    if(!possible)continue;
+                }
+                if(nav.moveTo(point.x,point.y,point.z,1.2D)){firingPoint=point;return true;}
+            }
+        }
+        return false;
+    }
     private boolean castOne(LivingEntity target, Layout layout) {
         if (tryDispelTornado(layout)) {
             cn.blockforge.generated.goetysupreme.debug.WandCastProbe.cast(
@@ -617,15 +698,13 @@ public final class PlayerMobWandSpellGoal extends Goal {
             return false;
         }
         double distance = mob.distanceTo(target);
-        if(!mob.isStaying() && !mob.isCommanded() && !mob.hasLineOfSight(target)){
+        if(mob.isStaying() || mob.isCommanded())return false;
+        if(!mob.hasLineOfSight(target)){
             for(FocusEntry entry:PlayerMobWandCasting.catalog(mob,wand)){
                 if(!entry.isDamage() || mob.isWandFocusOnCooldown(entry.itemId())
-                        || !(entry.isRangedSpell() || entry.isConeSpell())
-                        || cn.blockforge.generated.goetysupreme.util.SpellArc.supports(entry.spell()))continue;
-                var nav=mob.getNavigation();
-                if(!nav.isDone() && target.blockPosition().equals(nav.getTargetPos()))return true;
-                if(nav.moveTo(target,1.2D))return true;
-                break;
+                        || !(entry.isRangedSpell() || entry.isConeSpell()))continue;
+                if(cn.blockforge.generated.goetysupreme.util.SpellArc.supports(entry.spell()) && isUsable(entry,target))return false;
+                return seekFiringPosition(target);
             }
         }
         if (closeRangeAssault) {
@@ -654,6 +733,13 @@ public final class PlayerMobWandSpellGoal extends Goal {
                 continue;
             }
             double reach;
+            if(cn.blockforge.generated.goetysupreme.util.SpellArc.direct(entry) && mob.hasLineOfSight(target))return false;
+            if(cn.blockforge.generated.goetysupreme.util.SpellArc.supports(entry.spell())){
+                if(isUsable(entry,target))return false;
+                // 没有弹道解时逐步逼近并重算，绝不将聚晶的默认距离当成极限距离。
+                needed=Math.max(needed,RETREAT_TRIGGER_DISTANCE);
+                continue;
+            }
             if (entry.isSelfCenteredAoe()) {
                 reach = PlayerMobWandCasting.focusRadius(mob, entry);
             } else if (entry.isRangedSpell() || entry.isConeSpell()) {
@@ -794,7 +880,7 @@ public final class PlayerMobWandSpellGoal extends Goal {
         if (threat != null && mob.distanceTo(threat) <= RETREAT_TRIGGER_DISTANCE) {
             return Maneuver.RETREAT;
         }
-        if (mob.distanceTo(target) > engageMaxDistance(layout)) {
+        if (mob.distanceTo(target) > engageMaxDistance(layout) && !reachableShot(target)) {
             return Maneuver.APPROACH_RANGE;
         }
         if (castsSinceReposition >= nextRepositionCasts) {
@@ -1561,6 +1647,7 @@ public final class PlayerMobWandSpellGoal extends Goal {
         if (target == null) {
             return false;
         }
+        if(cn.blockforge.generated.goetysupreme.util.SpellArc.direct(entry))return true;
         double range = PlayerMobWandCasting.focusRange(mob, entry);
         return range > 0.0D && mob.distanceTo(target) <= range;
     }
