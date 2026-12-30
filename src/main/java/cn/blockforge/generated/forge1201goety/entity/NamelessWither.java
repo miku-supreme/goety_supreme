@@ -931,7 +931,7 @@ public class NamelessWither extends NamelessWitherBase {
                 }
                 cn.blockforge.generated.goetysupreme.util.RingServantGear
                         .rollRingWeaponOverDefault(minion, this.random);
-                if (server.addFreshEntity(minion)) {
+                if (WitheringMinionControl.addMinion(server, minion, this)) {
                     GoetySummonFx.play(server, minion);
                     server.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, minion.getX(), minion.getY(1.0D),
                             minion.getZ(), 12, 0.5D, 0.8D, 0.5D, 0.05D);
@@ -952,11 +952,7 @@ public class NamelessWither extends NamelessWitherBase {
                 minion.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.NETHERITE_BOOTS));
                 minion.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,
                         new ItemStack(index == piglinCount ? Items.NETHERITE_AXE : Items.NETHERITE_SWORD));
-                WitheringMinionControl.initialize(minion, this);
-                if (minion.isRemoved()) {
-                    continue;
-                }
-                if (server.addFreshEntity(minion)) {
+                if (WitheringMinionControl.addMinion(server, minion, this)) {
                     GoetySummonFx.play(server, minion);
                     server.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, minion.getX(), minion.getY(1.0D),
                             minion.getZ(), 12, 0.5D, 0.8D, 0.5D, 0.05D);

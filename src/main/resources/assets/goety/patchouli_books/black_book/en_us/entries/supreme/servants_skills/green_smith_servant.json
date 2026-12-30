@@ -30,7 +30,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Netherfire Covers the Sky$(): Green Smith unfolds a field for 20 seconds, hammering the area with green lightning over and over - 5 damage a bolt, 4 blocks of radius - and wherever a bolt falls it leaves Green Fire and summons one skeleton servant of any kind. On top of that, every 20 ticks Green Smith fires lightning straight at 4 hostile creatures inside the field, at 16 blocks of range. While this lasts he does not move, but he has 80%% damage reduction. Cooldown 80 seconds.$(br)$(l)Soul Jar upgrades$(): give Green Smith any soul jar and it can be upgraded twice."
+      "text": "$(l)Netherfire Covers the Sky$(): Green Smith unfolds a field for 20 seconds, hammering the area with green lightning over and over - 5 damage a bolt, 4 blocks of radius - and wherever a bolt falls it leaves Green Fire and summons one skeleton servant of any kind. On top of that, every 20 ticks Green Smith fires lightning straight at 4 hostile creatures inside the field, at 16 blocks of range. While this lasts he does not move, but he has 80%% damage reduction. Cooldown 80 seconds.$(br)$(l)Soul Jar upgrades$(): Use Green Smith’s own Soul Jar to upgrade him up to twice."
     },
     {
       "type": "patchouli:text",

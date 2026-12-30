@@ -56,7 +56,7 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
     // charge_damage_multiplier / scaling_base_attack_damage
     private static final int ATTACK_HIT_TICK = 7;
     private static final int ATTACK_ANIMATION_TICKS = 18;
-    private static final int ATTACK_BROKEN_ANIMATION_TICKS = 18;
+    private static final int ATTACK_BROKEN_ANIMATION_TICKS = 20;
     private static final int CHARGE_END_ANIMATION_TICKS = 18;
     private static final int SHIELD_BREAK_TICKS = 30;
     private static final int CHARGE_PURSUIT_TICKS = 200;
@@ -93,7 +93,98 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
     public final AnimationState chargeEndAnimation = new AnimationState();
     public final AnimationState stayAnimation = new AnimationState();
     public final AnimationState stayBrokenAnimation = new AnimationState();
+    private static final byte BREAK_ELBOW = 5, ATTACK_ELBOW = 6, SPIN = 7, SPIN_STAB = 8;
+    public final AnimationState breakElbowAnimation = new AnimationState();
+    public final AnimationState attackElbowAnimation = new AnimationState();
+    public final AnimationState spinAnimation = new AnimationState();
+    public final AnimationState spinStabAnimation = new AnimationState();
+    private final java.util.Set<UUID> swept = new java.util.HashSet<>();
+    private int spinTick = -1;
     private AnimationState lastAnim;
+
+    private static int frame(int index) {
+        return (index * 20 + 23) / 24;
+    }
+
+    private boolean spinning() {
+        return getAction() == SPIN || getAction() == SPIN_STAB;
+    }
+
+    private double meleeRange() {
+        return cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.ATTACK_RANGE.get();
+    }
+
+    private boolean canChain(LivingEntity target) {
+        return isAlive() && !hasShield() && !isCommanded() && !isStaying()
+                && target != null && canHarm(target);
+    }
+
+    private boolean inReach(LivingEntity target) {
+        return canChain(target) && distanceToSqr(target) <= meleeRange() * meleeRange() && hasLineOfSight(target);
+    }
+
+    private void elbow() {
+        if (!isAlive() || hasShield() || isCommanded() || isStaying()) return;
+        boolean hit = false;
+        for (LivingEntity target : attackTargets(meleeRange())) {
+            double dy = target.getDeltaMovement().y;
+            if (!target.hurt(getServantAttack(), (float)(getAttributeValue(Attributes.ATTACK_DAMAGE) * 0.5D))) continue;
+            hit = true;
+            target.knockback(2.5D, getX() - target.getX(), getZ() - target.getZ());
+            Vec3 velocity = target.getDeltaMovement();
+            target.setDeltaMovement(velocity.x, dy, velocity.z);
+            target.hurtMarked = true;
+        }
+        if (hit) playSound(SoundEvents.ANVIL_LAND, 1.4F, 0.7F);
+    }
+
+    private List<LivingEntity> sweepTargets() {
+        double range = meleeRange();
+        return level().getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(range),
+                e -> distanceToSqr(e) <= range * range && canHarm(e) && hasLineOfSight(e));
+    }
+
+    private void beginSpin() {
+        chargeTick = -1;
+        setCharging(false);
+        stopActionMovement();
+        swept.clear();
+        spinTick = frame(12) - 1; // 本刻 goal 结束后 aiStep 还会推进一次。
+        setAction(SPIN);
+    }
+
+    private void tickSpin() {
+        stopActionMovement();
+        if (!isCommanded() && !isStaying() && !hasShield()) {
+            ++spinTick;
+            if (spinTick == frame(24) && inReach(getTarget()) && random.nextBoolean()) setAction(SPIN_STAB);
+            if (spinTick >= frame(24) && spinTick <= frame(31)) {
+                boolean hit = false;
+                for (LivingEntity victim : sweepTargets()) {
+                    if (swept.add(victim.getUUID()) && victim.hurt(getServantAttack(), (float)getAttributeValue(Attributes.ATTACK_DAMAGE))) {
+                        onBulwarkHit(victim);
+                        hit = true;
+                    }
+                }
+                if (hit) playSound(ModSounds.PIKER_PIKE.get(), 1.0F, 0.9F);
+            }
+            if (getAction() == SPIN_STAB && spinTick == frame(47) && inReach(getTarget())) performStab();
+            if (spinTick < frame(getAction() == SPIN_STAB ? 60 : 48)) return;
+        }
+        swept.clear();
+        spinTick = -1;
+        setAction(ACTION_NONE);
+    }
+
+    private void chainCharge() {
+        LivingEntity target = getTarget();
+        if (canChain(target) && (getAction() != ACTION_BREAK || hasLineOfSight(target))) {
+            beginCharge();
+        } else {
+            if (isStaying() || isCommanded()) chargeAfterShieldBreak = false;
+            setAction(ACTION_NONE);
+        }
+    }
     private int attackTick = -1;
     private int breakTick = -1;
     private int chargeTick = -1;
@@ -163,6 +254,8 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
             this.chargeAfterShieldBreak = false;
         }
         if (repaired && !this.level().isClientSide) {
+            spinTick = -1;
+            swept.clear();
             this.attackTick = -1;
             this.breakTick = -1;
             this.chargeTick = -1;
@@ -221,6 +314,7 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
         super.addAdditionalSaveData(tag);
         this.addShieldedData(tag);
         tag.putInt("AttackTick", this.attackTick);
+        tag.putByte("BulwarkAction", getAction());
         tag.putInt("BreakTick", this.breakTick);
         tag.putInt("ChargeTick", this.chargeTick);
         tag.putInt("ChargeEndTick", this.chargeEndTick);
@@ -237,6 +331,9 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
         this.setCharging(!this.hasShield() && this.chargeTick >= 0);
         this.setAction(this.isStunned() ? ACTION_BREAK : this.isCharging() ? ACTION_CHARGE
                 : this.chargeEndTick >= 0 ? ACTION_CHARGE_END : this.attackTick >= 0 ? ACTION_ATTACK : ACTION_NONE);
+        byte savedAction = tag.getByte("BulwarkAction");
+        if (!hasShield() && ((breakTick >= 0 && savedAction == BREAK_ELBOW)
+                || (attackTick >= 0 && savedAction == ATTACK_ELBOW))) setAction(savedAction);
         AttributeInstance speed = this.getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed != null) {
             speed.removeModifier(OLD_TARGET_SPEED_UUID);
@@ -299,7 +396,7 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
         this.breakTick = 0;
         this.chargeAfterShieldBreak = true;
         this.getNavigation().stop();
-        this.setAction(ACTION_BREAK);
+        this.setAction(inReach(getTarget()) ? BREAK_ELBOW : ACTION_BREAK);
         this.playSound(ModSounds.SHIELD_BREAK.get(), 1.5F, 1.0F);
     }
 
@@ -339,6 +436,10 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
         this.updateKnockbackResistance();
     }
 
+    private boolean idleLookAllowed() {
+        return getAction() == ACTION_NONE && getTarget() == null && getNavigation().isDone() && !isMoving();
+    }
+
     @Override
     protected void registerGoals() {
         super.registerGoals();
@@ -347,8 +448,14 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
         this.goalSelector.addGoal(1, new BulwarkMeleeGoal(this));
         this.goalSelector.addGoal(4, new BulwarkApproachGoal(this));
         this.goalSelector.addGoal(7, new WaterAvoidingRandomStrollGoal(this, 0.8D));
-        this.goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 8.0F));
-        this.goalSelector.addGoal(9, new RandomLookAroundGoal(this));
+        this.goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 8.0F) {
+            @Override public boolean canUse() { return idleLookAllowed() && super.canUse(); }
+            @Override public boolean canContinueToUse() { return idleLookAllowed() && super.canContinueToUse(); }
+        });
+        this.goalSelector.addGoal(9, new RandomLookAroundGoal(this) {
+            @Override public boolean canUse() { return idleLookAllowed() && super.canUse(); }
+            @Override public boolean canContinueToUse() { return idleLookAllowed() && super.canContinueToUse(); }
+        });
     }
 
     @Override
@@ -370,11 +477,17 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
         if (this.chargeCooldown > 0) {
             --this.chargeCooldown;
         }
-        if (this.breakTick >= 0) {
+        if (spinning()) {
+            tickSpin();
+        } else if (this.breakTick >= 0) {
             this.stopActionMovement();
-            if (++this.breakTick >= SHIELD_BREAK_TICKS) {
+            ++this.breakTick;
+            if (getAction() == ACTION_BREAK && breakTick <= frame(18) && inReach(target)) setAction(BREAK_ELBOW);
+            boolean combo = getAction() == BREAK_ELBOW;
+            if (combo && breakTick == frame(40)) elbow();
+            if (breakTick >= (combo ? frame(52) : SHIELD_BREAK_TICKS)) {
                 this.breakTick = -1;
-                this.setAction(ACTION_NONE);
+                chainCharge();
             }
         } else if (this.chargeEndTick >= 0) {
             this.stopActionMovement();
@@ -388,17 +501,21 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
             if (this.attackTick == ATTACK_HIT_TICK) {
                 this.performStab();
             }
-            int length = this.hasShield() ? ATTACK_ANIMATION_TICKS : ATTACK_BROKEN_ANIMATION_TICKS;
-            if (this.attackTick >= length) {
+            boolean combo = getAction() == ATTACK_ELBOW;
+            if (combo && attackTick == frame(36)) elbow();
+            int length = combo ? frame(48) : this.hasShield() ? ATTACK_ANIMATION_TICKS : ATTACK_BROKEN_ANIMATION_TICKS;
+            if (this.attackTick >= length || (combo && (isStaying() || isCommanded()))) {
                 this.attackTick = -1;
-                this.setAction(ACTION_NONE);
+                if (combo) chainCharge();
+                else this.setAction(ACTION_NONE);
             }
         }
     }
 
     private boolean hasAttackFacing() {
         byte action = this.getAction();
-        return action == ACTION_ATTACK || action == ACTION_CHARGE || action == ACTION_CHARGE_END;
+        return action == ACTION_ATTACK || action == ACTION_CHARGE || action == ACTION_CHARGE_END
+                || action == BREAK_ELBOW || action == ATTACK_ELBOW || spinning();
     }
 
     private void faceAttackTarget() {
@@ -425,7 +542,14 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
             this.yHeadRot = this.getYRot();
             return speed;
         }
-        return super.tickHeadTurn(yaw, speed);
+        float result = super.tickHeadTurn(yaw, speed);
+        // 追击时由原版控制器决定实际方向；只平滑客户端身体的节点转角，不反写导航或服务端判定。
+        if (level().isClientSide && entityData.get(DATA_COMBAT) && getAction() == ACTION_NONE
+                && isAlive() && !isPassenger() && isMoving()) {
+            yBodyRot = com.Polarice3.Goety.common.entities.ai.path.MonstrosityBodyRotControl.approach(
+                    yBodyRot, yBodyRotO, getMaxHeadYRot());
+        }
+        return result;
     }
 
     @Override
@@ -454,7 +578,7 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
     private void updateChargePursuit() {
         LivingEntity target = this.getTarget();
         if (!this.isAlive() || this.hasShield() || this.isCharging() || this.isStunned()
-                || this.chargeEndTick >= 0 || this.isStaying() || this.isCommanded()
+                || spinning() || this.chargeEndTick >= 0 || this.isStaying() || this.isCommanded()
                 || target == null || !this.canHarm(target)) {
             this.chargePursuitTicks = 0;
             this.chargePursuitTarget = null;
@@ -472,7 +596,7 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
     public boolean canStartCharge() {
         LivingEntity target = this.getTarget();
         return !this.hasShield() && this.getAction() == ACTION_NONE
-                && this.chargeCooldown <= 0 && !this.isStunned() && !this.isCommanded()
+                && (this.chargeAfterShieldBreak || this.chargeCooldown <= 0) && !this.isStunned() && !this.isCommanded()
                 && !this.isStaying() && target != null && this.canHarm(target)
                 && ((this.chargePursuitTarget == target && this.chargePursuitTicks >= CHARGE_PURSUIT_TICKS)
                         || ((this.chargeAfterShieldBreak || this.distanceTo(target) > CHARGE_MIN_DISTANCE)
@@ -483,6 +607,10 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
         if (!this.canStartCharge()) {
             return;
         }
+        beginCharge();
+    }
+
+    private void beginCharge() {
         this.chargeCooldown =
                 cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.CHARGE_COOLDOWN_TICKS.get();
         this.chargePursuitTicks = 0;
@@ -507,6 +635,10 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
         }
         if (this.chargeTick >= cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.CHARGE_MAX_TICKS.get()) {
             this.endCharge();
+            return;
+        }
+        if (inReach(target) && sweepTargets().size() >= 2) {
+            beginSpin();
             return;
         }
         ++this.chargeTick;
@@ -559,7 +691,8 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
         }
         this.attackTick = 0;
         this.getNavigation().stop();
-        this.setAction(ACTION_ATTACK);
+        this.setAction(!hasShield() && chargeCooldown <= 0 && canChain(getTarget()) && random.nextBoolean()
+                ? ATTACK_ELBOW : ACTION_ATTACK);
         this.faceAttackTarget();
     }
 
@@ -649,9 +782,14 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
                     this.idleAnimation, this.idleBrokenAnimation, this.idleCombatAnimation,
                     this.idleCombatBrokenAnimation, this.attackAnimation, this.attackBrokenAnimation,
                     this.shieldBreakAnimation, this.chargeAnimation, this.chargeEndAnimation,
+                    this.breakElbowAnimation, this.attackElbowAnimation, this.spinAnimation, this.spinStabAnimation,
                     this.stayAnimation, this.stayBrokenAnimation}) {
                 state.stop();
             }
+            if (target == spinAnimation) target.start(tickCount - frame(12));
+            if (target == spinStabAnimation) target.start(tickCount - frame(24));
+            if (target == breakElbowAnimation && lastAnim == shieldBreakAnimation) target.start(breakAnimationStart);
+            if (target == shieldBreakAnimation) breakAnimationStart = tickCount;
             this.lastAnim = target;
         }
         if (target != null) {
@@ -659,7 +797,12 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
         }
     }
 
+    private int breakAnimationStart;
     public AnimationState currentAnimState() {
+        if (getAction() == BREAK_ELBOW) return breakElbowAnimation;
+        if (getAction() == ATTACK_ELBOW) return attackElbowAnimation;
+        if (getAction() == SPIN) return spinAnimation;
+        if (getAction() == SPIN_STAB) return spinStabAnimation;
         if (this.getAction() == ACTION_BREAK) {
             return this.shieldBreakAnimation;
         }
@@ -754,7 +897,8 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
         @Override
         public boolean canUse() {
             byte action = this.guard.getAction();
-            return action == ACTION_ATTACK || action == ACTION_BREAK || action == ACTION_CHARGE_END;
+            return action == ACTION_ATTACK || action == ACTION_BREAK || action == ACTION_CHARGE_END
+                    || action == BREAK_ELBOW || action == ATTACK_ELBOW || guard.spinning();
         }
 
         @Override
@@ -799,7 +943,7 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
         public boolean canUse() {
             LivingEntity target = this.guard.getTarget();
             return target != null && this.guard.canHarm(target) && !this.guard.isStunned()
-                    && !this.guard.isCharging() && this.guard.chargeEndTick < 0
+                    && !this.guard.isCharging() && !guard.spinning() && this.guard.chargeEndTick < 0
                     && this.guard.attackTick < 0
                     && ((!this.guard.isCommanded() && !this.guard.isStaying())
                             || this.guard.attackTargets(cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.ATTACK_RANGE.get()).contains(target))
@@ -810,7 +954,7 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
         public boolean canContinueToUse() {
             LivingEntity target = this.guard.getTarget();
             return target != null && this.guard.canHarm(target) && !this.guard.isStunned()
-                    && !this.guard.isCharging() && this.guard.chargeEndTick < 0
+                    && !this.guard.isCharging() && !guard.spinning() && this.guard.chargeEndTick < 0
                     && this.guard.attackTick < 0
                     && ((!this.guard.isCommanded() && !this.guard.isStaying())
                             || this.guard.attackTargets(cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.ATTACK_RANGE.get()).contains(target))
@@ -865,7 +1009,7 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
 
         @Override
         public boolean canUse() {
-            return this.guard.canStartCharge();
+            return this.guard.isCharging() || this.guard.canStartCharge();
         }
 
         @Override

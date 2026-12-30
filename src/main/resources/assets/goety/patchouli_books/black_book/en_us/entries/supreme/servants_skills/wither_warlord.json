@@ -18,7 +18,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Unyielding Spirit$(): while more than 2 creatures are hostile to him the Warlord temporarily gains attributes - each creature beyond those 2 raises his base attack by 5%% and his armor by 1. His base attack never climbs past 24, and his armor never past 25.$(br)$(l)Unbroken Ice$(): all of the Warlord's moves deal half damage to targets with Chill Hide, but double damage to frost-type enemies."
+      "text": "$(l)Unyielding Spirit$(): while more than 2 creatures are hostile to him the Warlord temporarily gains attributes - each creature beyond those 2 raises his base attack by 5%% and his armor by 1. Base values plus this skill cap at 24 attack and 25 armor by default. Other bonuses do not count toward these caps.$(br)$(l)Unbroken Ice$(): all of the Warlord's moves deal half damage to targets with Chill Hide, but double damage to frost-type enemies."
     },
     {
       "type": "patchouli:text",

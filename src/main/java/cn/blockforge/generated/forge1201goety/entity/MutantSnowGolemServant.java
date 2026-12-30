@@ -855,7 +855,6 @@ public class MutantSnowGolemServant extends AbstractMutantServant implements ISe
                     MobSpawnType.MOB_SUMMONED, null, null);
             summoned.setTarget(getTarget());
             if (serverLevel.addFreshEntity(summoned)) {
-                summoned.updateSummonRoster();
                 spawned = true;
                 GoetySummonFx.play(serverLevel, summoned);
                 serverLevel.sendParticles(ParticleTypes.SNOWFLAKE, summoned.getX(),

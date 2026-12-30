@@ -37,9 +37,13 @@ public final class WitheringMinionLedger extends SavedData {
     public boolean register(UUID minion, UUID owner) {
         if (owner.equals(owners.get(minion))) return true;
         if (count(owner) >= WitheringMinionControl.LIMIT) return false;
-        owners.put(minion, owner);
-        setDirty();
+        restore(minion, owner);
         return true;
+    }
+
+    /** 读档补记只阻止后续超额召唤，不删除既存实体。 */
+    public void restore(UUID minion, UUID owner) {
+        if (!owner.equals(owners.put(minion, owner))) setDirty();
     }
 
     public void release(UUID minion) {

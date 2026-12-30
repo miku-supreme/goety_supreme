@@ -1292,7 +1292,7 @@ new Keyframe(1.0F, KeyframeAnimations.degreeVec(0.0F, 0.0F, -70.0F), AnimationCh
         float[][] last, from;
         float started;
         float clipStart;
-        int window;
+        int window, clipSerial;
         int cast = -1;
         boolean moving;
     }
@@ -1339,12 +1339,14 @@ new Keyframe(1.0F, KeyframeAnimations.degreeVec(0.0F, 0.0F, -70.0F), AnimationCh
         int cast = entity.getCastAnimation();
         PoseHistory history=histories.computeIfAbsent(entity, ignored -> new PoseHistory());
         int window=entity.chargeWindow();
-        if(cast!=history.cast || window!=history.window){
+        boolean restarted = history.clipSerial != entity.castClipSerial();
+        history.clipSerial = entity.castClipSerial();
+        if(restarted || cast!=history.cast || window!=history.window){
             int length=cast==AbstractGreenSmith.CAST_FIELD?445:cast==AbstractGreenSmith.CAST_FORWARD?80:window>0?window+20:Math.max(60,-window);
             history.clipStart=entity.tickCount-Math.max(0,length-entity.getCastAnimationTick());
             history.window=window;
         }
-        if (cast != history.cast || (cast == AbstractGreenSmith.CAST_NONE && moving != history.moving)) {
+        if (restarted || cast != history.cast || (cast == AbstractGreenSmith.CAST_NONE && moving != history.moving)) {
             float[][] spare=history.from;
             history.from=history.last;
             history.last=spare;

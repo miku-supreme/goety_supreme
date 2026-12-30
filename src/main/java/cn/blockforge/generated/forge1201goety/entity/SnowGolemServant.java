@@ -363,17 +363,23 @@ public class SnowGolemServant extends Summoned implements IServant, OwnableEntit
         }
     }
 
+    private boolean rosterSynced;
+    private java.util.UUID rosterOwner;
+
     @Override public void onAddedToWorld(){
         super.onAddedToWorld();
+        rosterSynced = false;
         updateSummonRoster();
     }
 
     public void updateSummonRoster() {
-        if (level() instanceof ServerLevel serverLevel) {
-            SnowServantRoster roster = SnowServantRoster.get(serverLevel);
-            if (isAlive() && !isRemoved()) roster.track(getUUID(), getOwnerId());
-            else roster.forget(getUUID());
-        }
+        // 跨维后旧实体的剩余 tick 不能删除新实体已经接管的同 UUID 席位。
+        if (isRemoved() || !(level() instanceof ServerLevel serverLevel)) return;
+        java.util.UUID owner = isAlive() ? getOwnerId() : null;
+        if (rosterSynced && java.util.Objects.equals(rosterOwner, owner)) return;
+        SnowServantRoster.get(serverLevel).track(getUUID(), owner);
+        rosterOwner = owner;
+        rosterSynced = true;
     }
 
     @Override

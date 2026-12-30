@@ -694,7 +694,7 @@ public final class PlayerMobWandCasting {
         double attribute = master == null ? 0.0D : ModAttributes.getRadius(master);
         double radius=base+attribute+enchant;
         return switch(spellName(entry.spell())){
-            case "AnnihilationOverloadSpell" -> 5D+focusRange(mob,entry);
+            case "AnnihilationOverloadSpell" -> cn.blockforge.generated.goetysupreme.compat.LadderAnnihilation.SLAM_RADIUS;
             case "RoundTeethSpell" -> radius+(entry.rightStaff()?1:0)+(entry.spell().typeStaff(entry.wand(),com.Polarice3.Goety.api.magic.SpellType.NETHER)?1:0);
             case "VoidVesselSpell" -> cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.vesselRadius(entry,radius,focusRange(mob,entry));
             case "WindHornSpell" -> (int)radius*(entry.rightStaff()?2:1);

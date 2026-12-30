@@ -135,8 +135,9 @@ public final class GreenSmithSoulJarHelper {
     private GreenSmithSoulJarHelper() {
     }
 
-    public static void applyDraugrSoulJar(AbstractGreenSmith smith, Player player, ItemStack stack) {
-        smith.draugrSoulJarGiven = true;
+    public static void applyExtraNecromancerJar(AbstractGreenSmith smith, Player player, ItemStack stack) {
+        if (stack.is(GeneratedMod.MINI_GRAVE_SOUL_JAR.get())) smith.hauntSoulJarGiven = true;
+        else smith.draugrSoulJarGiven = true;
         if (!player.getAbilities().instabuild) {
             stack.shrink(1);
         }

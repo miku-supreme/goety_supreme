@@ -1377,10 +1377,10 @@ public abstract class AbstractWitherWarlord extends Summoned
         int extra = enemies - 2;
         attack.removeModifier(RAGE_ATTACK_ID);
         armor.removeModifier(RAGE_ARMOR_ID);
-        double currentAttack = attack.getValue();
-        double currentArmor = armor.getValue();
+        double currentAttack = attack.getBaseValue();
+        double currentArmor = armor.getBaseValue();
         double rageAttack = Math.max(0.0D,
-                Math.min(SupremeMobsConfig.WITHER_WARLORD_ATTACK_TOTAL_CAP.get() - currentAttack, BASE_ATTACK * 0.05D * extra));
+                Math.min(SupremeMobsConfig.WITHER_WARLORD_ATTACK_TOTAL_CAP.get() - currentAttack, currentAttack * 0.05D * extra));
         double rageArmor = Math.max(0.0D, Math.min(SupremeMobsConfig.WITHER_WARLORD_ARMOR_TOTAL_CAP.get() - currentArmor, extra));
         attack.addTransientModifier(new AttributeModifier(RAGE_ATTACK_ID, "warlord_rage_attack",
                 rageAttack, AttributeModifier.Operation.ADDITION));

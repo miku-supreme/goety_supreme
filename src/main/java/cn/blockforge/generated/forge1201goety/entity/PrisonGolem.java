@@ -160,10 +160,17 @@ public class PrisonGolem extends AbstractGolemServant {
             SynchedEntityData.defineId(PrisonGolem.class, EntityDataSerializers.INT);
     private final java.util.Set<java.util.UUID> detectors = new java.util.HashSet<>();
     private int deployCooldown, deployLeft, deployed;
+    // 沿用 Goety AbstractNecromancer.SummonZombieSpell 的范围和归属判定。
+    // UUID 仅维护宿主销毁联动；旧档、已卸载探测器不占本次召唤额度。
+    private int activeDetectors() {
+        return level().getEntitiesOfClass(PrisonDetector.class, getBoundingBox().inflate(64.0D, 16.0D, 64.0D),
+                detector -> detector.isAlive() && detector.getTrueOwner() == this).size();
+    }
+
     private boolean deploymentReady(){
         var target=getTarget();
         return prisonAction()==0 && !isSummoning() && !isAttackAnimating() && deployCooldown<=0
-                && detectors.size()<6 && target!=null && target.isAlive() && canAttack(target);
+                && target!=null && target.isAlive() && canAttack(target) && activeDetectors()<6;
     }
     private boolean legacyDeployment;
     private static final EntityDataAccessor<CompoundTag> CIRCLES =
@@ -187,7 +194,7 @@ public class PrisonGolem extends AbstractGolemServant {
         if(elapsed%4!=0)return;
         var data=entityData.get(CIRCLES);
         Vec3 point=circleAt(elapsed);
-        if(elapsed>=28 && deployLeft>0 && detectors.size()<6){
+        if(elapsed>=28 && deployLeft>0 && activeDetectors()<6){
             // 兼容旧存档在前摇结束前保存的召唤；新阵位不可用时不在别处瞬移出生。
             if(legacyDeployment && point==null && data.isEmpty())point=PrisonDetector.prepare(server,this);
             var detector=point==null?null:PrisonDetector.spawn(server,this,point);
@@ -263,7 +270,7 @@ public class PrisonGolem extends AbstractGolemServant {
             // isCharging 仅表示追击移速，不是技能锁；近战结束后优先部署。
             if(!deploymentReady())return;
             deployed=0;
-            deployLeft = Math.min(6 - detectors.size(), 2 + random.nextInt(2));
+            deployLeft = Math.min(6 - activeDetectors(), 2 + random.nextInt(2));
             legacyDeployment=false;
             entityData.set(CIRCLES,new CompoundTag());
             entityData.set(DATA_ACTION, DEPLOY_TICKS);
@@ -701,15 +708,6 @@ public class PrisonGolem extends AbstractGolemServant {
         boolean captured = false;
         Entity captureTarget = this.pendingCaptureTarget;
         this.pendingCaptureTarget = null;
-        if (captureTarget != null) {
-            float captureBonus = bonus;
-            if (smash && captureTarget instanceof LivingEntity livingTarget) {
-                captureBonus += maxHealthPercentDamage(livingTarget);
-            }
-            if (tryCaptureDefeatedEnemy(captureTarget, captureBonus)) {
-                captured = true;
-            }
-        }
         for (LivingEntity victim : this.level().getEntitiesOfClass(LivingEntity.class,
                 smash ? slamAttackBox(radius)
                         : attackBox(SWEEP_FORWARD_OFFSET, SWEEP_RADIUS, SWEEP_VERTICAL_RADIUS),
@@ -718,6 +716,11 @@ public class PrisonGolem extends AbstractGolemServant {
                 continue;
             }
             float damage = baseDamage + (smash ? maxHealthPercentDamage(victim) : 0.0F);
+            // 仅在实际命中列表内判断原主目标，捕获与普通伤害共用本次掷值。
+            if (victim == captureTarget && tryCapture(victim, damage, false)) {
+                captured = true;
+                continue;
+            }
             if (victim.hurt(this.damageSources().mobAttack(this), damage)) {
                 if (smash) {
                     applySlamKnockback(victim, SMASH_KNOCKBACK, SMASH_LAUNCH);
@@ -782,19 +785,14 @@ public class PrisonGolem extends AbstractGolemServant {
         return level.getBlockState(BlockPos.containing(x, y - 0.1D, z));
     }
 
-    private boolean tryCaptureDefeatedEnemy(Entity target, float bonus) {
-        if (level().isClientSide || !(target instanceof LivingEntity living)) return false;
-        return tryCapture(living,bonus,false);
-    }
-
-    boolean tryCapture(LivingEntity living,float bonus,boolean confirmedKill){
+    boolean tryCapture(LivingEntity living,float damage,boolean confirmedKill){
         if ((!confirmedKill && !living.isAlive()) || living instanceof Player || isAlliedTo(living)) return false;
         if (getTrueOwner() == null) return false;
         BlockPos prison = pickPrisonForCapture(living);
         if (prison == null && GolemServantConfig.PRISON.CONVERT_REQUIRES_PRISON.get()) return false;
         if (living.getMaxHealth() > GolemServantConfig.PRISON.CONVERT_MAX_HEALTH.get()) return false;
         if (isBossLike(living)) return false;
-        if (!confirmedKill && !wouldDefeat(living, bonus)) return false;
+        if (!confirmedKill && !wouldDefeat(living, damage)) return false;
         if (random.nextFloat() * 100.0F >= GolemServantConfig.PRISON.CONVERT_CHANCE_PERCENT.get()) return false;
         return capture(living, prison);
     }
@@ -858,9 +856,7 @@ public class PrisonGolem extends AbstractGolemServant {
         return (float) (target.getMaxHealth() * SMASH_MAX_HEALTH_DAMAGE_PERCENT / 100.0D);
     }
 
-    private boolean wouldDefeat(LivingEntity target, float bonus) {
-        float damage = (float) getAttributeValue(Attributes.ATTACK_DAMAGE);
-        float rolled = rollAttackDamage(damage) + bonus;
+    private boolean wouldDefeat(LivingEntity target, float rolled) {
         float afterArmor = CombatRules.getDamageAfterAbsorb(rolled,
                 (float) target.getArmorValue(),
                 (float) target.getAttributeValue(Attributes.ARMOR_TOUGHNESS));

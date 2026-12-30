@@ -26,7 +26,8 @@ import cn.blockforge.generated.goetysupreme.ai.FollowOwnerGoal;
 import cn.blockforge.generated.goetysupreme.ai.WitheringSkeletonFollowGoal;
 import cn.blockforge.generated.goetysupreme.GeneratedMod;
 import cn.blockforge.generated.goetysupreme.util.ServantTargetRules;
-import cn.blockforge.generated.goetysupreme.util.WitheringMinionControl;
+import cn.blockforge.generated.goetysupreme.entity.NamelessWither;
+import com.Polarice3.Goety.common.entities.neutral.ZPiglinServant;
 import cn.blockforge.generated.goetysupreme.data.WitheringMinionLedger;
 import cn.blockforge.generated.goetysupreme.entity.WitherServant;
 
@@ -35,45 +36,49 @@ public final class WitheringMinionControl {
     public static final int LIMIT = 8;
     public static final String OWNER = "goety_supreme:withering_summoner";
     private static final String SPEED_GIVEN = "goety_supreme:withering_speed_given";
-    private static final Set<WitherSkeletonServant> ATTACHED =
+    private static final Set<LivingEntity> ATTACHED =
             Collections.newSetFromMap(new WeakHashMap<>());
 
     private WitheringMinionControl() { }
 
-    public static void initialize(WitherSkeletonServant minion, LivingEntity owner) {
-        CompoundTag data = minion.getPersistentData();
-        data.putUUID(OWNER, owner.getUUID());
-        if (minion.level() instanceof ServerLevel server
-                && !WitheringMinionLedger.get(server).register(minion.getUUID(), owner.getUUID())) {
-            minion.discard();
-            return;
-        }
+    private static void grantSpeed(WitherSkeletonServant minion, CompoundTag data) {
         if (!data.getBoolean(SPEED_GIVEN)) {
             data.putBoolean(SPEED_GIVEN, true);
             minion.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, -1, 0,
                     false, false, false)); // 不显示药水粒子，也不显示状态图标。
         }
-        attach(minion);
     }
 
     public static LivingEntity summoner(WitherSkeletonServant minion) {
         CompoundTag data = minion.getPersistentData();
         if (data.hasUUID(OWNER) && minion.level() instanceof ServerLevel server) {
             Entity owner = server.getEntity(data.getUUID(OWNER));
-            return owner instanceof WitherServant wither ? wither : null;
+            return owner instanceof WitherServant wither ? wither
+                    : owner instanceof NamelessWither nameless ? nameless : null;
         }
         return null;
     }
 
-    public static int count(LivingEntity owner, ServerLevel server) {
-        for (ServerLevel level : server.getServer().getAllLevels()) {
-            java.util.List<WitherSkeletonServant> owned = new java.util.ArrayList<>();
-            for (Entity entity : level.getAllEntities()) {
-                if (entity instanceof WitherSkeletonServant minion && minion.isAlive()
-                        && owner.getUUID().equals(minion.getOwnerId())) owned.add(minion);
+    /** 新兵与读档分开处理：旧兵不因补登记时满额而消失，失败入场不占用名额。 */
+    public static boolean addMinion(ServerLevel server, LivingEntity minion, LivingEntity owner) {
+        if (minion.isRemoved()) return false;
+        WitheringMinionLedger ledger = WitheringMinionLedger.get(server);
+        if (!ledger.register(minion.getUUID(), owner.getUUID())) return false;
+        boolean added = false;
+        try {
+            minion.getPersistentData().putUUID(OWNER, owner.getUUID());
+            if (minion instanceof WitherSkeletonServant skeleton) {
+                grantSpeed(skeleton, skeleton.getPersistentData());
+                attach(skeleton);
             }
-            for (WitherSkeletonServant minion : owned) initialize(minion, owner);
+            added = server.addFreshEntity(minion);
+            return added;
+        } finally {
+            if (!added) ledger.release(minion.getUUID());
         }
+    }
+
+    public static int count(LivingEntity owner, ServerLevel server) {
         return WitheringMinionLedger.get(server).count(owner.getUUID());
     }
 
@@ -91,22 +96,25 @@ public final class WitheringMinionControl {
 
     @SubscribeEvent
     public static void onTick(LivingEvent.LivingTickEvent event) {
-        if (!(event.getEntity() instanceof WitherSkeletonServant minion)
-                || !(minion.level() instanceof ServerLevel)) return;
-        if (!minion.getPersistentData().hasUUID(OWNER)) {
-            if (minion.getTrueOwner() instanceof WitherServant owner && owner.isStarEmbedded()) {
-                initialize(minion, owner);
-            } else return;
-        } else if (!ATTACHED.contains(minion)) {
-            ServerLevel server = (ServerLevel) minion.level();
-            if (!WitheringMinionLedger.get(server).register(minion.getUUID(),
-                    minion.getPersistentData().getUUID(OWNER))) {
-                minion.discard();
-                return;
+        LivingEntity entity = event.getEntity();
+        if (!(entity instanceof WitherSkeletonServant || entity instanceof ZPiglinServant)
+                || !(entity.level() instanceof ServerLevel server) || !entity.isAlive()) return;
+        if (!ATTACHED.contains(entity)) {
+            CompoundTag tag = entity.getPersistentData();
+            if (!tag.hasUUID(OWNER)) {
+                LivingEntity parent = entity instanceof WitherSkeletonServant skeleton
+                        ? skeleton.getTrueOwner() : ((ZPiglinServant)entity).getTrueOwner();
+                if (!(parent instanceof NamelessWither) && !(entity instanceof WitherSkeletonServant
+                        && parent instanceof WitherServant wither && wither.isStarEmbedded())) return;
+                tag.putUUID(OWNER, parent.getUUID());
             }
-            attach(minion);
+            WitheringMinionLedger.get(server).restore(entity.getUUID(), tag.getUUID(OWNER));
+            if (entity instanceof WitherSkeletonServant skeleton) {
+                grantSpeed(skeleton, tag);
+                attach(skeleton);
+            } else ATTACHED.add(entity);
         }
-        if (!minion.isAlive()) return;
+        if (!(entity instanceof WitherSkeletonServant minion)) return;
         if (minion.tickCount % 20 == 0 && !minion.isCommanded()
                 && minion.getTarget() != null && isAirTarget(minion.getTarget())) {
             LivingEntity ground = GroundFirstTargetGoal.nearestGround(minion);
@@ -117,7 +125,7 @@ public final class WitheringMinionControl {
     @SubscribeEvent
     public static void onLeave(EntityLeaveLevelEvent event) {
         Entity entity = event.getEntity();
-        if (entity instanceof WitherSkeletonServant && event.getLevel() instanceof ServerLevel server
+        if ((entity instanceof WitherSkeletonServant || entity instanceof ZPiglinServant) && event.getLevel() instanceof ServerLevel server
                 && entity.getPersistentData().hasUUID(OWNER)
                 && entity.getRemovalReason() != null && entity.getRemovalReason().shouldDestroy()) {
             WitheringMinionLedger.get(server).release(entity.getUUID());

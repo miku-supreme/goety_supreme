@@ -84,7 +84,6 @@ import cn.blockforge.generated.goetysupreme.util.SupremeBossHurt;
 import cn.blockforge.generated.goetysupreme.api.SupremeChargeAuraHolder;
 import cn.blockforge.generated.goetysupreme.util.SupremeChargeAura;
 import cn.blockforge.generated.goetysupreme.util.WitheringMinionControl;
-import cn.blockforge.generated.goetysupreme.data.WitheringMinionLedger;
 import cn.blockforge.generated.goetysupreme.util.ServantFeedHeal;
 
 public abstract class AbstractWitherServantBase extends Summoned
@@ -748,12 +747,7 @@ public abstract class AbstractWitherServantBase extends Summoned
             minion.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(minion.blockPosition()),
                     MobSpawnType.TRIGGERED, null, null);
             equipMinion(minion, index);
-            WitheringMinionControl.initialize(minion, this);
-            if (minion.isRemoved()) continue;
-            if (!serverLevel.addFreshEntity(minion)) {
-                WitheringMinionLedger.get(serverLevel).release(minion.getUUID());
-                continue;
-            }
+            if (!WitheringMinionControl.addMinion(serverLevel, minion, this)) continue;
             GoetySummonFx.play(serverLevel, minion);
             serverLevel.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, minion.getX(), minion.getY(1.0D), minion.getZ(),
                     12, 0.5D, 0.8D, 0.5D, 0.05D);

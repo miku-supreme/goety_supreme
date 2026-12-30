@@ -285,6 +285,7 @@ public abstract class AbstractWildMage extends Summoned implements RangedAttackM
     private int pendingSpell = CAST_NONE;
 
     private int lastCastAnimation = CAST_NONE;
+    private int clientCastRemaining;
     private int castAnimation;
     private int castElapsed;
     private int castLength;
@@ -758,9 +759,13 @@ public abstract class AbstractWildMage extends Summoned implements RangedAttackM
 
     private void tickClientAnimations() {
         int cast = this.getCastAnimation();
-        if (cast != this.lastCastAnimation) {
+        // 同一刻结束并排入相同动作时，客户端可能看不到中间的空闲态。
+        int remaining = this.getCastAnimationTick();
+        boolean restart = cast != CAST_NONE && (cast != lastCastAnimation || remaining > clientCastRemaining);
+        clientCastRemaining = remaining;
+        if (cast != this.lastCastAnimation || restart) {
             this.lastCastAnimation = cast;
-            if (cast != CAST_NONE) {
+            if (restart) {
                 this.castAnimationState.start(this.tickCount);
             }
         }

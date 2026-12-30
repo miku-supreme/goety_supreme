@@ -28,7 +28,16 @@ public final class LadderPassives {
         boolean supreme$hasRoom(LivingEntity caster,LivingEntity owner);
     }
     private record Link(Method states,Method tick,Field remaining,Field interval,Field drain,Method magic,
-                        Field outgoing,Field incoming,Field hitCost){
+                        Field outgoing,Field incoming,Field hitCost,Method drainSwitch){
+        // 新版由法术自身决定是否启用默认周期扣费；旧版无该开关时保持原行为。
+        static Method drainSwitch(Class<?> parent){
+            try{
+                Method method=parent.getDeclaredMethod("useDefaultSoulDrain");
+                method.setAccessible(true);
+                return method;
+            }catch(NoSuchMethodException absent){return null;}
+        }
+
         static Link resolve(Class<?> type)throws ReflectiveOperationException{
             Class<?> parent=type.getSuperclass();
             ClassLoader loader=type.getClassLoader();
@@ -40,7 +49,7 @@ public final class LadderPassives {
                     state.getField("remainingTicks"),state.getField("interval"),state.getField("soulDrainAmount"),
                     modern?Class.forName(API+"utils.DamageDetector",false,loader).getMethod("isMagicDamage",DamageSource.class):null,
                     modern?cfg.getField("SoulOverflowDamageMultiplier"):null,modern?cfg.getField("SoulOverflowDamageTakenMultiplier"):null,
-                    modern?cfg.getField("SoulOverflowSoulPerHit"):null);
+                    modern?cfg.getField("SoulOverflowSoulPerHit"):null,drainSwitch(parent));
         }
     }
     private static final ClassValue<Optional<Link>> LINKS=new ClassValue<>(){
@@ -132,11 +141,12 @@ public final class LadderPassives {
             if(r.link.remaining.getInt(r.state)<=0)return;
             var player=PlayerMobSoulAccount.owner(mob);
             boolean valid=player!=null && player.getUUID().equals(r.owner);
-            if(valid && elapsed.merge(key,1,Integer::sum)>=r.interval){
+            if(valid && (r.link.drainSwitch==null || (boolean)r.link.drainSwitch.invoke(spell))
+                    && elapsed.merge(key,1,Integer::sum)>=r.interval){
                 elapsed.put(key,0);valid=PlayerMobSoulAccount.pay(mob,r.cost);
             }
             if(!valid)r.link.remaining.setInt(r.state,0);
-        }catch(IllegalAccessException ex){LOG.warn("阶梯被动维持检查失败",ex);}
+        }catch(ReflectiveOperationException ex){LOG.warn("阶梯被动维持检查失败",ex);close(mob,r);}
     }
     private void close(PlayerMobServant mob,Running r){
         try{

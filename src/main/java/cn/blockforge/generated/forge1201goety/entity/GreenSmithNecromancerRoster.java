@@ -503,6 +503,7 @@ public final class GreenSmithNecromancerRoster {
                         + smith.soulJarLifespanBonusTicks());
                 minion.setPersistenceRequired();
                 smith.applySoulJarSummonBuffs(minion);
+                if (row == 2 && minion instanceof GraveSoulNecromancerServant haunt) haunt.setNecroLevel(1);
                 // 贡品召回的高位死法不一定继承 Goety 的 AbstractNecromancer。
                 if (row == ranks.length - 1 && smallBossType != null) {
                     minion.getPersistentData().putUUID(AbstractGreenSmith.NECROMANCER_TAG, smith.getUUID());
@@ -516,7 +517,7 @@ public final class GreenSmithNecromancerRoster {
                         if (drowned != null) {
                             necromancer.addSummon(drowned);
                         }
-                    } else if (AbstractGreenSmith.isBoneFocusNecromancer(baseRanks[row][i + 1])) {
+                    } else if (!(minion instanceof GraveSoulNecromancerServant) && AbstractGreenSmith.isBoneFocusNecromancer(baseRanks[row][i + 1])) {
                         necromancer.addSummon(ModEntityType.SKELETON_SERVANT.get());
                     } else if (AbstractGreenSmith.CAIRN_NECROMANCER_SERVANT_ID.equals(minionId)) {
                         necromancer.addSummon(ModEntityType.ZOMBIE_SERVANT.get());
@@ -570,30 +571,23 @@ public final class GreenSmithNecromancerRoster {
 
 
     public static ResourceLocation pickSmallBossType(AbstractGreenSmith smith) {
-        if (smith.smallBossSoulJarTypes.isEmpty()) {
-            return null;
-        }
-        return smith.smallBossSoulJarTypes.get(smith.getRandom().nextInt(smith.smallBossSoulJarTypes.size()));
+        var available = smith.smallBossSoulJarTypes.stream().filter(GreenSmithTributes::eligibleType).toList();
+        return available.isEmpty() ? null : available.get(smith.getRandom().nextInt(available.size()));
     }
 
     public static ResourceLocation[] pickNecromancerTrio(AbstractGreenSmith smith, ResourceLocation[] base) {
         ResourceLocation[] trio = base.clone();
-        Set<ResourceLocation> used = new LinkedHashSet<>(Arrays.asList(base));
+        List<ResourceLocation> pool = new ArrayList<>();
         ResourceLocation draugr = smith.availableDraugrServant();
         ResourceLocation sunken = smith.availableSunkenServant();
-        for (int i = 0; i < trio.length; i++) {
-            ResourceLocation pick = null;
-            if (draugr != null && smith.getRandom().nextFloat() < AbstractGreenSmith.DRAUGR_REPLACEMENT_CHANCE) {
-                pick = draugr;
-            } else if (sunken != null && smith.getRandom().nextFloat() < AbstractGreenSmith.OMINOUS_REPLACEMENT_CHANCE) {
-                pick = sunken;
-            }
-            if (pick == null || used.contains(pick)) {
-                continue;
-            }
-            used.remove(trio[i]);
-            trio[i] = pick;
-            used.add(pick);
+        if (draugr != null) pool.add(draugr);
+        if (sunken != null) pool.add(sunken);
+        if (smith.hauntSoulJarGiven) pool.add(
+                ResourceLocation.fromNamespaceAndPath("goety_supreme", "haunt_necromancer_servant"));
+        pool.removeAll(Arrays.asList(base));
+        for (int i = 0; i < trio.length && !pool.isEmpty(); i++) {
+            if (smith.getRandom().nextFloat() < AbstractGreenSmith.EXTRA_NECROMANCER_CHANCE)
+                trio[i] = pool.remove(smith.getRandom().nextInt(pool.size()));
         }
         return trio;
     }

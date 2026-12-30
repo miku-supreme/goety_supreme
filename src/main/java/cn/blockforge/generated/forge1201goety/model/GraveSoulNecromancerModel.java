@@ -10,7 +10,7 @@ import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
+
 import cn.blockforge.generated.goetysupreme.entity.GraveSoulNecromancerServant;
 
 /** 以用户Java为基准，仅补bbmodel导出遗漏的皇冠中心拉伸；UV和动画不变。 */
@@ -33,41 +33,7 @@ public class GraveSoulNecromancerModel extends HierarchicalModel<GraveSoulNecrom
     private static final int STATE_ALERT = 2;
     private static final int STATE_ACTION = 3;
 
-    private java.util.List<ModelPart> poseParts;
-    /** 上一帧的最终姿势（切换时拿它当过渡起点）。 */
-    private float[][] lastPose;
-    private float[][] blendFrom;
-    private int blendTicks;
-    private int lastState = -1;
-
-    private void ensurePoseBuffers() {
-        if (this.poseParts == null) {
-            this.poseParts = this.root().getAllParts().toList();
-        }
-    }
-
-    private float[][] capturePose() {
-        float[][] out = new float[this.poseParts.size()][];
-        for (int i = 0; i < out.length; i++) {
-            ModelPart part = this.poseParts.get(i);
-            out[i] = new float[] {part.x, part.y, part.z, part.xRot, part.yRot, part.zRot};
-        }
-        return out;
-    }
-
-    /** 把 {@code from} 的姿势按权重 {@code t} 混进当前姿势。 */
-    private void applyBlend(float[][] from, float t) {
-        for (int i = 0; i < this.poseParts.size(); i++) {
-            ModelPart part = this.poseParts.get(i);
-            float[] f = from[i];
-            part.x = Mth.lerp(t, f[0], part.x);
-            part.y = Mth.lerp(t, f[1], part.y);
-            part.z = Mth.lerp(t, f[2], part.z);
-            part.xRot = Mth.lerp(t, f[3], part.xRot);
-            part.yRot = Mth.lerp(t, f[4], part.yRot);
-            part.zRot = Mth.lerp(t, f[5], part.zRot);
-        }
-    }
+    private final AnimationHandoff handoff = new AnimationHandoff();
 
     public GraveSoulNecromancerModel(ModelPart root) {
         this.root = root;
@@ -136,7 +102,7 @@ public class GraveSoulNecromancerModel extends HierarchicalModel<GraveSoulNecrom
     public void setupAnim(GraveSoulNecromancerServant entity, float limbSwing, float limbSwingAmount,
             float ageInTicks, float netHeadYaw, float headPitch) {
         this.root().getAllParts().forEach(ModelPart::resetPose);
-        this.ensurePoseBuffers();
+
 
         boolean actionAnimation = entity.attackAnimationState.isStarted()
                 || entity.summonAnimationState.isStarted()
@@ -144,17 +110,10 @@ public class GraveSoulNecromancerModel extends HierarchicalModel<GraveSoulNecrom
         boolean walking = !actionAnimation && entity.walkAnimation.isMoving();
         boolean alerting = !actionAnimation && !walking && entity.isAlerting();
         // 状态变了就用上一帧最终姿势当过渡起点，抹平「走路→待机/警觉/技能」的硬切。
-        int state = actionAnimation ? STATE_ACTION
-                : walking ? STATE_WALK
-                : alerting ? STATE_ALERT
-                : STATE_IDLE;
-        if (state != this.lastState) {
-            if (this.lastPose != null) {
-                this.blendFrom = this.lastPose;
-                this.blendTicks = TRANSITION_TICKS;
-            }
-            this.lastState = state;
-        }
+        int state = entity.attackAnimationState.isStarted() ? STATE_ACTION
+                : entity.summonAnimationState.isStarted() ? STATE_ACTION + 1
+                : entity.spellAnimationState.isStarted() ? STATE_ACTION + 2
+                : walking ? STATE_WALK : alerting ? STATE_ALERT : STATE_IDLE;
 
         entity.walkAnimationState.animateWhen(walking, entity.tickCount);
         entity.alertAnimationState.animateWhen(alerting, entity.tickCount);
@@ -169,15 +128,6 @@ public class GraveSoulNecromancerModel extends HierarchicalModel<GraveSoulNecrom
 
         this.animate(entity.attackAnimationState, GraveSoulNecromancerAnimation.THROW_BALL, ageInTicks, 1.0F);
         this.animate(entity.summonAnimationState, GraveSoulNecromancerAnimation.SUMMON_CHILD, ageInTicks, 1.0F);
-
-        // 过渡：上一帧姿势 → 当前动画姿势，smoothstep 缓动（与 GreenSmithModel 同一套）。
-        if (this.blendTicks > 0 && this.blendFrom != null
-                && this.blendFrom.length == this.poseParts.size()) {
-            float t = 1.0F - (float) this.blendTicks / TRANSITION_TICKS;
-            t = t * t * (3.0F - 2.0F * t);
-            this.applyBlend(this.blendFrom, t);
-            --this.blendTicks;
-        }
-        this.lastPose = this.capturePose();
+        handoff.finish(entity, root(), state, ageInTicks, TRANSITION_TICKS);
     }
 }

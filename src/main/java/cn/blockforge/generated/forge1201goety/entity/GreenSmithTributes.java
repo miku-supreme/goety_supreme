@@ -277,9 +277,10 @@ public final class GreenSmithTributes {
                 }
                 return InteractionResult.sidedSuccess(smith.level().isClientSide);
             }
-            if (!smith.draugrSoulJarGiven && AbstractGreenSmith.cataclysmLoaded() && isDraugrSoulJar(stack)) {
+            if ((!smith.hauntSoulJarGiven && stack.is(GeneratedMod.MINI_GRAVE_SOUL_JAR.get()))
+                    || (!smith.draugrSoulJarGiven && AbstractGreenSmith.cataclysmLoaded() && isDraugrSoulJar(stack))) {
                 if (!smith.level().isClientSide) {
-                    smith.applyDraugrSoulJar(player, stack);
+                    smith.applyExtraNecromancerJar(player, stack);
                 }
                 return InteractionResult.sidedSuccess(smith.level().isClientSide);
             }
@@ -517,6 +518,20 @@ public final class GreenSmithTributes {
     }
 
     public static LivingEntity storedNecromancer(AbstractGreenSmith smith, ItemStack stack) {
+        ResourceLocation item = ForgeRegistries.ITEMS.getKey(stack.getItem());
+        String fixed = item == null ? null : switch (item.toString()) {
+            case "goety_supreme:crypt_soul_jar" -> "goety_supreme:crypt_necromancer_servant";
+            case "goety_supreme:reaper_soul_jar" -> "goety_supreme:reaper_necromancer_servant";
+            case "goety_astrology:confuser_soul_jar" -> "goety_astrology:confuser_necromancer";
+            case "goetyawaken:wraith_necromancer_soul_jar" -> "goetyawaken:wraith_necromancer_servant";
+            case "goetyawaken:parched_necromancer_soul_jar" -> "goetyawaken:parched_necromancer_servant";
+            case "goetyominous:storm_soul_jar" -> "goetyominous:storm_necromancer_servant";
+            default -> null;
+        };
+        if (fixed != null) {
+            EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(ResourceLocation.tryParse(fixed));
+            return type != null && type.create(smith.level()) instanceof Summoned servant ? servant : null;
+        }
         if (!(stack.getItem() instanceof ReviveServantItem)) {
             return null;
         }
@@ -548,27 +563,39 @@ public final class GreenSmithTributes {
     }
 
     public static boolean isNecromancerLike(LivingEntity entity, ResourceLocation key) {
-        return key.getPath().contains("necromancer")
+        return entity.getType().is(ALLOW) || key.getPath().contains("necromancer")
                 || entity.getClass().getName().contains("Necromancer");
     }
 
+    private static final net.minecraft.tags.TagKey<EntityType<?>> ALLOW = bossTag("advanced_necromancers");
+    private static final net.minecraft.tags.TagKey<EntityType<?>> DENY = bossTag("excluded_necromancers");
+
+    private static net.minecraft.tags.TagKey<EntityType<?>> bossTag(String path) {
+        return net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ENTITY_TYPE,
+                ResourceLocation.fromNamespaceAndPath("goety_supreme", "green_smith/" + path));
+    }
+
+    static boolean eligibleType(ResourceLocation id) {
+        if (id == null || !ForgeRegistries.ENTITY_TYPES.containsKey(id)) return false;
+        EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(id);
+        if (type == null || type.is(DENY) || id.equals(AbstractGreenSmith.DRAUGR_NECROMANCER_SERVANT_ID)) return false;
+        if (type.is(ALLOW)) return true;
+        String path = id.getPath();
+        if (path.contains("wither") || path.contains("wild_mage") || path.contains("draugr")
+                || ("goety_ladder".equals(id.getNamespace()) && path.contains("void_necromancer"))) return false;
+        // 只认上游源码核实的初始 220 血类型，不读取运行时属性或罐内血量。
+        return switch (id.toString()) {
+            case "goety:drowned_necromancer_servant", "goety_supreme:crypt_necromancer_servant",
+                    "goety_supreme:reaper_necromancer_servant", "goetyominous:storm_necromancer_servant",
+                    "goetyawaken:wraith_necromancer_servant", "goetyawaken:parched_necromancer_servant",
+                    "goety_astrology:confuser_necromancer", "goety_outlands:illager_necromancer_servant",
+                    "goety_outlands:archmage_necromancer_servant" -> true;
+            default -> false;
+        };
+    }
+
     public static boolean isSmallBossNecromancer(LivingEntity necromancer) {
-        if (necromancer == null || necromancer.getMaxHealth() < AbstractGreenSmith.SMALL_BOSS_MIN_HEALTH) {
-            return false;
-        }
-        ResourceLocation key = ForgeRegistries.ENTITY_TYPES.getKey(necromancer.getType());
-        if (key == null) {
-            return false;
-        }
-        String namespace = key.getNamespace();
-        String path = key.getPath();
-        if ("goety_ladder".equals(namespace) && path.contains("void_necromancer")) {
-            return false;
-        }
-        if (path.contains("wild_mage") || path.contains("wither")) {
-            return false;
-        }
-        return isNecromancerLike(necromancer, key);
+        return necromancer instanceof Summoned && eligibleType(ForgeRegistries.ENTITY_TYPES.getKey(necromancer.getType()));
     }
 
     public static int getSoulJarUpgrades(AbstractGreenSmith smith) {

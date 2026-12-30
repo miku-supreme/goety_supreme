@@ -256,9 +256,13 @@ public abstract class AbstractBulgeServant extends AbstractJerotesServant implem
             if (isAlive()) {
                 idleAnimationState.startIfStopped(tickCount);
             }
+            // 海浪由自己的 ANIM_STATE 管理同一射击状态，不在父类覆盖。
+            if (this instanceof SeaWaveServant) return;
             boolean casting = isCasting();
             if (casting && !wasCasting) {
                 shootAnimationState.start(tickCount);
+            } else if (!casting && wasCasting) {
+                shootAnimationState.stop();
             }
             wasCasting = casting;
         }

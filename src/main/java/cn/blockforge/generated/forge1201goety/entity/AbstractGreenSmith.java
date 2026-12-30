@@ -436,8 +436,7 @@ public abstract class AbstractGreenSmith extends Summoned implements UndeadCapeB
     static final ResourceLocation DRAUGR_NECROMANCER_SERVANT_ID =
             ResourceLocation.fromNamespaceAndPath("goety_cataclysm", "draugr_necromancer_servant");
 
-    static final float OMINOUS_REPLACEMENT_CHANCE = 0.5F;
-    static final float DRAUGR_REPLACEMENT_CHANCE = 0.5F;
+    static final float EXTRA_NECROMANCER_CHANCE = 0.5F;
     static final String GOETY_CATACLYSM_MOD_ID = "goety_cataclysm";
 
     static boolean ominousLoaded() {
@@ -509,8 +508,6 @@ public abstract class AbstractGreenSmith extends Summoned implements UndeadCapeB
     static final int MAX_BLACKGUARDS = 3;
 
     static final int MAX_SKELETONS = 16;
-
-    static final float SMALL_BOSS_MIN_HEALTH = 220.0F;
 
     static final float SMALL_BOSS_SUMMON_CHANCE = 0.30F;
 
@@ -585,6 +582,9 @@ public abstract class AbstractGreenSmith extends Summoned implements UndeadCapeB
     }
 
     private int lastCastAnimation = CAST_NONE;
+    private int clientCastRemaining;
+    private int clipSerial;
+    public int castClipSerial() { return clipSerial; }
     int castAnimation;
     int castEffect = EFFECT_NONE;
     int castElapsed;
@@ -615,6 +615,7 @@ public abstract class AbstractGreenSmith extends Summoned implements UndeadCapeB
     public int cloudCooldown;
 
     boolean draugrSoulJarGiven;
+    boolean hauntSoulJarGiven;
 
     final List<ResourceLocation> smallBossSoulJarTypes = new ArrayList<>();
 
@@ -822,6 +823,7 @@ public abstract class AbstractGreenSmith extends Summoned implements UndeadCapeB
         tag.putBoolean(NIGHT_DONE_TAG, this.nightDone);
         tag.putFloat("AttackSpeed", this.getAttackSpeed());
         tag.putInt("GreenSmithSoulJarUpgrades", this.soulJarUpgrades);
+        tag.putBoolean("GreenHauntSoulJar", hauntSoulJarGiven);
         tag.putBoolean("GreenDraugrSoulJar", this.draugrSoulJarGiven);
         if (!this.smallBossSoulJarTypes.isEmpty()) {
             ListTag list = new ListTag();
@@ -866,6 +868,7 @@ public abstract class AbstractGreenSmith extends Summoned implements UndeadCapeB
         this.fieldCooldown = tag.getInt("GreenFieldCd");
         this.cloudCooldown = tag.getInt("GreenCloudCd");
         this.teleportToTargetCooldown = tag.getInt("GreenTeleportCd");
+        hauntSoulJarGiven = tag.getBoolean("GreenHauntSoulJar");
         this.draugrSoulJarGiven = tag.getBoolean("GreenDraugrSoulJar");
         this.smallBossSoulJarTypes.clear();
         ListTag smallBossJars = tag.getList("GreenSmallBossSoulJars", 8);
@@ -999,8 +1002,8 @@ public abstract class AbstractGreenSmith extends Summoned implements UndeadCapeB
         GreenSmithTributes.applyRedstoneFocusGift(this, player, stack);
     }
 
-    void applyDraugrSoulJar(Player player, ItemStack stack) {
-        GreenSmithSoulJarHelper.applyDraugrSoulJar(this, player, stack);
+    void applyExtraNecromancerJar(Player player, ItemStack stack) {
+        GreenSmithSoulJarHelper.applyExtraNecromancerJar(this, player, stack);
     }
 
     LivingEntity storedNecromancer(ItemStack stack) {
@@ -1414,9 +1417,14 @@ public abstract class AbstractGreenSmith extends Summoned implements UndeadCapeB
 
     void tickClientAnimations() {
         int cast = this.getCastAnimation();
-        if (cast != this.lastCastAnimation) {
+        // 同一刻结束并排入相同动作时，客户端可能看不到中间的空闲态。
+        int remaining = this.getCastAnimationTick();
+        boolean restart = cast != CAST_NONE && (cast != lastCastAnimation || remaining > clientCastRemaining);
+        clientCastRemaining = remaining;
+        if (cast != this.lastCastAnimation || restart) {
             this.lastCastAnimation = cast;
-            if (cast != CAST_NONE) {
+            if (restart) {
+                ++clipSerial;
                 this.castAnimationState.start(this.tickCount);
             }
         }
@@ -1907,20 +1915,21 @@ public abstract class AbstractGreenSmith extends Summoned implements UndeadCapeB
             if (key == null) {
                 continue;
             }
-            if (isServantCategory(key.getPath(), category)) {
+            if (isServantCategory(living, key, category)) {
                 ++count;
             }
         }
         return count;
     }
 
-    static boolean isServantCategory(String path, String category) {
+    static boolean isServantCategory(LivingEntity living, ResourceLocation key, String category) {
+        // 与召唤阵容检查共用识别逻辑，扩展标签指定的死法不能再占普通骷髅名额。
+        if (isNecromancerLike(living, key)) return "necromancer".equals(category);
+        String path = key.getPath();
         return switch (category) {
             case "blackguard" -> path.contains("blackguard");
             case "vanguard" -> path.contains("vanguard");
-            case "necromancer" -> path.contains("necromancer");
-            case "skeleton" -> !path.contains("blackguard") && !path.contains("vanguard")
-                    && !path.contains("necromancer");
+            case "skeleton" -> !path.contains("blackguard") && !path.contains("vanguard");
             default -> false;
         };
     }

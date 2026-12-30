@@ -177,7 +177,7 @@ public final class PrisonGuard extends AbstractIllagerServant {
                 if(inSwing(target) && hasLineOfSight(target)){
                     boolean combo=misses>=3 || random.nextFloat()<0.30F;
                     misses=combo?0:misses+1;begin(combo?COMBO:SWING);
-                }else if(!isStaying() && onGround() && rushCooldown==0 && distanceToSqr(target)>64 && hasLineOfSight(target)){
+                }else if(!isStaying() && onGround() && rushCooldown==0 && distanceToSqr(target)>=8.0D*8.0D && hasLineOfSight(target)){
                     begin(READY);rushCooldown=200;
                 }
                 else if(!isStaying())getNavigation().moveTo(target,1);

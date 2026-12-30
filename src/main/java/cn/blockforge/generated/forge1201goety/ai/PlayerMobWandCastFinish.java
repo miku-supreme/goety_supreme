@@ -113,6 +113,15 @@ final class PlayerMobWandCastFinish {
                 || !cn.blockforge.generated.goetysupreme.util.PlayerMobWandCasting.debuffNeeded(goal.mob,entry,goal.mob.getTarget())))){
             goal.interruptCast();goal.state=State.IDLE;return;
         }
+        if (fireResult && cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.WRAITH.equals(entry.itemId())) {
+            // 前摇期间可能已有同主寂闪入场。扣灵魂、取材料前重新按原法术上限检查。
+            goal.ownedCache = null;
+            if (!goal.summonBelowLimit(entry)) {
+                goal.interruptCast();
+                goal.state = State.IDLE;
+                return;
+            }
+        }
         boolean ladderHeal=entry.isItem("goety_ladder","soulhealpro_spell_focus");
         if(fireResult && ladderHeal){
             if(!goal.healCondition(entry)){goal.interruptCast();goal.state=State.IDLE;return;}

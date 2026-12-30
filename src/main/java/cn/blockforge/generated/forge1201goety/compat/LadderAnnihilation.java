@@ -21,6 +21,8 @@ import java.util.function.Supplier;
 /** 阶梯新版的两处施法者强转：用仆从自身的 UUID、护甲、背包和反噬，复用阶梯原生标记与特效。 */
 public final class LadderAnnihilation {
     private LadderAnnihilation(){}
+    // 阶梯过载的范围加成仅扩大查询框，最终命中仍限制在五格内。
+    public static final double SLAM_RADIUS=5D;
     public static final String SLAM="goety_ladder:annihilation_overload_spell_focus",BURN="goety_ladder:annihilation_burn_spell_focus";
     private static final String ROOT="com.mc_xiaoming.GoetyLadder.",VOID=ROOT+"common.magic.spell.void_spell.";
     private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
@@ -63,10 +65,14 @@ public final class LadderAnnihilation {
         int slot=pearl(mob);if(slot<0)return;var a=Lazy.API;
         try{
             boolean force=mob.ladderPassives.active("goety_ladder:void_force_spell_focus"),core=(boolean)a.core.invoke(null,mob),hit=false;
-            int potency=stats.getPotency()+WandUtil.getPotencyLevel(mob);double radius=5D+stats.getRange()+WandUtil.getRangeLevel(mob);
+            int potency=stats.getPotency();double radius=SLAM_RADIUS+stats.getRange();
+            if(WandUtil.enchantedFocus(mob)){
+                potency+=WandUtil.getPotencyLevel(mob);
+                radius+=WandUtil.getRangeLevel(mob);
+            }
             MobEffect fear=(MobEffect)((Supplier<?>)a.fear.get(null)).get();
             mob.getServantStorage().removeItem(slot,1);mob.setDeltaMovement(0,-1.2D,0);mob.hurtMarked=true;mob.resetFallDistance();
-            for(var victim:world.getEntitiesOfClass(LivingEntity.class,mob.getBoundingBox().inflate(radius),e->e!=mob && e.isAlive() && !e.isSpectator() && !MobUtil.areAllies(mob,e) && mob.isValidCombatTargetForGoal(e))){
+            for(var victim:world.getEntitiesOfClass(LivingEntity.class,mob.getBoundingBox().inflate(radius),e->e!=mob && e.isAlive() && !e.isSpectator() && !MobUtil.areAllies(mob,e) && !mob.isAlliedTo(e) && mob.distanceTo(e)<=SLAM_RADIUS && mob.isValidCombatTargetForGoal(e))){
                 float damage=8F+victim.getMaxHealth()*0.01F+potency;
                 if(!victim.hurt(mob.damageSources().mobAttack(mob),damage))continue;
                 hit=true;victim.push(0,0.5,0);

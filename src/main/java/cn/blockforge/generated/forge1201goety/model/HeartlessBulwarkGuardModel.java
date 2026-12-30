@@ -18,15 +18,6 @@ import cn.blockforge.generated.goetysupreme.animation.HeartlessBulwarkGuardAnima
 
 /** 无心盾卫（heartless bulwark guard）模型，由用户提供的 Blockbench 导出转写。 */
 public class HeartlessBulwarkGuardModel<T extends Entity> extends HierarchicalModel<T> {
-    // 张望时只替换左臂链，原始导出动作和风暴先锋均不修改。
-    private static final AnimationDefinition LOOK_AROUND=ordinaryLook();
-    private static AnimationDefinition ordinaryLook(){
-        var original=HeartlessBulwarkGuardAnimations.IDLE_BROKEN;
-        var neutral=HeartlessBulwarkGuardAnimations.IDLE_COMBAT_BROKEN;
-        var channels=new java.util.HashMap<>(original.boneAnimations());
-        for(String bone:java.util.List.of("left arm","手部2","肩甲"))channels.put(bone,neutral.boneAnimations().get(bone));
-        return new AnimationDefinition(original.lengthInSeconds(),original.looping(),channels);
-    }
 	// This layer location should be baked with EntityRendererProvider.Context in the entity renderer and passed into this model's constructor
 	public static final ModelLayerLocation LAYER_LOCATION = new ModelLayerLocation(ResourceLocation.fromNamespaceAndPath("goety_supreme", "heartless_bulwark_guard"), "main");
     private final ModelPart root,body,head,shield;
@@ -43,77 +34,53 @@ public class HeartlessBulwarkGuardModel<T extends Entity> extends HierarchicalMo
 		MeshDefinition meshdefinition = new MeshDefinition();
 		PartDefinition partdefinition = meshdefinition.getRoot();
 
-		PartDefinition 凋零骷髅 = partdefinition.addOrReplaceChild("凋零骷髅", CubeListBuilder.create(), PartPose.offset(0.0F, 24.0F, 0.0F));
-
-		PartDefinition body = 凋零骷髅.addOrReplaceChild("body", CubeListBuilder.create().texOffs(64, 64).addBox(-4.0F, -10.0F, -2.0F, 8.0F, 12.0F, 4.0F, new CubeDeformation(0.0F))
-		.texOffs(70, 36).addBox(-4.0F, -10.0F, -2.0F, 8.0F, 12.0F, 4.0F, new CubeDeformation(0.05F)), PartPose.offset(0.0F, -13.0F, 0.0F));
-
-		PartDefinition 铠甲 = body.addOrReplaceChild("铠甲", CubeListBuilder.create().texOffs(72, 21).addBox(-7.0F, -10.0F, -1.0F, 8.0F, 11.0F, 4.0F, new CubeDeformation(0.1F)), PartPose.offset(3.0F, 0.0F, -1.0F));
-
-		PartDefinition 裙甲 = 铠甲.addOrReplaceChild("裙甲", CubeListBuilder.create(), PartPose.offset(-3.0F, 0.0F, -1.25F));
-
-		PartDefinition cube_r1 = 裙甲.addOrReplaceChild("cube_r1", CubeListBuilder.create().texOffs(92, 19).addBox(-5.0F, -6.0F, -1.0F, 6.0F, 6.0F, 0.0F, new CubeDeformation(0.1F)), PartPose.offsetAndRotation(2.0F, 6.0F, 0.0F, -0.1745F, 0.0F, 0.0F));
-
-		PartDefinition head = body.addOrReplaceChild("head", CubeListBuilder.create().texOffs(0, 62).addBox(-4.0F, -8.0F, -4.0F, 8.0F, 8.0F, 8.0F, new CubeDeformation(0.0F)), PartPose.offset(0.0F, -10.0F, 0.0F));
-
-		PartDefinition cube_r2 = head.addOrReplaceChild("cube_r2", CubeListBuilder.create().texOffs(92, 0).addBox(-8.0F, -3.0F, -1.0F, 9.0F, 3.0F, 9.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(3.5F, 2.5F, -2.5F, 0.2618F, 0.0F, 0.0F));
-
-		PartDefinition 头盔 = head.addOrReplaceChild("头盔", CubeListBuilder.create().texOffs(0, 40).addBox(-4.0F, -8.0F, -5.0F, 8.0F, 8.0F, 8.0F, new CubeDeformation(0.05F))
-		.texOffs(88, 71).addBox(-1.0F, -9.0F, -2.0F, 2.0F, 1.0F, 2.0F, new CubeDeformation(0.0F)), PartPose.offset(0.0F, 0.0F, 1.0F));
-
-		PartDefinition cube_r3 = 头盔.addOrReplaceChild("cube_r3", CubeListBuilder.create().texOffs(88, 74).addBox(-1.5F, -5.0F, 0.0F, 3.0F, 5.0F, 0.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(0.0F, -9.0F, -1.0F, 0.0F, -0.7854F, 0.0F));
-
-		PartDefinition cube_r4 = 头盔.addOrReplaceChild("cube_r4", CubeListBuilder.create().texOffs(88, 74).addBox(-1.5F, -5.0F, 0.0F, 3.0F, 5.0F, 0.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(0.0F, -9.0F, -1.0F, 0.0F, 0.7854F, 0.0F));
-
-		PartDefinition cube_r5 = 头盔.addOrReplaceChild("cube_r5", CubeListBuilder.create().texOffs(1, 1).addBox(-4.0F, -2.0F, -1.0F, 8.0F, 2.0F, 2.0F, new CubeDeformation(0.05F)), PartPose.offsetAndRotation(0.0F, -1.75F, 3.0F, -0.3054F, 0.0F, 0.0F));
-
-		PartDefinition 面甲 = 头盔.addOrReplaceChild("面甲", CubeListBuilder.create(), PartPose.offset(0.0F, -4.0F, 0.0F));
-
-		PartDefinition cube_r6 = 面甲.addOrReplaceChild("cube_r6", CubeListBuilder.create().texOffs(32, 66).addBox(-7.0F, -6.0F, -1.0F, 8.0F, 6.0F, 8.0F, new CubeDeformation(0.2F)), PartPose.offsetAndRotation(3.0F, 4.2539F, -5.6857F, -0.0873F, 0.0F, 0.0F));
-
-		PartDefinition 披风 = head.addOrReplaceChild("披风", CubeListBuilder.create().texOffs(72, 0).addBox(-4.0F, -1.0455F, 1.4137F, 8.0F, 20.0F, 1.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(0.0F, 0.5F, 2.0F, 0.0436F, 0.0F, 0.0F));
-
-		PartDefinition left_arm = body.addOrReplaceChild("left arm", CubeListBuilder.create(), PartPose.offsetAndRotation(4.0F, -9.0F, 1.0F, -1.2208F, -0.0843F, -0.0226F));
-
-		PartDefinition 手部2 = left_arm.addOrReplaceChild("手部2", CubeListBuilder.create().texOffs(26, 80).mirror().addBox(-2.0F, 0.0F, -2.0F, 4.0F, 9.0F, 4.0F, new CubeDeformation(0.05F)).mirror(false)
-		.texOffs(72, 80).mirror().addBox(-1.0F, 0.0F, -1.0F, 2.0F, 12.0F, 2.0F, new CubeDeformation(0.0F)).mirror(false)
-		.texOffs(42, 80).addBox(-2.0F, 4.0F, -2.0F, 4.0F, 8.0F, 4.0F, new CubeDeformation(0.2F)), PartPose.offset(1.0F, 0.0F, 0.0F));
-
-		PartDefinition cube_r7 = 手部2.addOrReplaceChild("cube_r7", CubeListBuilder.create().texOffs(70, 55).addBox(-3.0F, -4.0F, -1.0F, 4.0F, 4.0F, 5.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(0.5F, 13.0F, -1.5F, 0.0F, 0.0F, 0.5672F));
-
-		PartDefinition 肩甲 = 手部2.addOrReplaceChild("肩甲", CubeListBuilder.create(), PartPose.offset(1.5F, 2.5F, 0.0F));
-
-		PartDefinition cube_r8 = 肩甲.addOrReplaceChild("cube_r8", CubeListBuilder.create().texOffs(7, 89).addBox(-3.0F, -4.0F, -1.0F, 4.0F, 4.0F, 5.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(1.5F, 5.0F, -1.5F, 0.0F, 0.0F, -0.1745F));
-
-		PartDefinition cube_r9 = 肩甲.addOrReplaceChild("cube_r9", CubeListBuilder.create().texOffs(6, 78).addBox(-4.0F, -6.0F, -1.0F, 5.0F, 6.0F, 5.0F, new CubeDeformation(0.1F)), PartPose.offsetAndRotation(1.5F, 2.0F, -1.5F, 0.0F, 0.0F, -0.3491F));
-
-		PartDefinition 盾 = 手部2.addOrReplaceChild("盾", CubeListBuilder.create().texOffs(40, 36).addBox(-8.0F, -10.0F, -2.0F, 14.0F, 27.0F, 1.0F, new CubeDeformation(0.0F))
-		.texOffs(58, 80).addBox(-9.0F, -2.0F, -3.0F, 1.0F, 19.0F, 2.0F, new CubeDeformation(0.0F))
-		.texOffs(0, 78).addBox(6.0F, -11.0F, -3.0F, 1.0F, 28.0F, 2.0F, new CubeDeformation(0.0F))
-		.texOffs(70, 52).addBox(-9.0F, 17.0F, -3.0F, 16.0F, 1.0F, 2.0F, new CubeDeformation(0.0F))
-		.texOffs(80, 83).addBox(-1.0F, -11.0F, -3.0F, 7.0F, 1.0F, 2.0F, new CubeDeformation(0.0F))
-		.texOffs(88, 55).addBox(-2.0F, -11.0F, -3.0F, 1.0F, 9.0F, 2.0F, new CubeDeformation(0.0F))
-		.texOffs(80, 80).addBox(-9.0F, -3.0F, -3.0F, 7.0F, 1.0F, 2.0F, new CubeDeformation(0.0F))
-		.texOffs(92, 89).addBox(-4.0F, -2.0F, -1.0F, 6.0F, 6.0F, 1.0F, new CubeDeformation(0.0F))
-		.texOffs(80, 86).addBox(-2.0F, -1.0F, -1.0F, 2.0F, 4.0F, 4.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(1.1007F, 13.1511F, -2.4973F, 1.1814F, -0.0619F, 0.0173F));
-
-		PartDefinition right_arm = body.addOrReplaceChild("right arm", CubeListBuilder.create(), PartPose.offsetAndRotation(-4.0F, -8.6F, 1.3F, 0.0F, 0.0F, 0.1309F));
-
-		PartDefinition 手部 = right_arm.addOrReplaceChild("手部", CubeListBuilder.create().texOffs(26, 80).addBox(-2.0F, -2.0F, -2.2427F, 4.0F, 9.0F, 4.0F, new CubeDeformation(0.05F))
-		.texOffs(72, 80).addBox(-1.0F, -1.3431F, -1.2426F, 2.0F, 12.0F, 2.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(-1.0522F, 1.2897F, 0.3863F, 0.1339F, 0.05F, -0.0099F));
-
-		PartDefinition 长矛 = 手部.addOrReplaceChild("长矛", CubeListBuilder.create().texOffs(0, 0).addBox(-1.0F, 0.0F, -26.0F, 1.0F, 1.0F, 35.0F, new CubeDeformation(0.0F))
-		.texOffs(45, 86).addBox(-1.0F, 0.0F, -26.0F, 1.0F, 1.0F, 35.0F, new CubeDeformation(0.1F))
-		.texOffs(88, 67).addBox(-1.5F, -0.5F, 9.0F, 2.0F, 2.0F, 2.0F, new CubeDeformation(0.0F))
-		.texOffs(6, 89).addBox(-1.5F, -0.5F, -27.0F, 2.0F, 2.0F, 1.0F, new CubeDeformation(0.0F))
-		.texOffs(0, 36).addBox(-0.5F, -2.5F, -41.0F, 0.0F, 6.0F, 20.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(0.4131F, 8.9127F, -0.3694F, -0.1282F, -0.023F, -0.0663F));
-
-		PartDefinition left_leg = 凋零骷髅.addOrReplaceChild("left leg", CubeListBuilder.create().texOffs(64, 80).mirror().addBox(-0.9128F, -0.0038F, -1.0F, 2.0F, 12.0F, 2.0F, new CubeDeformation(0.0F)).mirror(false)
-		.texOffs(26, 93).addBox(-2.0F, 1.0F, -2.0F, 4.0F, 9.0F, 4.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(-2.0F, -12.0F, 0.0F, 0.0F, 0.0F, 0.0873F));
-
-		PartDefinition right_leg = 凋零骷髅.addOrReplaceChild("right leg", CubeListBuilder.create().texOffs(64, 80).addBox(-1.0872F, -0.0038F, -1.0F, 2.0F, 12.0F, 2.0F, new CubeDeformation(0.0F))
-		.texOffs(26, 93).mirror().addBox(-2.0F, 1.0F, -2.0F, 4.0F, 9.0F, 4.0F, new CubeDeformation(0.0F)).mirror(false), PartPose.offsetAndRotation(2.0F, -12.0F, 0.0F, 0.0F, 0.0F, -0.0873F));
-
+        PartDefinition 凋零骷髅 = partdefinition.addOrReplaceChild("凋零骷髅", CubeListBuilder.create(), PartPose.offsetAndRotation(0.0F, 24.0F, 0.0F, 0.0F, 0.0F, 0.0F));
+        PartDefinition body = 凋零骷髅.addOrReplaceChild("body", CubeListBuilder.create().texOffs(64, 64).addBox(-4.0F, -10.0F, -2.0F, 8.0F, 12.0F, 4.0F, new CubeDeformation(0.0F))
+            .texOffs(70, 36).addBox(-4.0F, -10.0F, -2.0F, 8.0F, 12.0F, 4.0F, new CubeDeformation(0.05F)), PartPose.offsetAndRotation(0.0F, -13.0F, 0.0F, 0.0F, 0.0F, 0.0F));
+        PartDefinition 铠甲 = body.addOrReplaceChild("铠甲", CubeListBuilder.create().texOffs(72, 21).addBox(-7.0F, -10.0F, -1.0F, 8.0F, 11.0F, 4.0F, new CubeDeformation(0.2F)), PartPose.offsetAndRotation(3.0F, 0.0F, -1.0F, 0.0F, 0.0F, 0.0F));
+        PartDefinition 裙甲 = 铠甲.addOrReplaceChild("裙甲", CubeListBuilder.create(), PartPose.offsetAndRotation(-3.0F, 0.0F, -1.25F, 0.0F, 0.0F, 0.0F));
+        裙甲.addOrReplaceChild("cube_r3", CubeListBuilder.create().texOffs(92, 19).addBox(-5.0F, -6.0F, -1.0F, 6.0F, 6.0F, 0.0F, new CubeDeformation(0.2F)), PartPose.offsetAndRotation(2.0F, 6.0F, 0.0F, -0.1745329F, 0.0F, 0.0F));
+        PartDefinition head = body.addOrReplaceChild("head", CubeListBuilder.create().texOffs(0, 62).addBox(-4.0F, -8.0F, -4.0F, 8.0F, 8.0F, 8.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(0.0F, -10.0F, 0.0F, 0.0F, 0.0F, 0.0F));
+        head.addOrReplaceChild("cube_r5", CubeListBuilder.create().texOffs(92, 0).addBox(-4.5F, -1.5F, -4.5F, 9.0F, 3.0F, 9.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(0.0F, 0.0F, 0.5F, 0.1308997F, 0.0F, 0.0F));
+        PartDefinition 头盔 = head.addOrReplaceChild("头盔", CubeListBuilder.create().texOffs(0, 40).addBox(-4.0F, -8.0F, -5.0F, 8.0F, 8.0F, 8.0F, new CubeDeformation(0.05F))
+            .texOffs(88, 71).addBox(-1.0F, -9.0F, -2.0F, 2.0F, 1.0F, 2.0F, new CubeDeformation(0.05F)), PartPose.offsetAndRotation(0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F));
+        头盔.addOrReplaceChild("cube_r8", CubeListBuilder.create().texOffs(1, 1).addBox(-4.0F, -2.0F, -1.0F, 8.0F, 2.0F, 2.0F, new CubeDeformation(0.05F)), PartPose.offsetAndRotation(0.0F, -1.75F, 3.0F, -0.3054326F, 0.0F, 0.0F));
+        头盔.addOrReplaceChild("cube_r9", CubeListBuilder.create().texOffs(88, 74).addBox(-1.5F, -5.0F, 0.0F, 3.0F, 5.0F, 0.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(0.0F, -9.0F, -1.0F, 0.0F, 0.7853982F, 0.0F));
+        头盔.addOrReplaceChild("cube_r10", CubeListBuilder.create().texOffs(88, 74).addBox(-1.5F, -5.0F, 0.0F, 3.0F, 5.0F, 0.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(0.0F, -9.0F, -1.0F, 0.0F, -0.7853982F, 0.0F));
+        PartDefinition 面甲 = 头盔.addOrReplaceChild("面甲", CubeListBuilder.create(), PartPose.offsetAndRotation(0.0F, -4.0F, 0.0F, 0.0F, 0.0F, 0.0F));
+        面甲.addOrReplaceChild("cube_r11", CubeListBuilder.create().texOffs(32, 66).addBox(-7.0F, -6.0F, -1.0F, 8.0F, 6.0F, 8.0F, new CubeDeformation(0.1F)), PartPose.offsetAndRotation(3.0F, 4.25386F, -5.68573F, -0.0872665F, 0.0F, 0.0F));
+        PartDefinition 披风 = head.addOrReplaceChild("披风", CubeListBuilder.create().texOffs(72, 0).addBox(-4.0F, -1.04552F, 1.4137F, 8.0F, 20.0F, 1.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(0.0F, 0.5F, 2.0F, 0.0436332F, 0.0F, 0.0F));
+        PartDefinition left_arm = body.addOrReplaceChild("left arm", CubeListBuilder.create(), PartPose.offsetAndRotation(4.0F, -9.0F, 1.0F, -1.2207758F, -0.0842858F, -0.0226399F));
+        PartDefinition 手部2 = left_arm.addOrReplaceChild("手部2", CubeListBuilder.create().texOffs(26, 80).mirror().addBox(-2.0F, 0.0F, -2.0F, 4.0F, 9.0F, 4.0F, new CubeDeformation(0.05F)).mirror(false)
+            .texOffs(72, 80).mirror().addBox(-1.0F, 0.0F, -1.0F, 2.0F, 12.0F, 2.0F, new CubeDeformation(0.0F)).mirror(false)
+            .texOffs(42, 80).addBox(-2.0F, 4.0F, -2.0F, 4.0F, 8.0F, 4.0F, new CubeDeformation(0.2F)), PartPose.offsetAndRotation(1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 0.0F));
+        手部2.addOrReplaceChild("cube_r16", CubeListBuilder.create().texOffs(70, 55).addBox(-3.0F, -4.0F, -1.0F, 4.0F, 4.0F, 5.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(0.5F, 13.0F, -1.5F, 0.0F, 0.0F, 0.567232F));
+        PartDefinition 肩甲 = 手部2.addOrReplaceChild("肩甲", CubeListBuilder.create(), PartPose.offsetAndRotation(1.5F, 2.5F, 0.0F, 0.0F, 0.0F, 0.0F));
+        肩甲.addOrReplaceChild("cube_r17", CubeListBuilder.create().texOffs(6, 78).addBox(-4.0F, -6.0F, -1.0F, 5.0F, 6.0F, 5.0F, new CubeDeformation(0.1F)), PartPose.offsetAndRotation(1.5F, 2.0F, -1.5F, 0.0F, 0.0F, -0.3490659F));
+        肩甲.addOrReplaceChild("cube_r18", CubeListBuilder.create().texOffs(7, 89).addBox(-3.0F, -4.0F, -1.0F, 4.0F, 4.0F, 5.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(1.5F, 5.0F, -1.5F, 0.0F, 0.0F, -0.1745329F));
+        PartDefinition 盾 = 手部2.addOrReplaceChild("盾", CubeListBuilder.create().texOffs(40, 36).addBox(-6.83333F, -11.55556F, -0.55553F, 14.0F, 27.0F, 1.0F, new CubeDeformation(0.0F))
+            .texOffs(58, 80).addBox(-7.83333F, -3.55556F, -1.55556F, 1.0F, 19.0F, 2.0F, new CubeDeformation(0.0F))
+            .texOffs(0, 78).addBox(7.16667F, -12.55556F, -1.55556F, 1.0F, 28.0F, 2.0F, new CubeDeformation(0.0F))
+            .texOffs(70, 52).addBox(-7.83333F, 15.44444F, -1.55556F, 16.0F, 1.0F, 2.0F, new CubeDeformation(0.0F))
+            .texOffs(80, 83).addBox(0.16667F, -12.55556F, -1.55556F, 7.0F, 1.0F, 2.0F, new CubeDeformation(0.0F))
+            .texOffs(88, 55).addBox(-0.83333F, -12.55556F, -1.55556F, 1.0F, 9.0F, 2.0F, new CubeDeformation(0.0F))
+            .texOffs(80, 80).addBox(-7.83333F, -4.55556F, -1.55556F, 7.0F, 1.0F, 2.0F, new CubeDeformation(0.0F))
+            .texOffs(92, 89).addBox(-2.83333F, -3.55556F, 0.44447F, 6.0F, 6.0F, 1.0F, new CubeDeformation(0.0F))
+            .texOffs(98, 81).addBox(-0.83333F, -2.55556F, 0.44447F, 2.0F, 4.0F, 4.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(-1.152F, 15.05654F, -1.68043F, 1.1820893F, -0.0215436F, 0.0007372F));
+        PartDefinition right_arm = body.addOrReplaceChild("right arm", CubeListBuilder.create(), PartPose.offsetAndRotation(-4.0F, -8.6F, 1.3F, 0.0F, 0.0F, 0.1308997F));
+        PartDefinition 手部 = right_arm.addOrReplaceChild("手部", CubeListBuilder.create().texOffs(26, 80).addBox(-2.0F, -2.0F, -2.24269F, 4.0F, 9.0F, 4.0F, new CubeDeformation(0.05F))
+            .texOffs(7, 89).mirror().addBox(-2.44779F, 1.81029F, -2.68629F, 4.0F, 4.0F, 5.0F, new CubeDeformation(0.0F)).mirror(false)
+            .texOffs(72, 80).addBox(-1.0F, -1.34314F, -1.24264F, 2.0F, 12.0F, 2.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(-1.05221F, 1.28971F, 0.38629F, 0.1339282F, 0.049971F, -0.0098632F));
+        手部.addOrReplaceChild("cube_r31", CubeListBuilder.create().texOffs(70, 55).mirror().addBox(-2.0F, -2.0F, -2.5F, 4.0F, 4.0F, 5.0F, new CubeDeformation(0.0F)).mirror(false), PartPose.offsetAndRotation(-0.44779F, -0.68971F, -0.18629F, 0.0F, 0.0F, 1.0035643F));
+        PartDefinition 长矛 = 手部.addOrReplaceChild("长矛", CubeListBuilder.create().texOffs(0, 0).addBox(-0.5F, -0.50001F, -13.1F, 1.0F, 1.0F, 35.0F, new CubeDeformation(0.0F))
+            .texOffs(45, 86).addBox(-0.5F, -0.50001F, -13.1F, 1.0F, 1.0F, 35.0F, new CubeDeformation(0.1F))
+            .texOffs(88, 67).addBox(-1.0F, -0.99998F, 21.9F, 2.0F, 2.0F, 2.0F, new CubeDeformation(0.0F))
+            .texOffs(6, 89).addBox(-1.0F, -0.99998F, -14.1F, 2.0F, 2.0F, 1.0F, new CubeDeformation(0.0F))
+            .texOffs(0, 36).addBox(0.0F, -2.99998F, -28.1F, 0.0F, 6.0F, 20.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(0.13323F, 8.77548F, -0.23561F, 0.0F, 0.0F, 0.0F));
+        PartDefinition left_leg = 凋零骷髅.addOrReplaceChild("left leg", CubeListBuilder.create().texOffs(64, 80).mirror().addBox(-0.91284F, -0.00381F, -1.0F, 2.0F, 12.0F, 2.0F, new CubeDeformation(0.0F)).mirror(false)
+            .texOffs(26, 93).addBox(-2.0F, 0.0F, -2.0F, 4.0F, 9.0F, 4.0F, new CubeDeformation(0.0F)), PartPose.offsetAndRotation(-2.0F, -12.0F, 0.0F, 0.0F, 0.0F, 0.0872665F));
+        PartDefinition right_leg = 凋零骷髅.addOrReplaceChild("right leg", CubeListBuilder.create().texOffs(64, 80).addBox(-1.08716F, -0.00381F, -1.0F, 2.0F, 12.0F, 2.0F, new CubeDeformation(0.0F))
+            .texOffs(26, 93).mirror().addBox(-2.0F, 0.0F, -2.0F, 4.0F, 9.0F, 4.0F, new CubeDeformation(0.0F)).mirror(false), PartPose.offsetAndRotation(2.0F, -12.0F, 0.0F, 0.0F, 0.0F, -0.0872665F));
 		return LayerDefinition.create(meshdefinition, 128, 128);
 	}
 
@@ -158,7 +125,7 @@ public class HeartlessBulwarkGuardModel<T extends Entity> extends HierarchicalMo
 			this.animate(guard.idleAnimation,
 					cn.blockforge.generated.goetysupreme.animation.HeartlessBulwarkGuardAnimations.IDLE, ageInTicks);
 			this.animate(guard.idleBrokenAnimation,
-					guard.specialLeftArm()?HeartlessBulwarkGuardAnimations.IDLE_BROKEN:LOOK_AROUND, ageInTicks);
+					guard.specialLeftArm()?HeartlessBulwarkGuardAnimations.SPECIAL_BROKEN:HeartlessBulwarkGuardAnimations.IDLE_BROKEN, ageInTicks);
 			this.animate(guard.idleCombatAnimation,
 					cn.blockforge.generated.goetysupreme.animation.HeartlessBulwarkGuardAnimations.IDLE_COMBAT, ageInTicks);
 			this.animate(guard.idleCombatBrokenAnimation,
@@ -173,86 +140,20 @@ public class HeartlessBulwarkGuardModel<T extends Entity> extends HierarchicalMo
 					cn.blockforge.generated.goetysupreme.animation.HeartlessBulwarkGuardAnimations.CHARGE, ageInTicks);
 			this.animate(guard.chargeEndAnimation,
 					cn.blockforge.generated.goetysupreme.animation.HeartlessBulwarkGuardAnimations.CHARGE_END, ageInTicks);
+            this.animate(guard.breakElbowAnimation, HeartlessBulwarkGuardAnimations.BREAK_ELBOW, ageInTicks);
+            this.animate(guard.attackElbowAnimation, HeartlessBulwarkGuardAnimations.ATTACK_ELBOW, ageInTicks);
+            this.animate(guard.spinAnimation, HeartlessBulwarkGuardAnimations.SPIN, ageInTicks);
+            this.animate(guard.spinStabAnimation, HeartlessBulwarkGuardAnimations.SPIN_STAB, ageInTicks);
 			this.animate(guard.stayAnimation,
 					cn.blockforge.generated.goetysupreme.animation.HeartlessBulwarkGuardAnimations.STAY, ageInTicks);
 			this.animate(guard.stayBrokenAnimation,
 					cn.blockforge.generated.goetysupreme.animation.HeartlessBulwarkGuardAnimations.STAY_BROKEN, ageInTicks);
-			// 动画切换过渡（3 刻线性混合），避免骨骼硬切
-			this.applyTransition(guard, guard.currentAnimState(), ageInTicks);
-		}
-	}
+			// 复用工程交接器：跨动作取最短转角，回旋动作内部仍保留整圈旋转。
+            handoff.finish(guard, root(), System.identityHashCode(guard.currentAnimState()), ageInTicks, 3);
+        }
+    }
 
-	/** 上一帧最终姿势，切换动画时做过渡用。 */
-	private final java.util.List<net.minecraft.client.model.geom.ModelPart> cachedParts =
-			new java.util.ArrayList<>();
-	private final java.util.Map<Entity, TransitionState> transitions = new java.util.WeakHashMap<>();
-	private static final int TRANSITION_TICKS = 3;
-
-	private static final class TransitionState {
-		private float[][] previousPose;
-		private float[][] transitionPose;
-		private float startAge;
-		private net.minecraft.world.entity.AnimationState animation;
-	}
-
-	private java.util.List<net.minecraft.client.model.geom.ModelPart> parts() {
-		if (this.cachedParts.isEmpty()) {
-			this.root().getAllParts().forEach(this.cachedParts::add);
-		}
-		return this.cachedParts;
-	}
-
-	private void capturePose(TransitionState state) {
-		java.util.List<net.minecraft.client.model.geom.ModelPart> ps = this.parts();
-		if (state.previousPose == null || state.previousPose.length != ps.size()) {
-			state.previousPose = new float[ps.size()][6];
-		}
-		for (int i = 0; i < ps.size(); i++) {
-			net.minecraft.client.model.geom.ModelPart p = ps.get(i);
-			float[] pose = state.previousPose[i];
-			pose[0] = p.xRot;
-			pose[1] = p.yRot;
-			pose[2] = p.zRot;
-			pose[3] = p.x;
-			pose[4] = p.y;
-			pose[5] = p.z;
-		}
-	}
-
-	private void applyTransition(Entity entity, net.minecraft.world.entity.AnimationState anim, float ageInTicks) {
-		if (anim == null) {
-			return;
-		}
-		TransitionState state = this.transitions.computeIfAbsent(entity, key -> new TransitionState());
-		if (anim != state.animation) {
-			state.animation = anim;
-			state.startAge = ageInTicks;
-			if (state.previousPose != null) {
-				state.transitionPose = new float[state.previousPose.length][6];
-				for (int i = 0; i < state.previousPose.length; i++) {
-					System.arraycopy(state.previousPose[i], 0, state.transitionPose[i], 0, 6);
-				}
-			}
-		}
-		if (state.transitionPose != null) {
-			float w = net.minecraft.util.Mth.clamp((ageInTicks - state.startAge) / TRANSITION_TICKS, 0.0F, 1.0F);
-			java.util.List<net.minecraft.client.model.geom.ModelPart> ps = this.parts();
-			for (int i = 0; i < ps.size() && i < state.transitionPose.length; i++) {
-				net.minecraft.client.model.geom.ModelPart p = ps.get(i);
-				float[] f = state.transitionPose[i];
-				p.xRot = f[0] + (p.xRot - f[0]) * w;
-				p.yRot = f[1] + (p.yRot - f[1]) * w;
-				p.zRot = f[2] + (p.zRot - f[2]) * w;
-				p.x = f[3] + (p.x - f[3]) * w;
-				p.y = f[4] + (p.y - f[4]) * w;
-				p.z = f[5] + (p.z - f[5]) * w;
-			}
-			if (w >= 1.0F) {
-				state.transitionPose = null;
-			}
-		}
-		this.capturePose(state);
-	}
+    private final AnimationHandoff handoff = new AnimationHandoff();
 
 	@Override
 	public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {

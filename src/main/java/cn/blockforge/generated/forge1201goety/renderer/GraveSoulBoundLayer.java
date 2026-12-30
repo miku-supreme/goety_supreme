@@ -83,6 +83,7 @@ public final class GraveSoulBoundLayer extends RenderLayer<GraveGolem, GraveGole
 
     private static final class Colossus extends RenderLayer<net.minecraft.world.entity.LivingEntity,net.minecraft.client.model.EntityModel<net.minecraft.world.entity.LivingEntity>> {
         private final GraveSoulNecromancerModel child;
+        private static final ResourceLocation CHILD=ResourceLocation.fromNamespaceAndPath("goety_supreme","textures/entity/haunt_necromancer_colossus.png");
         private static final ResourceLocation GREEN=ResourceLocation.fromNamespaceAndPath("goety_supreme","textures/entity/colossus_bound_glint.png");
         @SuppressWarnings({"unchecked","rawtypes"})
         Colossus(RenderLayerParent parent,net.minecraft.client.model.geom.EntityModelSet models){
@@ -94,14 +95,14 @@ public final class GraveSoulBoundLayer extends RenderLayer<GraveGolem, GraveGole
             if(!(getParentModel() instanceof net.minecraft.client.model.HierarchicalModel<?> model))return;
             float time=mob.tickCount+partial;
             var swirl=buffers.getBuffer(DecalSwirl.layer(GREEN,net.minecraft.util.Mth.cos(time*0.02F)*3F%1F,time*0.01F%1F));
-            model.renderToBuffer(pose,MaskedSwirl.wrap(swirl,getTextureLocation(mob)),light,OverlayTexture.NO_OVERLAY,54/510F,220/510F,11/510F,1);
+            model.renderToBuffer(pose,MaskedSwirl.wrap(swirl,getTextureLocation(mob)),light,OverlayTexture.NO_OVERLAY,302/2040F,689/2040F,167/2040F,1);
             pose.pushPose();var part=model.root();part.translateAndRotate(pose);
             for(String bone:CHAIN){if(!part.hasChild(bone)){pose.popPose();return;}part=part.getChild(bone);part.translateAndRotate(pose);}
             // 上颌顶 y=-15，深度中心 -7.5，孩子王身体底面 y=9，中心 x=-2,z=3。
             pose.translate(2D/16D,-24D/16D,-10.5D/16D);
             child.root().getAllParts().forEach(ModelPart::resetPose);
-            child.renderToBuffer(pose,buffers.getBuffer(GraveSoulRenderTypes.BODY),light,LivingEntityRenderer.getOverlayCoords(mob,0),1,1,1,1);
-            child.renderToBuffer(pose,buffers.getBuffer(RenderType.eyes(GraveSoulRenderTypes.TEXTURE)),light,OverlayTexture.NO_OVERLAY,1,1,1,1);
+            child.renderToBuffer(pose,buffers.getBuffer(RenderType.entityTranslucent(CHILD)),light,LivingEntityRenderer.getOverlayCoords(mob,0),1,1,1,1);
+            child.renderToBuffer(pose,buffers.getBuffer(RenderType.eyes(CHILD)),light,OverlayTexture.NO_OVERLAY,1,1,1,1);
             pose.popPose();
         }
         private static final String[] CHAIN={"golem","upper","head","top"};

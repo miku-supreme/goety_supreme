@@ -172,13 +172,7 @@ public final class GraveSoulBindingEvents {
         boolean original=hasKey(id,"goety:haunt"),cube=hasKey(id,"goety:grave_cube");
         if(!original && !cube && !hasKey(id,"goetyominous:necro_haunt"))return;
         Entity owner = haunt instanceof IOwned owned ? owned.getTrueOwner() : null;
-        if(cube && owner instanceof LivingEntity host && colossus(host) && !event.loadedFromDisk()){
-            var roster=cn.blockforge.generated.goetysupreme.data.GraveCubeRoster.get(server);
-            if(roster.count(host.getUUID())>=8 && !roster.contains(haunt.getUUID())){event.setCanceled(true);return;}
-            roster.track(haunt.getUUID(),host.getUUID());
-        }
-        if(cube && event.loadedFromDisk() && haunt instanceof IOwned owned && owned.getOwnerId()!=null)
-            cn.blockforge.generated.goetysupreme.data.GraveCubeRoster.get(server).track(haunt.getUUID(),owned.getOwnerId());
+        // 数量和召唤条件由凶兆 GraveColossus 原方法判断；此处只处理附身效果。
         if (!(owner instanceof LivingEntity golem) || !isBound(golem)) {
             return;
         }
@@ -244,6 +238,9 @@ public final class GraveSoulBindingEvents {
                     .getPlayer(data.getUUID(BOUND_OWNER));
             if (owner != null) {
                 necromancer.setTrueOwner(owner);
+            } else if (necromancer.getOwnerId() == null) {
+                // 旧存档只有附身记录；离线时仍按 Goety 的 Owner UUID 恢复归属。
+                necromancer.setOwnerId(data.getUUID(BOUND_OWNER));
             }
         }
         necromancer.setFollowing();
@@ -487,12 +484,6 @@ public final class GraveSoulBindingEvents {
 
     public static boolean colossus(Entity entity){
         return entity!=null && net.minecraftforge.fml.ModList.get().isLoaded("goetyominous") && hasKey(ForgeRegistries.ENTITY_TYPES.getKey(entity.getType()),"goetyominous:grave_colossus");
-    }
-    @SubscribeEvent public static void left(net.minecraftforge.event.entity.EntityLeaveLevelEvent event){
-        Entity e=event.getEntity();
-        if(e.level() instanceof ServerLevel server && e.getRemovalReason()!=null && e.getRemovalReason().shouldDestroy()
-                && hasKey(ForgeRegistries.ENTITY_TYPES.getKey(e.getType()),"goety:grave_cube"))
-            cn.blockforge.generated.goetysupreme.data.GraveCubeRoster.get(server).forget(e.getUUID());
     }
     public static void expire(LivingEntity haunt){
         if(!(haunt.level() instanceof ServerLevel) || !haunt.isAlive() || !hasKey(ForgeRegistries.ENTITY_TYPES.getKey(haunt.getType()),"goetyominous:necro_haunt"))return;

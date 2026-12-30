@@ -356,18 +356,18 @@ final class PlayerMobWandCastBegin {
         LivingEntity master = goal.master();
         LivingEntity context = master != null ? master : goal.mob;
         int cost = Math.max(0, goal.castingSpell.soulCost(context, goal.castingWand));
-        if(cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.HOG.equals(entry.itemId())){
-            if(goal.channelShots>0)cost=0;
-        }else if (goal.castingCharging.everCharge() && ++goal.channelSoulCounter % 20 != 0) {
-            cost = 0;
-        }
+        boolean hog = cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.HOG.equals(entry.itemId());
+        if (hog && goal.channelShots > 0) cost = 0;
+        // Goety DarkWand 先逐发确认余额，再按持续施法周期扣款。
         if (cost > 0 && master instanceof Player player && !player.isCreative()) {
             if (!SEHelper.getSoulsAmount(player, cost)) {
                 level.playSound(null, goal.mob.getX(), goal.mob.getY(0.5D), goal.mob.getZ(),
                         SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.7F, 0.6F);
                 return false;
             }
-            SEHelper.decreaseSouls(player, cost);
+            if (hog || !goal.castingCharging.everCharge() || ++goal.channelSoulCounter % 20 == 0) {
+                SEHelper.decreaseSouls(player, cost);
+            }
         }
         if(cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.directed(entry.itemId()))cn.blockforge.generated.goetysupreme.compat.ServantSpecialFocus.dash(level,goal.mob,entry,goal.castingStats);
         else goal.castingSpell.SpellResult(level, goal.mob, goal.castingWand, goal.castingStats);
