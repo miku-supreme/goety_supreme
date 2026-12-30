@@ -923,6 +923,8 @@ public final class GeneratedMod {
             cn.blockforge.generated.goetysupreme.item.HostileCoalGolemSpawnEgg::new);
     public static final RegistryObject<Item> MAGMA_GOLEM_SPAWN_EGG = ITEMS.register(
             "magma_golem_spawn_egg", MagmaGolemServantSpawnEgg::new);
+    public static final RegistryObject<Item> PRISON_DETECTOR_EGG = ITEMS.register("prison_detector_spawn_egg",
+            () -> new com.Polarice3.Goety.common.items.ServantSpawnEggItem(cn.blockforge.generated.goetysupreme.util.ModEntityTypes.PRISON_DETECTOR,0x181818,0xFF0006,new Item.Properties()));
     public static final RegistryObject<Item> PRISON_GUARD_EGG = ITEMS.register("prison_guard_spawn_egg",
             () -> new com.Polarice3.Goety.common.items.ServantSpawnEggItem(cn.blockforge.generated.goetysupreme.util.ModEntityTypes.PRISON_GUARD,0x181818,0xD96F30,new Item.Properties()));
     public static final RegistryObject<Item> PRISON_ZOMBIE_EGG = ITEMS.register("prison_zombie_spawn_egg",

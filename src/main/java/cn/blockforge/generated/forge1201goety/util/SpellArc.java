@@ -66,17 +66,19 @@ public final class SpellArc {
         Vec3 inherited=caster.getDeltaMovement().multiply(1,caster.onGround()?0:1,1);
         Vec3 center=target.getBoundingBox().getCenter();
         double drag=caster.isUnderWater() && gravity!=BallisticAim.ARROW_GRAVITY?0.8F:BallisticAim.ARROW_DRAG;
-        Vec3 v=solve(origin,center,target.getDeltaMovement(),inherited,speed,gravity,drag);
+        var path=caster instanceof cn.blockforge.generated.goetysupreme.entity.PlayerMobServant && (!target.onGround() || target.hurtTime>0)
+                ?new ServantSpellLead.Path(target):null;
+        Vec3 v=solution(origin,center,target.getDeltaMovement(),inherited,speed,gravity,drag,false,path);
         if(v==null)return null;
-        if(clear(caster,target,origin,inherited,v,gravity,drag))return v;
-        Vec3 high=solution(origin,center,target.getDeltaMovement(),inherited,speed,gravity,drag,true);
-        return high!=null && clear(caster,target,origin,inherited,high,gravity,drag)?high:null;
+        if(clear(caster,target,origin,inherited,v,gravity,drag,path))return v;
+        Vec3 high=solution(origin,center,target.getDeltaMovement(),inherited,speed,gravity,drag,true,path);
+        return high!=null && clear(caster,target,origin,inherited,high,gravity,drag,path)?high:null;
     }
-    private static boolean clear(LivingEntity caster,LivingEntity target,Vec3 origin,Vec3 inherited,Vec3 v,double gravity,double drag){
+    private static boolean clear(LivingEntity caster,LivingEntity target,Vec3 origin,Vec3 inherited,Vec3 v,double gravity,double drag,ServantSpellLead.Path path){
         Vec3 pos=origin,motion=v.add(inherited);
         for(int i=1;i<=60;i++) {
             Vec3 next=pos.add(motion);
-            var box=target.getBoundingBox().move(BallisticAim.leadOffset(target,i));
+            var box=target.getBoundingBox().move(path==null?BallisticAim.leadOffset(target,i):path.at(i));
             var intercept=box.clip(pos,next);
             if(caster.level().clip(new ClipContext(pos,intercept.orElse(next),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,caster)).getType()!=HitResult.Type.MISS)return false;
             if(box.contains(pos)||intercept.isPresent())return true;
@@ -88,13 +90,16 @@ public final class SpellArc {
         return solution(from,center,lead,inherited,speed,g,drag,false);
     }
     private static Vec3 solution(Vec3 from,Vec3 center,Vec3 lead,Vec3 inherited,double speed,double g,double drag,boolean high){
+        return solution(from,center,lead,inherited,speed,g,drag,high,null);
+    }
+    private static Vec3 solution(Vec3 from,Vec3 center,Vec3 lead,Vec3 inherited,double speed,double g,double drag,boolean high,ServantSpellLead.Path path){
         Vec3 prev=null;
         double sum=0,drop=0;
         for(int n=1;n<=60;n++) {
             double next=sum*drag+1;
             for(int step=1;step<=4;step++) {
                 double part=step/4.0, s=sum+(next-sum)*part;
-                Vec3 delta=center.add(BallisticAim.leadOffset(lead,n-1+part)).subtract(from);
+                Vec3 delta=center.add(path==null?BallisticAim.leadOffset(lead,n-1+part):path.at(n-1).lerp(path.at(n),part)).subtract(from);
                 Vec3 needed=delta.add(0,drop+g*sum*part,0).scale(1/s).subtract(inherited);
                 boolean reachable=needed.lengthSqr()<=speed*speed;
                 if((!high && reachable)||(high && !reachable && prev!=null && prev.lengthSqr()<=speed*speed)){

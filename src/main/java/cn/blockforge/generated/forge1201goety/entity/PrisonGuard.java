@@ -51,7 +51,23 @@ public final class PrisonGuard extends AbstractIllagerServant {
     private int cooldown,elapsed;
     private BlockPos prison;
     private String dimension="";
-    public PrisonGuard(EntityType<? extends PrisonGuard> type,Level level){super(type,level);}
+    public PrisonGuard(EntityType<? extends PrisonGuard> type,Level level){super(type,level);setMaxUpStep(1F);}
+    public static final int IMPACT=12;
+    private boolean supervising;
+    private boolean prisoner(LivingEntity e){return e instanceof com.Polarice3.Goety.common.entities.ally.illager.raider.Prisoner;}
+    private boolean tooClose(LivingEntity target){
+        if(target!=null && target.isAlive() && (distanceToSqr(target)<=4 || isWithinMeleeAttackRange(target)))return true;
+        for(var enemy:level().getEntitiesOfClass(Mob.class,getBoundingBox().inflate(2),m->m.getTarget()==this && m.isAlive()))
+            if(!ally(enemy) && canAttack(enemy))return true;
+        return false;
+    }
+    private boolean canWhistle(LivingEntity target){
+        if(cooldown>0 || action()!=0 || tooClose(target))return false;
+        boolean fighting=target!=null && target.isAlive() && canAttack(target) && hasLineOfSight(target);
+        if(!fighting && isFollowing())return false;
+        var group=allies();
+        return !group.isEmpty() && (fighting || !isFollowing() && group.stream().anyMatch(this::prisoner));
+    }
     @Override protected SoundEvent getAmbientSound(){return SoundEvents.VINDICATOR_AMBIENT;}
     @Override protected SoundEvent getHurtSound(DamageSource source){return SoundEvents.VINDICATOR_HURT;}
     @Override protected void playHurtSound(DamageSource source){
@@ -139,19 +155,21 @@ public final class PrisonGuard extends AbstractIllagerServant {
             {setFlags(EnumSet.of(Flag.MOVE,Flag.LOOK));}
             @Override public boolean requiresUpdateEveryTick(){return true;}
             @Override public boolean canUse(){return entityData.get(ACTION)!=0 || getTarget()!=null && getTarget().isAlive() && canAttack(getTarget())
-                    || cooldown==0 && !allies().isEmpty();}
+                    || canWhistle(getTarget());}
             @Override public void start(){setAggressive(true);}
             @Override public void stop(){getNavigation().stop();setAggressive(false);}
             @Override public void tick(){
                 LivingEntity target=getTarget();
                 if(action()!=0){
                     if(action()==RUSH)rush(target);
+                    else if(action()==FINISH && elapsed<IMPACT && rushVictim!=null)rush(rushVictim);
                     else if(action()==SWING || action()==COMBO || action()==READY)track(target);
                     else getNavigation().stop();
                     return;
                 }
-                if(cooldown<=0 && !allies().isEmpty()){
-                    begin(2);cooldown=COOLDOWN.get();
+                if(canWhistle(target)){
+                    supervising=!isFollowing() && allies().stream().anyMatch(PrisonGuard.this::prisoner);
+                    begin(WHISTLE);cooldown=COOLDOWN.get();
                     return;
                 }
                 if(target==null || !target.isAlive())return;
@@ -179,18 +197,42 @@ public final class PrisonGuard extends AbstractIllagerServant {
         if(isStaying() || action()==READY || getBoundingBox().intersects(target.getBoundingBox()))getNavigation().stop();
         else getNavigation().moveTo(target,1);
     }
+    private void stopRush(){
+        if(action()!=FINISH)begin(FINISH);
+        setDeltaMovement(0,getDeltaMovement().y,0);
+    }
     private void rush(LivingEntity target){
-        if(isStaying() || target==null || !target.isAlive() || !canAttack(target) || horizontalCollision || remaining<=0){begin(FINISH);return;}
+        boolean finishing=action()==FINISH;
+        if(finishing && elapsed>=IMPACT-1){stopRush();return;}
+        if(isStaying() || target==null || !target.isAlive() || !canAttack(target) || ally(target) || target.level()!=level()){stopRush();return;}
         var delta=target.position().subtract(position());
         float desired=(float)Math.toDegrees(Math.atan2(-delta.x,delta.z));
         rushYaw=net.minecraft.util.Mth.approachDegrees(rushYaw,desired,getMaxHeadYRot()/Math.max(1F,18F));
         setYRot(rushYaw);setYBodyRot(rushYaw);setYHeadRot(rushYaw);
         Vec3 dir=Vec3.directionFromRotation(0,rushYaw);
         double step=getAttributeValue(Attributes.MOVEMENT_SPEED)*1.4D;
-        if(step<=0){begin(FINISH);return;}
-        var move=dir.scale(Math.min(step,remaining));
+        if(step<=0){stopRush();return;}
+        double gap=Math.max(0,delta.horizontalDistance()-(target.getBbWidth()+getBbWidth())/2D);
+        double closing=step-target.getDeltaMovement().dot(dir);
+        if(!finishing && hasLineOfSight(target) && (gap<=Math.max(step,closing*(IMPACT-1))
+                || remaining<=0 && gap<=step*(IMPACT-1))){
+            begin(FINISH);rushVictim=target;finishing=true;
+        }
+        if(!finishing && remaining<=0){stopRush();return;}
+        if(finishing){
+            rushDirection=dir;
+            if(gap<=0 || inSwing(target) && target.getDeltaMovement().horizontalDistanceSqr()==0){stopRush();return;}
+        }
+        var move=dir.scale(Math.min(step,finishing?gap:remaining));
         var next=getBoundingBox().move(move);
-        if(level().getBlockCollisions(this,next).iterator().hasNext() || !level().getBlockCollisions(this,next.move(0,-maxUpStep(),0)).iterator().hasNext()){begin(FINISH);return;}
+        // 只检验跨步可行性，真实抬升由原版 Entity.move 处理，不瞬移。
+        double up=getStepHeight();
+        if(level().getBlockCollisions(this,next).iterator().hasNext()){
+            if(!onGround() || level().getBlockCollisions(this,getBoundingBox().expandTowards(0,up,0)).iterator().hasNext()
+                    || level().getBlockCollisions(this,next.move(0,up,0)).iterator().hasNext()){stopRush();return;}
+            next=next.move(0,up,0);
+        }
+        if(!level().getBlockCollisions(this,next.move(0,-up,0)).iterator().hasNext()){stopRush();return;}
         LivingEntity first=null;double best=Double.POSITIVE_INFINITY;
         for(var e:level().getEntitiesOfClass(LivingEntity.class,getBoundingBox().expandTowards(move))){
             if(e==this || !e.isAlive() || ally(e) || !canAttack(e) || !hasLineOfSight(e)
@@ -202,7 +244,7 @@ public final class PrisonGuard extends AbstractIllagerServant {
             if(ahead>=0 && ahead<best){first=e;best=ahead;}
         }
         if(first!=null){
-            begin(FINISH);
+            stopRush();
             rushVictim=first; rushDirection=dir;
             return;
         }
@@ -214,6 +256,7 @@ public final class PrisonGuard extends AbstractIllagerServant {
         if(first==null || dir==null || !first.isAlive() || first.isRemoved() || first.level()!=level() || ally(first)
                 || !canAttack(first) || !hasLineOfSight(first) || !inSwing(first))return;
         if(!first.hurt(damageSources().mobAttack(this),(float)(getAttributeValue(Attributes.ATTACK_DAMAGE)*2D/3D)))return;
+        playSound(SoundEvents.PLAYER_ATTACK_KNOCKBACK,1F,1F);
         playSound(GeneratedMod.GUARD_HIT.get(),1,1);
         if(!first.isAlive())return;
         first.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,80,1),this);
@@ -223,8 +266,10 @@ public final class PrisonGuard extends AbstractIllagerServant {
     private void wallImpact(){
         if(pushed==null || pushed.tickCount==hitTick)return;
         if(!pushed.isAlive() || pushed.level()!=level() || pushed.getLastHurtByMob()!=this){pushed=null;return;}
-        if(pushed.horizontalCollision && !level().noCollision(pushed,pushed.getBoundingBox().move(pushDir.scale(pushed.getBbWidth()/2D)))){
-            pushed.addEffect(new MobEffectInstance(GoetyEffects.STUNNED.get(),60,0),this);pushed=null;
+        if(pushed.horizontalCollision && level().getBlockCollisions(pushed,pushed.getBoundingBox().move(pushDir.scale(pushed.getBbWidth()/2D))).iterator().hasNext()){
+            if(pushed.addEffect(new MobEffectInstance(GoetyEffects.STUNNED.get(),60,0),this))
+                level().playSound(null,pushed.getX(),pushed.getY(),pushed.getZ(),SoundEvents.ANVIL_LAND,getSoundSource(),1.4F,.7F);
+            pushed=null;
         }else if(pushed.getDeltaMovement().dot(pushDir)<=0 || pushed.hurtTime<=0)pushed=null;
     }
     private boolean ally(LivingEntity e){return e==getTrueOwner() || e.isAlliedTo(this) || MobUtil.areAllies(this,e) || e instanceof IOwned o && o.getTrueOwner()==this;}
@@ -257,6 +302,7 @@ public final class PrisonGuard extends AbstractIllagerServant {
         int duration=prisonUnit?560:400;
         e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED,duration,1),this);
         e.addEffect(new MobEffectInstance(prisonUnit?GoetyEffects.RALLIED.get():MobEffects.DAMAGE_BOOST,duration,prisonUnit?1:0),this);
+        if(!isFollowing() && prisoner(e))e.addEffect(new MobEffectInstance(MobEffects.DIG_SPEED,duration,1),this);
     }
     @Override public void tick(){
         super.tick();
@@ -283,15 +329,17 @@ public final class PrisonGuard extends AbstractIllagerServant {
         }
         if(action==RUSH || action==FINISH){
             if(action==FINISH && elapsed==9 && rushVictim!=null)playSound(GeneratedMod.GUARD_SWING.get(),1,1);
-            if(action==FINISH && elapsed==12)finishImpact();
-            if(action==FINISH || isStaying())setDeltaMovement(0,getDeltaMovement().y,0);
+            if(action==FINISH && elapsed==IMPACT)finishImpact();
+            if(action==FINISH && (elapsed>=IMPACT || rushVictim==null) || isStaying())setDeltaMovement(0,getDeltaMovement().y,0);
             if(action==RUSH && isStaying())begin(FINISH);
             if(action==FINISH && elapsed>=24)begin(0);
             return;
         }
-        if(action==2 && elapsed==15){
+        if(action==WHISTLE && elapsed<=40 && (tooClose(getTarget()) || supervising && isFollowing()
+                || !supervising && (getTarget()==null || !getTarget().isAlive()))){begin(0);return;}
+        if(action==WHISTLE && elapsed==15){
             playSound(GeneratedMod.GUARD_WHISTLE.get(),1,1);
-            for(var e:allies())if(e instanceof Mob m && m instanceof IServant s && !s.isStaying() && !s.isCommanded()
+            if(!supervising)for(var e:allies())if(!prisoner(e) && e instanceof Mob m && m instanceof IServant s && !s.isStaying() && !s.isCommanded()
                     && !(m instanceof PlayerMobServant p && (p.tactics.kiting() || p.tactics.striker() || p.tactics.retreating()
                     || p.isCastingWand() || p.recoveryActive() || p.isTrappedInHazard())))m.getNavigation().moveTo(this,1);
         }

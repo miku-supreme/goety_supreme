@@ -72,6 +72,26 @@ public final class ProjectileIntercept {
         return (low + high) * 0.5D;
     }
 
+    /** 逐刻沿真实弹体速度递推；仅在出现交点的那一刻内插，不改旧的凋灵/熔岩傀儡入口。 */
+    public static Vec3 moving(Vec3 from,Vec3 center,java.util.function.IntFunction<Vec3> offset,double initial,double power,double inertia){
+        if(inertia<=0 || initial<=0 && power<=0)return null;
+        Vec3 last=center;
+        double travelled=0,velocity=initial;
+        for(int tick=1;tick<=MAX_TICKS;tick++){
+            Vec3 next=center.add(offset.apply(tick));
+            double distance=initial==0 && inertia<1?travel(tick,power,inertia):travelled+velocity;
+            if(distance>=next.distanceTo(from)){
+                double lo=0,hi=1;
+                for(int i=0;i<REFINE_STEPS;i++){
+                    double mid=(lo+hi)*.5;
+                    if(last.lerp(next,mid).distanceTo(from)>travelled+mid*(distance-travelled))lo=mid;else hi=mid;
+                }
+                return last.lerp(next,hi);
+            }
+            travelled=distance;velocity=(velocity+power)*inertia;last=next;
+        }
+        return null;
+    }
     public static double travel(double ticks, double power, double inertia) {
         double drift = inertia / (1.0D - inertia);
         double decay = (1.0D - Math.pow(inertia, ticks)) / (1.0D - inertia);

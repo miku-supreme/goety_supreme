@@ -1108,7 +1108,8 @@ public final class PrisonGuardModel extends HierarchicalModel<PrisonGuard> imple
         }
         float combat=mob.combatBlend(net.minecraft.util.Mth.clamp(age-mob.tickCount,0F,1F));
         float walk=net.minecraft.util.Mth.clamp(amount*2F,0F,1F);
-        if(walk>0 && (mob.action()==PrisonGuard.SWING || mob.action()==PrisonGuard.COMBO)){
+        if(mob.action()==PrisonGuard.FINISH)walk*=net.minecraft.util.Mth.clamp((PrisonGuard.IMPACT-action.getAccumulatedTime()/50F)/4F,0F,1F);
+        if(walk>0 && (mob.action()==PrisonGuard.SWING || mob.action()==PrisonGuard.COMBO || mob.action()==PrisonGuard.FINISH)){
             var r=right.storePose();var l=left.storePose();
             right.resetPose();left.resetPose();
             animateWalk(LEGS,swing,walk,1.5F,1F);
