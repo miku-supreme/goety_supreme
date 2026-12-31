@@ -42,6 +42,26 @@ public final class Squads {
         team=book.assigned(revived.getUUID());
         return team==null || team.owner.equals(player.getUUID()) && data.hasUUID(MEMBER) && team.id.equals(data.getUUID(MEMBER));
     }
+    public static void order(IServant unit,LivingEntity target){
+        if(assign(unit,target))return;
+        if(!(target instanceof cn.blockforge.generated.goetysupreme.entity.PrisonGuard guard)
+                || !(unit instanceof RaiderServant raider) || !guard.isLeader()){
+            unit.setCommandPosEntityOrder(target);
+            return;
+        }
+        // Goety 会把队长的主人同步给队员，因此不能让不同主人的队伍互相接管。
+        if(!(guard.level() instanceof ServerLevel) || guard.level()!=raider.level() || guard==raider
+                || !guard.isAlive() || !raider.isAlive() || guard.getOwnerId()==null
+                || !guard.getOwnerId().equals(raider.getOwnerId()))return;
+        unit.setCommandPosEntityOrder(guard);
+        if(!guard.getUUID().equals(raider.getLeaderId()))return;
+        // 原生 setFollowing 不清定点命令；该命令会阻止 RaiderServant 的跟随目标启动。
+        clearPreviousOrders(unit);
+    }
+    private static void clearPreviousOrders(IServant unit){
+        if(unit.isCommanded()){unit.setCommandPosEntity(null);unit.setCommandPos(null,true);unit.setCommandTick(0);}
+        if(unit.isPatrolling())unit.clearPatrol();
+    }
     public static boolean assign(IServant unit,LivingEntity target){
         if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(target) || unit instanceof Mob m && cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(m))return true;
         if(!(target instanceof PlayerMobServant captain) || captain.commandBanner().isEmpty() || !(unit instanceof Mob mob))return false;
@@ -62,8 +82,7 @@ public final class Squads {
         if(book.leading(mob.getUUID())!=null){book.disband(mob.getUUID());mob.getPersistentData().remove(TEAM);}
         if(!book.join(player.getUUID(),captain.getUUID(),mob.getUUID()))return true;
         mob.getPersistentData().putUUID(MEMBER,book.assigned(mob.getUUID()).id);
-        if(unit.isCommanded()){unit.setCommandPosEntity(null);unit.setCommandPos(null,true);unit.setCommandTick(0);}
-        if(unit.isPatrolling())unit.clearPatrol();
+        clearPreviousOrders(unit);
         unit.setFollowing();
         if(mob.getTarget()==null)mob.getNavigation().stop();
         player.displayClientMessage(Component.translatable("squad.goety_supreme.join",mob.getDisplayName(),captain.getDisplayName()),true);

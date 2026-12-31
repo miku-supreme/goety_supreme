@@ -83,7 +83,8 @@ public final class AnimatedIronSummonSpell extends SupremeSummonSpell {
             return;
         }
         SpellStat effectiveStats = stats == null ? defaultStats() : stats;
-        int count = isGeoStaff(wandStack) ? 2 : 1;
+        boolean formation = RelicStaff.axis(wandStack);
+        int count = formation ? RelicStaff.available(level, caster, this, 4) : isGeoStaff(wandStack) ? 2 : 1;
         int potencyLevel = Math.max(0, effectiveStats.getPotency())
                 + Math.max(0, focusEnchantmentLevel(wandStack, ModEnchantments.POTENCY.get()));
         int durationLevel = Math.max(0, effectiveStats.getDuration() - defaultStats().getDuration())
@@ -96,8 +97,13 @@ public final class AnimatedIronSummonSpell extends SupremeSummonSpell {
             if (servant == null) {
                 continue;
             }
-            BlockPos spawnPos = findSpawnPosition(level, caster, servant, i);
-            servant.moveTo(spawnPos, caster.getYRot(), 0.0F);
+            BlockPos spawnPos;
+            if (formation && RelicStaff.place(level, caster, servant, i, 4, false)) {
+                spawnPos = servant.blockPosition();
+            } else {
+                spawnPos = findSpawnPosition(level, caster, servant, i);
+                servant.moveTo(spawnPos, caster.getYRot(), 0.0F);
+            }
             MobUtil.moveDownToGround(servant);
             servant.setTrueOwner(caster);
             servant.finalizeSpawn(level, level.getCurrentDifficultyAt(spawnPos),

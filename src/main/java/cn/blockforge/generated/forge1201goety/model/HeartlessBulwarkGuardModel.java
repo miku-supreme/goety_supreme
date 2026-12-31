@@ -154,8 +154,25 @@ public class HeartlessBulwarkGuardModel<T extends Entity> extends HierarchicalMo
             if (guard.getAction() == cn.blockforge.generated.goetysupreme.entity.AbstractBulwarkGuard.ACTION_NONE) {
                 head.yRot += netHeadYaw * net.minecraft.util.Mth.DEG_TO_RAD;
                 head.xRot += headPitch * net.minecraft.util.Mth.DEG_TO_RAD;
+            } else if (guard.attackAnimation.isStarted() || guard.attackBrokenAnimation.isStarted()
+                    || guard.attackElbowAnimation.isStarted()
+                    || (guard.spinStabAnimation.isStarted() && guard.spinStabAnimation.getAccumulatedTime() >= 1500L)) {
+                aimStab(netHeadYaw, headPitch);
             }
         }
+    }
+
+    // 把视线变换到脖子的局部坐标。模型正前方为 -Z，Y 向下，保留头部原稿的侧倾。
+    private void aimStab(float yaw, float pitch) {
+        ModelPart base = root.getChild("凋零骷髅");
+        var look = new org.joml.Vector3f(0, 0, -1)
+                .rotateX((float)Math.toRadians(pitch)).rotateY((float)Math.toRadians(yaw));
+        new org.joml.Quaternionf().rotationZYX(root.zRot, root.yRot, root.xRot)
+                .rotateZYX(base.zRot, base.yRot, base.xRot)
+                .rotateZYX(body.zRot, body.yRot, body.xRot)
+                .rotateZ(head.zRot).transformInverse(look);
+        head.yRot = (float)Math.atan2(-look.x, -look.z);
+        head.xRot = (float)Math.atan2(look.y, Math.hypot(look.x, look.z));
     }
 
     private final AnimationHandoff handoff = new AnimationHandoff();

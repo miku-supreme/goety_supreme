@@ -57,8 +57,9 @@ public final class OceanBreathFocusSpell extends Spell {
 
     @Override
     public void SpellResult(ServerLevel level, LivingEntity caster, ItemStack wandStack, SpellStat stats) {
+        boolean key = RelicStaff.key(wandStack);
         int spellLevel = MalignasaurFocusAim.spellLevel(this, stats, wandStack,
-                OceanBreathFocusConfig.BASE_LEVEL.get(), OceanBreathFocusConfig.STAFF_LEVEL_BONUS.get());
+                OceanBreathFocusConfig.BASE_LEVEL.get(), OceanBreathFocusConfig.STAFF_LEVEL_BONUS.get()) + (key ? 1 : 0);
         // 范围每级 +1 格距离，半径每级 +0.5 格（用户口径 2026-11-14）
         int rangeLevel = stats == null ? 0 : Math.max(0, stats.getRange());
         rangeLevel += MalignasaurFocusAim.enchantmentLevel(wandStack, ModEnchantments.RANGE.get());
@@ -66,8 +67,15 @@ public final class OceanBreathFocusSpell extends Spell {
         radiusLevel += MalignasaurFocusAim.enchantmentLevel(wandStack, ModEnchantments.RADIUS.get());
         JerotesFocusBurst.showCastDisplay(level, caster, "ocean_current_breath_display",
                 ParticleTypes.SPLASH, spellLevel);
+        float reach = Math.max(0, rangeLevel);
+        float radius = 0.5F * Math.max(0, radiusLevel);
         LivingEntity target = caster;
         MalignasaurSpells.oceanCurrentBreath(level, caster, target, spellLevel, 0,
-                Math.max(0, rangeLevel), 0.5F * Math.max(0, radiusLevel));
+                reach, radius, key);
+        if (key) JerotesFocusBurst.scheduleShot(
+                cn.blockforge.generated.goetysupreme.entity.GemstoneMalignasaurBreathAreaServantEntity.HURT_TIME, () -> {
+            if (caster.isAlive() && caster.level() == level)
+                MalignasaurSpells.oceanCurrentBreath(level, caster, caster, spellLevel, 0, reach, radius, true);
+        });
     }
 }

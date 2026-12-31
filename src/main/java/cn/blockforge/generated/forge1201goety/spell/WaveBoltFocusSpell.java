@@ -51,17 +51,18 @@ public final class WaveBoltFocusSpell extends Spell {
     @Override
     public void SpellResult(ServerLevel level, LivingEntity caster, ItemStack wandStack, SpellStat stats) {
         int potency = potency(wandStack, stats);
-        boolean staffBoost = staffBoost(wandStack);
+        boolean key = RelicStaff.key(wandStack);
+        boolean staffBoost = key || staffBoost(wandStack);
         JerotesFocusBurst.showCastDisplay(level, caster, "bulge_bullet_display", ParticleTypes.SPLASH,
                 1 + potency + (staffBoost ? 1 : 0));
         int velocity = focusEnchantmentLevel(wandStack, ModEnchantments.VELOCITY.get());
-        fire(level, caster, potency, staffBoost, velocity);
+        fire(level, caster, potency, staffBoost, velocity, key);
         int spellLevel = spellLevel(staffBoost);
         int shots = Math.max(1, spellLevel * 3 - 1);
         if (shots > 1) {
             int interval = Math.max(1, WaveBoltFocusConfig.BURST_INTERVAL_TICKS.get());
             JerotesFocusBurst.scheduleExtraShots(shots, interval, caster,
-                    () -> fire(level, caster, potency, staffBoost, velocity));
+                    () -> fire(level, caster, potency, staffBoost, velocity, key));
         }
     }
 
@@ -78,10 +79,11 @@ public final class WaveBoltFocusSpell extends Spell {
         return potency + focusEnchantmentLevel(wandStack, ModEnchantments.POTENCY.get());
     }
 
-    private void fire(ServerLevel level, LivingEntity caster, int potency, boolean staffBoost, int velocity) {
+    private void fire(ServerLevel level, LivingEntity caster, int potency, boolean staffBoost, int velocity, boolean key) {
         JerotesFocusBurst.castSound(caster, "magic_bulge_bullet", SoundEvents.SNOWBALL_THROW);
         BulgeBulletServant bullet = new BulgeBulletServant(
                 ModEntityTypes.BULGE_BULLET_SERVANT.get(), caster, level, Math.max(1, potency));
+        if (key) bullet.enableRlyeh();
         bullet.setPos(caster.getX(), caster.getEyeY() - 0.2D, caster.getZ());
         int levelDamage = staffBoost ? 1 : 0;
         bullet.setDamageBonus((staffBoost ? WaveBoltFocusConfig.STAFF_DAMAGE_BONUS.get() : 0)

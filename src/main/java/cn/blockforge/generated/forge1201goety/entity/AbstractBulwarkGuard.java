@@ -553,7 +553,13 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
     }
 
     private boolean idleLookAllowed() {
+        if (isFollowingOwner())
+            return getAction() == ACTION_NONE && getTarget() == null;
         return getAction() == ACTION_NONE && getTarget() == null && getNavigation().isDone() && !isMoving();
+    }
+
+    private boolean isFollowingOwner() {
+        return this instanceof HeartlessBulwarkGuardServant && getTrueOwner() != null && isFollowing();
     }
 
     @Override
@@ -563,14 +569,22 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
         this.goalSelector.addGoal(1, new BulwarkChargeGoal(this));
         this.goalSelector.addGoal(1, new BulwarkMeleeGoal(this));
         this.goalSelector.addGoal(4, new BulwarkApproachGoal(this));
-        this.goalSelector.addGoal(7, new WaterAvoidingRandomStrollGoal(this, 0.8D));
-        this.goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 8.0F) {
+        boolean servant = this instanceof HeartlessBulwarkGuardServant;
+        if (servant) {
+            this.goalSelector.addGoal(7, new cn.blockforge.generated.goetysupreme.ai.ServantWanderGoal(
+                    this, 0.8D, 0.001F, () -> getAction() == ACTION_NONE && getTarget() == null
+                            && !isFollowingOwner()));
+        } else {
+            this.goalSelector.addGoal(7, new WaterAvoidingRandomStrollGoal(this, 0.8D));
+        }
+        this.goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, servant ? 16.0F : 8.0F,
+                servant ? 1.0F : LookAtPlayerGoal.DEFAULT_PROBABILITY) {
             @Override public boolean canUse() { return idleLookAllowed() && super.canUse(); }
             @Override public boolean canContinueToUse() { return idleLookAllowed() && super.canContinueToUse(); }
         });
         this.goalSelector.addGoal(9, new RandomLookAroundGoal(this) {
-            @Override public boolean canUse() { return idleLookAllowed() && super.canUse(); }
-            @Override public boolean canContinueToUse() { return idleLookAllowed() && super.canContinueToUse(); }
+            @Override public boolean canUse() { return !isFollowingOwner() && idleLookAllowed() && super.canUse(); }
+            @Override public boolean canContinueToUse() { return !isFollowingOwner() && idleLookAllowed() && super.canContinueToUse(); }
         });
     }
 
@@ -646,6 +660,11 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
         LivingEntity target = this.getTarget();
         if (target != null && target.isAlive()) {
             MobUtil.instaLook(this, target);
+            if (shieldGuard() && (getAction() == ACTION_ATTACK || getAction() == ATTACK_ELBOW
+                    || (getAction() == SPIN_STAB && spinTick >= frame(36)))) {
+                double dx = target.getX() - getX(), dz = target.getZ() - getZ();
+                setXRot((float) -Math.toDegrees(Mth.atan2(target.getEyeY() - getEyeY(), Math.hypot(dx, dz))));
+            }
             if (this.isCharging() && !this.level().isClientSide) {
                 this.entityData.set(DATA_CHARGE_YAW, this.getYRot());
             }

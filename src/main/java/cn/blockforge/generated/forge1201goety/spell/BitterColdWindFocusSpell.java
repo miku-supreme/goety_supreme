@@ -91,7 +91,8 @@ public final class BitterColdWindFocusSpell extends SupremeSummonSpell {
                 + Math.max(0, focusEnchantmentLevel(wandStack, ModEnchantments.POTENCY.get()));
         int durationLevel = Math.max(0, effectiveStats.getDuration() - defaultStats().getDuration())
                 + Math.max(0, focusEnchantmentLevel(wandStack, ModEnchantments.DURATION.get()));
-        int count = summonCount(caster, wandStack);
+        boolean formation = RelicStaff.winds(wandStack);
+        int count = formation ? RelicStaff.available(level, caster, this, 6) : summonCount(caster, wandStack);
 
         int spawned = 0;
         for (int i = 0; i < count; i++) {
@@ -99,8 +100,13 @@ public final class BitterColdWindFocusSpell extends SupremeSummonSpell {
             if (wind == null) {
                 continue;
             }
-            BlockPos spawnPos = findSpawnPosition(level, caster, wind, i);
-            wind.moveTo(spawnPos, caster.getYRot(), 0.0F);
+            BlockPos spawnPos;
+            if (formation && RelicStaff.place(level, caster, wind, i, 6, false)) {
+                spawnPos = wind.blockPosition();
+            } else {
+                spawnPos = findSpawnPosition(level, caster, wind, i);
+                wind.moveTo(spawnPos, caster.getYRot(), 0.0F);
+            }
             MobUtil.moveDownToGround(wind);
             wind.setTrueOwner(caster);
             wind.finalizeSpawn(level, level.getCurrentDifficultyAt(spawnPos),

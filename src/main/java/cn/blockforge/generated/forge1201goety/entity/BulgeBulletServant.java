@@ -25,6 +25,10 @@ public class BulgeBulletServant extends ThrowableItemProjectile {
 
     private int spellLevelDamage = 1;
 
+    private boolean rlyeh;
+    public void enableRlyeh() { rlyeh = true; }
+
+    private final java.util.Set<java.util.UUID> struck = new java.util.HashSet<>();
     private float damageBonus;
 
     public BulgeBulletServant(EntityType<? extends BulgeBulletServant> entityType, Level level) {
@@ -66,12 +70,14 @@ public class BulgeBulletServant extends ThrowableItemProjectile {
 
     @Override
     public boolean canHitEntity(Entity target) {
+        if (rlyeh && target instanceof LivingEntity living && (struck.contains(target.getUUID()) || !cn.blockforge.generated.goetysupreme.util.RlyehCast.enemy(this, living))) return false;
         return !(getOwner() instanceof AbstractJerotesServant servant && servant.isAlliedTo(target))
                 && super.canHitEntity(target);
     }
 
     @Override
     public void tick() {
+        if (rlyeh) cn.blockforge.generated.goetysupreme.util.RlyehCast.steer(this, struck);
         super.tick();
         if (isRemoved()) {
             return;
@@ -109,6 +115,15 @@ public class BulgeBulletServant extends ThrowableItemProjectile {
         } else {
             living.clearFire();
         }
+        if (rlyeh) {
+            struck.add(living.getUUID());
+            var next = cn.blockforge.generated.goetysupreme.util.RlyehCast.nearest(this, struck);
+            if (next != null) {
+                setDeltaMovement(next.getBoundingBox().getCenter().subtract(position()).normalize().scale(getDeltaMovement().length()));
+                hurtMarked = true;
+                return;
+            }
+        }
         discard();
     }
 
@@ -125,7 +140,15 @@ public class BulgeBulletServant extends ThrowableItemProjectile {
                 return;
             }
         }
+        if (rlyeh && result instanceof net.minecraft.world.phys.BlockHitResult block) {
+            Vec3 normal = Vec3.atLowerCornerOf(block.getDirection().getNormal());
+            Vec3 v = getDeltaMovement();
+            setDeltaMovement(v.subtract(normal.scale(2 * v.dot(normal))));
+            hurtMarked = true;
+            return;
+        }
         super.onHit(result);
+        if (rlyeh && result instanceof EntityHitResult) return;
         if (!level().isClientSide) {
             discard();
         }

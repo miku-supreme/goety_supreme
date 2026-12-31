@@ -62,7 +62,8 @@ public final class GiantHammerFocusSpell extends Spell {
         Vec3 flat = horizontalLook(caster);
         double range = GiantHammerFocusConfig.RANGE.get().doubleValue();
         int waveTicks;
-        if (isGeoStaff(wandStack)) {
+        boolean axis = RelicStaff.axis(wandStack);
+        if (axis || isGeoStaff(wandStack)) {
             double angle = Math.toRadians(GiantHammerFocusConfig.SPLIT_ANGLE.get());
             List<SeismicWave> left = buildSeismicWave(level, caster, rotateY(flat, angle), range);
             List<SeismicWave> right = buildSeismicWave(level, caster, rotateY(flat, -angle), range);
@@ -75,6 +76,7 @@ public final class GiantHammerFocusSpell extends Spell {
             waveTicks = line.size();
         }
         GiantHammerWaveDamage.armPotency(caster, potencyLevel(caster, stats), waveTicks + POTENCY_GRACE_TICKS);
+        if (axis) HammerQuake.start(level, caster, stats);
     }
 
     private static int potencyLevel(LivingEntity caster, SpellStat stats) {

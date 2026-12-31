@@ -102,7 +102,8 @@ public final class IronGuardFocusSpell extends SupremeSummonSpell {
     @Override
     public void summon(ServerLevel level, LivingEntity caster, ItemStack wandStack, SpellStat stats) {
         SpellStat effectiveStats = stats == null ? defaultStats() : stats;
-        int count = summonCount(caster, wandStack);
+        boolean formation = RelicStaff.axis(wandStack);
+        int count = formation ? RelicStaff.available(level, caster, this, 4) : summonCount(caster, wandStack);
         int potencyLevel = Math.max(0, effectiveStats.getPotency())
                 + Math.max(0, focusEnchantmentLevel(wandStack, ModEnchantments.POTENCY.get()));
         int durationLevel = Math.max(0, effectiveStats.getDuration() - defaultStats().getDuration())
@@ -113,8 +114,14 @@ public final class IronGuardFocusSpell extends SupremeSummonSpell {
             IronGolemServant servant = ModEntityTypes.IRON_GOLEM_SERVANT.get().create(level);
             if (servant == null) {
                 continue;
-            }            BlockPos spawnPos = findSpawnPosition(level, caster, servant, i);
-            servant.moveTo(spawnPos, caster.getYRot(), 0.0F);
+            }
+            BlockPos spawnPos;
+            if (formation && RelicStaff.place(level, caster, servant, i, 4, false)) {
+                spawnPos = servant.blockPosition();
+            } else {
+                spawnPos = findSpawnPosition(level, caster, servant, i);
+                servant.moveTo(spawnPos, caster.getYRot(), 0.0F);
+            }
             MobUtil.moveDownToGround(servant);
             servant.setTrueOwner(caster);
             servant.finalizeSpawn(level, level.getCurrentDifficultyAt(spawnPos),

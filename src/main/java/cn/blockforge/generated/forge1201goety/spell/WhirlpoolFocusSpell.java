@@ -57,8 +57,9 @@ public final class WhirlpoolFocusSpell extends Spell {
 
     @Override
     public void SpellResult(ServerLevel level, LivingEntity caster, ItemStack wandStack, SpellStat stats) {
+        boolean key = RelicStaff.key(wandStack);
         int spellLevel = MalignasaurFocusAim.spellLevel(this, stats, wandStack,
-                WhirlpoolFocusConfig.BASE_LEVEL.get(), WhirlpoolFocusConfig.STAFF_LEVEL_BONUS.get());
+                WhirlpoolFocusConfig.BASE_LEVEL.get(), WhirlpoolFocusConfig.STAFF_LEVEL_BONUS.get()) + (key ? 1 : 0);
         // 范围每级 +1 格距离，半径每级 +0.5 格（用户口径 2026-11-14）
         int rangeLevel = stats == null ? 0 : Math.max(0, stats.getRange());
         rangeLevel += MalignasaurFocusAim.enchantmentLevel(wandStack, ModEnchantments.RANGE.get());
@@ -68,6 +69,6 @@ public final class WhirlpoolFocusSpell extends Spell {
                 ParticleTypes.BUBBLE, spellLevel);
         LivingEntity target = caster;
         MalignasaurSpells.whirlpool(level, caster, target, spellLevel,
-                Math.max(0, rangeLevel), 0.5F * Math.max(0, radiusLevel));
+                Math.max(0, rangeLevel), 0.5F * Math.max(0, radiusLevel), key);
     }
 }

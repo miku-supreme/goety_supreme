@@ -30,6 +30,9 @@ public class GemstoneMalignasaurWhirlpoolEntity extends JerotesMagicProjectile {
     private float extraRange;
 
     /** 半径（RADIUS）附魔：每级 +0.5 格命中半径。 */
+    private boolean rlyeh;
+    public void enableRlyeh() { rlyeh = true; }
+
     private float extraRadius;
 
     public void setFocusModifiers(float extraRange, float extraRadius) {
@@ -63,6 +66,7 @@ public class GemstoneMalignasaurWhirlpoolEntity extends JerotesMagicProjectile {
 
     @Override
     public void tick() {
+        if (rlyeh) cn.blockforge.generated.goetysupreme.util.RlyehCast.steer(this, null);
         super.tick();
         this.level().addParticle(
                 AbstractJerotesServant.jerotesParticle("whirlpool", ParticleTypes.BUBBLE),
@@ -110,11 +114,9 @@ public class GemstoneMalignasaurWhirlpoolEntity extends JerotesMagicProjectile {
                 damage /= 3.0F;
             }
             damage *= damageScale;
-            if (victim.isInWater()) {
-                victim.hurt(JerotesMagicDamage.drownMagic(this, owner), damage);
-            } else {
-                victim.hurt(this.damageSources().indirectMagic(this, owner), damage);
-            }
+            boolean landed = victim.hurt(victim.isInWater() ? JerotesMagicDamage.drownMagic(this, owner)
+                    : this.damageSources().indirectMagic(this, owner), damage);
+            if (landed && rlyeh) cn.blockforge.generated.goetysupreme.util.RlyehCast.sap(victim);
             if (mobSizeSmall(owner) || mobSizeMedium(owner) || mobSizeLarge(owner)) {
                 if (!isNoSpecialKnockback(owner.getType())) {
                     double resist = victim.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE)

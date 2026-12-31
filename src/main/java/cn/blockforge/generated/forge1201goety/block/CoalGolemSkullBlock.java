@@ -34,7 +34,7 @@ import org.jetbrains.annotations.Nullable;
  * {@code RedstoneGolemSkullBlockEntityRenderer} 都按 {@code instanceof RedstoneGolemSkullBlock} 判断，
  * 继承后物品手持渲染 / 方块 BER 会自动套用，模型与 layer 都不用重做。
  * <p>
- * 召唤阵（与红石傀儡完全一致）：4 层，最底一层中间是钻石模具方块，上面三层红石块，最顶中间放头骨。
+ * 召唤阵：底部高炉、两层煤炭块，最后放头骨。
  */
 public class CoalGolemSkullBlock extends RedstoneGolemSkullBlock {
 
@@ -56,8 +56,8 @@ public class CoalGolemSkullBlock extends RedstoneGolemSkullBlock {
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         boolean failed = true;
-        if (this.canSpawnGolem(level, pos)) {
-            failed = !this.trySpawnCoalGolem(placer, level, pos, stack);
+        if (level instanceof ServerLevel server && this.canSpawnGolem(server, pos)) {
+            failed = !this.trySpawnCoalGolem(placer, server, pos, stack);
         }
         if (failed) {
             BlockEntity tileEntity = level.getBlockEntity(pos);
@@ -71,25 +71,17 @@ public class CoalGolemSkullBlock extends RedstoneGolemSkullBlock {
         }
     }
 
-    /** 照 {@code RedstoneGolemSkullBlock#trySpawnGolem}，把生成物换成煤炭傀儡。 */
-    private boolean trySpawnCoalGolem(@Nullable LivingEntity placer, Level level, BlockPos pos, ItemStack stack) {
+    /** 与海晶石巨像一致：入场成功之后才消耗结构。 */
+    private boolean trySpawnCoalGolem(@Nullable LivingEntity placer, ServerLevel level, BlockPos pos, ItemStack stack) {
         BlockPattern.BlockPatternMatch match = this.getOrCreateCoalGolemFull().find(level, pos);
         if (match == null) {
             return false;
         }
-        for (int width = 0; width < this.getOrCreateCoalGolemFull().getWidth(); ++width) {
-            for (int height = 0; height < this.getOrCreateCoalGolemFull().getHeight(); ++height) {
-                BlockInWorld blockInWorld = match.getBlock(width, height, 0);
-                level.setBlock(blockInWorld.getPos(), Blocks.AIR.defaultBlockState(), 2);
-                level.levelEvent(2001, blockInWorld.getPos(), Block.getId(blockInWorld.getState()));
-            }
-        }
         BlockPos spawnPos = match.getBlock(1, 2, 0).getPos();
         // 仆从数量上限：和模具走同一份配置（ServantCapConfig.coal_golem）
-        if (level instanceof net.minecraft.server.level.ServerLevel serverLevel
-                && placer instanceof net.minecraft.world.entity.player.Player ownerPlayer
+        if (placer instanceof net.minecraft.world.entity.player.Player ownerPlayer
                 && !cn.blockforge.generated.goetysupreme.util.ServantLimits.hasRoom(
-                        serverLevel, ownerPlayer, ModEntityTypes.COAL_GOLEM.get())) {
+                        level, ownerPlayer, ModEntityTypes.COAL_GOLEM.get())) {
             return false;
         }
         CoalGolem golem = ModEntityTypes.COAL_GOLEM.get().create(level);
@@ -106,10 +98,17 @@ public class CoalGolemSkullBlock extends RedstoneGolemSkullBlock {
             golem.setCustomName(Component.literal(customName));
         }
         golem.moveTo(spawnPos.getX() + 0.5D, spawnPos.getY() + 0.05D, spawnPos.getZ() + 0.5D, 0.0F, 0.0F);
-        if (level instanceof ServerLevel serverLevel) {
-            golem.finalizeSpawn(serverLevel, level.getCurrentDifficultyAt(pos), MobSpawnType.MOB_SUMMONED, null, null);
+        golem.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.MOB_SUMMONED, null, null);
+        if (!level.addFreshEntity(golem)) {
+            return false;
         }
-        level.addFreshEntity(golem);
+        for (int width = 0; width < this.getOrCreateCoalGolemFull().getWidth(); ++width) {
+            for (int height = 0; height < this.getOrCreateCoalGolemFull().getHeight(); ++height) {
+                BlockInWorld blockInWorld = match.getBlock(width, height, 0);
+                level.setBlock(blockInWorld.getPos(), Blocks.AIR.defaultBlockState(), 2);
+                level.levelEvent(2001, blockInWorld.getPos(), Block.getId(blockInWorld.getState()));
+            }
+        }
         for (int width = 0; width < this.getOrCreateCoalGolemFull().getWidth(); ++width) {
             for (int height = 0; height < this.getOrCreateCoalGolemFull().getHeight(); ++height) {
                 BlockInWorld blockInWorld = match.getBlock(width, height, 0);

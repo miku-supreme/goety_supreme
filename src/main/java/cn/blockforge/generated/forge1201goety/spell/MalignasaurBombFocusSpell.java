@@ -64,6 +64,6 @@ public final class MalignasaurBombFocusSpell extends Spell {
         LivingEntity target = caster;
         // 半径：每级 +0.5 格爆炸判定半径（用户口径 2026-11-20）；范围附魔已从白名单移除
         int radiusLevel = MalignasaurFocusAim.enchantmentLevel(wandStack, ModEnchantments.RADIUS.get());
-        MalignasaurSpells.bomb(level, caster, target, spellLevel, radiusLevel);
+        MalignasaurSpells.bomb(level, caster, target, spellLevel, radiusLevel, RelicStaff.key(wandStack));
     }
 }

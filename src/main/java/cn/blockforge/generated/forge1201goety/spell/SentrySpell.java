@@ -48,7 +48,8 @@ public final class SentrySpell extends VexSpell {
     }
     @Override public void SpellResult(ServerLevel level, LivingEntity caster, ItemStack staff, SpellStat stats) {
         if (isShifting(caster)) { commonResult(level,caster); return; }
-        int count = Math.min(summonLimit()-owned(level,caster).size(), rightStaff(staff) ? 3+level.random.nextInt(2) : 2);
+        boolean formation = RelicStaff.axis(staff);
+        int count = Math.min(summonLimit()-owned(level,caster).size(), formation ? 6 : rightStaff(staff) ? 3+level.random.nextInt(2) : 2);
         int potency = stats.getPotency();
         if (WandUtil.enchantedFocus(caster)) potency += WandUtil.getPotencyLevel(caster);
         int placed = 0;
@@ -57,9 +58,9 @@ public final class SentrySpell extends VexSpell {
             if (d == null) continue;
             d.setTrueOwner(caster);
             var origin = caster.blockPosition().above();
-            int start = level.random.nextInt(25);
-            boolean safe = false;
-            for (int j=0; j<25; j++) {
+            boolean safe = formation && RelicStaff.place(level,caster,d,i,6,true) && caster.hasLineOfSight(d);
+            int start = safe ? 0 : level.random.nextInt(25);
+            for (int j=0; !safe && j<25; j++) {
                 int cell = (start+j)%25;
                 var pos = origin.offset(cell%5-2,0,cell/5-2);
                 if (!level.hasChunkAt(pos)) continue;

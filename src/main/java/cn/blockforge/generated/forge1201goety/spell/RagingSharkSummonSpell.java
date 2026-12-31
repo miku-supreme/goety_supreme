@@ -85,7 +85,9 @@ public class RagingSharkSummonSpell extends SupremeSummonSpell {
         }
 
         int count = 1;
-        if (this.typeStaff(wandStack, SpellType.ABYSS) && caster.getRandom().nextBoolean()) {
+        if (RelicStaff.key(wandStack)) {
+            count = RelicStaff.available(level, caster, this, 2);
+        } else if (this.typeStaff(wandStack, SpellType.ABYSS) && caster.getRandom().nextBoolean()) {
             count = 2;
         }
 

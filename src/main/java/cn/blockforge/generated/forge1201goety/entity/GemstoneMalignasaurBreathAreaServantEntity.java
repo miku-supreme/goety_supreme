@@ -34,7 +34,10 @@ public class GemstoneMalignasaurBreathAreaServantEntity extends Entity implement
 
     private static final int PARTICLE_COUNT = 160;
 
-    private static final int HURT_TIME = 10;
+    private boolean rlyeh;
+    public void enableRlyeh() { rlyeh = true; }
+
+    public static final int HURT_TIME = 10;
 
     private static final double MAX_REACH = 27.0D;
 
@@ -263,6 +266,7 @@ public class GemstoneMalignasaurBreathAreaServantEntity extends Entity implement
         float dice = rollDice(this.spellLevel * 2, 6);
         float damage = saved ? dice / 2.0F * damageScale : dice * damageScale;
         boolean hit = victim.hurt(JerotesMagicDamage.drownMagic(this, this.caster), damage);
+        if (hit && rlyeh) cn.blockforge.generated.goetysupreme.util.RlyehCast.sap(victim);
         if (hit && !this.isSilent()) {
             this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
                     AbstractJerotesServant.jerotesCoreSound("spell", SoundEvents.WITCH_THROW),

@@ -53,18 +53,19 @@ public final class HotWindFocusSpell extends Spell {
     @Override
     public void SpellResult(ServerLevel level, LivingEntity caster, ItemStack wandStack, SpellStat stats) {
         JerotesFocusBurst.castSound(caster, "magic_serpon_sirocco", SoundEvents.BLAZE_SHOOT);
-        int spellLevel = spellLevel(stats, wandStack);
+        boolean winds = RelicStaff.winds(wandStack);
+        int spellLevel = spellLevel(stats, wandStack) + (winds ? 1 : 0);
         JerotesFocusBurst.showCastDisplay(level, caster, "serpon_sirocco_display", ParticleTypes.CRIT, spellLevel);
         float damage = (float) (HotWindFocusConfig.BASE_DAMAGE.get() * spellLevel);
         double radiusBonus = radiusBonus(wandStack);
         int lifeBonus = lifeBonus(wandStack);
-        volley(level, caster, spellLevel, damage, radiusBonus, lifeBonus);
+        volley(level, caster, spellLevel, damage, radiusBonus, lifeBonus, winds);
         int totalShots = Math.max(1, spellLevel - 2);
         int extraShots = totalShots - 1;
         if (extraShots > 0) {
             int interval = Math.max(1, HotWindFocusConfig.STAFF_BURST_INTERVAL_TICKS.get());
             JerotesFocusBurst.scheduleExtraShots(extraShots, interval, caster,
-                    () -> volley(level, caster, spellLevel, damage, radiusBonus, lifeBonus));
+                    () -> volley(level, caster, spellLevel, damage, radiusBonus, lifeBonus, winds));
         }
     }
 
@@ -97,8 +98,8 @@ public final class HotWindFocusSpell extends Spell {
     }
 
     private void volley(ServerLevel level, LivingEntity caster, int spellLevel, float damage,
-            double radiusBonus, int lifeBonus) {
-        int count = Math.max(1, spellLevel);
+            double radiusBonus, int lifeBonus, boolean winds) {
+        int count = Math.max(1, spellLevel) + (winds ? 2 : 0);
         float distance = 12.0F;
         for (int i = 0; i < count; ++i) {
             SerponSiroccoEntity sirocco = new SerponSiroccoEntity(level, caster, spellLevel);

@@ -61,6 +61,6 @@ public final class AsphyxiaFocusSpell extends Spell {
         JerotesFocusBurst.showCastDisplay(level, caster, "asphyxia_control_display",
                 ParticleTypes.SOUL, spellLevel);
         LivingEntity target = caster;
-        MalignasaurSpells.asphyxiaControl(level, caster, target, spellLevel);
+        MalignasaurSpells.asphyxiaControl(level, caster, target, spellLevel, RelicStaff.key(wandStack));
     }
 }

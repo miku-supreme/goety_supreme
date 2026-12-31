@@ -162,7 +162,14 @@ public class SedimentSummonSpell extends SupremeSummonSpell {
             return;
         }
         SpellStat effectiveStats = stats == null ? defaultStats() : stats;
-        int count = summonCount(caster, wandStack);
+        boolean key = RelicStaff.key(wandStack);
+        int requested = key ? switch (kind) {
+            case GUARD -> 3 + caster.getRandom().nextInt(2);
+            case HEAVY_GUARD -> 3;
+            case SOUL_STABILIZER -> 2 + caster.getRandom().nextInt(3);
+            case BULGE -> 7;
+        } : summonCount(caster, wandStack);
+        int count = key ? RelicStaff.available(level, caster, this, requested) : requested;
         int potencyLevel = Math.max(0, effectiveStats.getPotency())
                 + Math.max(0, focusEnchantmentLevel(wandStack, ModEnchantments.POTENCY.get()));
         int durationLevel = Math.max(0, effectiveStats.getDuration() - defaultStats().getDuration())
@@ -175,8 +182,13 @@ public class SedimentSummonSpell extends SupremeSummonSpell {
             if (servant == null) {
                 continue;
             }
-            BlockPos spawnPos = findSpawnPosition(level, caster, servant, i, count, tier);
-            servant.moveTo(spawnPos, caster.getYRot(), 0.0F);
+            BlockPos spawnPos;
+            if (key && kind == Kind.BULGE && RelicStaff.place(level, caster, servant, i, requested, false)) {
+                spawnPos = servant.blockPosition();
+            } else {
+                spawnPos = findSpawnPosition(level, caster, servant, i, requested, tier);
+                servant.moveTo(spawnPos, caster.getYRot(), 0.0F);
+            }
             MobUtil.moveDownToGround(servant);
             servant.setTrueOwner(caster);
             servant.finalizeSpawn(level, level.getCurrentDifficultyAt(spawnPos),

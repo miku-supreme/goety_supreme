@@ -19,7 +19,7 @@ abstract class SquadWandMixin {
     @Redirect(method={"m_6880_","interactLivingEntity"},at=@At(value="INVOKE",target="Lcom/Polarice3/Goety/api/entities/ally/IServant;setCommandPosEntity(Lnet/minecraft/world/entity/LivingEntity;)V"),require=1)
     private void supreme$assign(IServant unit,LivingEntity target){if(!Squads.assign(unit,target))unit.setCommandPosEntity(target);}
     @Redirect(method={"m_6880_","interactLivingEntity"},at=@At(value="INVOKE",target="Lcom/Polarice3/Goety/api/entities/ally/IServant;setCommandPosEntityOrder(Lnet/minecraft/world/entity/LivingEntity;)V"),require=1)
-    private void supreme$order(IServant unit,LivingEntity target){if(!Squads.assign(unit,target))unit.setCommandPosEntityOrder(target);}
+    private void supreme$order(IServant unit,LivingEntity target){Squads.order(unit,target);}
     // 不独占 updateMoveMode：让凶兆退队 Redirect、原生灾厄队员和普通移动模式继续执行。
     @Inject(method="onLeftClickEntity",at=@At(value="INVOKE",target="Lcom/Polarice3/Goety/api/entities/ally/IServant;updateMoveMode(Lnet/minecraft/world/entity/player/Player;)V"),cancellable=true,require=1)
     private void supreme$leaveLeft(ItemStack stack,Player player,Entity target,CallbackInfoReturnable<Boolean> ci){

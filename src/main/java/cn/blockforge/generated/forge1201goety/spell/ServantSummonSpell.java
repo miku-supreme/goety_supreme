@@ -152,7 +152,8 @@ public final class ServantSummonSpell extends SupremeSummonSpell {
                 + Math.max(0, focusEnchantmentLevel(wandStack, ModEnchantments.POTENCY.get()));
         int durationLevel = Math.max(0, effectiveStats.getDuration() - defaultStats().getDuration())
                 + Math.max(0, focusEnchantmentLevel(wandStack, ModEnchantments.DURATION.get()));
-        int count = summonCount(caster, wandStack);
+        boolean formation = settings == NewFocusSummonConfig.IRON_TEETH && RelicStaff.axis(wandStack);
+        int count = formation ? RelicStaff.available(level, caster, this, 4) : summonCount(caster, wandStack);
 
         int spawned = 0;
         for (int i = 0; i < count; i++) {
@@ -160,8 +161,13 @@ public final class ServantSummonSpell extends SupremeSummonSpell {
             if (servant == null) {
                 continue;
             }
-            BlockPos spawnPos = findSpawnPosition(level, caster, servant, i);
-            servant.moveTo(spawnPos, caster.getYRot(), 0.0F);
+            BlockPos spawnPos;
+            if (formation && RelicStaff.place(level, caster, servant, i, 4, false)) {
+                spawnPos = servant.blockPosition();
+            } else {
+                spawnPos = findSpawnPosition(level, caster, servant, i);
+                servant.moveTo(spawnPos, caster.getYRot(), 0.0F);
+            }
             MobUtil.moveDownToGround(servant);
             servant.setTrueOwner(caster);
             servant.finalizeSpawn(level, level.getCurrentDifficultyAt(spawnPos),

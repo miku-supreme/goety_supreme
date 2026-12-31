@@ -45,12 +45,18 @@ public final class MalignasaurSpells {
      */
     public static void oceanCurrentBreath(ServerLevel level, LivingEntity caster, LivingEntity target, int spellLevel,
             int subcategory, float extraReach, float extraRadius) {
+        oceanCurrentBreath(level, caster, target, spellLevel, subcategory, extraReach, extraRadius, false);
+    }
+
+    public static void oceanCurrentBreath(ServerLevel level, LivingEntity caster, LivingEntity target, int spellLevel,
+            int subcategory, float extraReach, float extraRadius, boolean key) {
         castSound(caster, "magic_ocean_current_breath", SoundEvents.GUARDIAN_ATTACK);
         if (subcategory == 0) {
             Vec3 areaLook = caster.getLookAngle();
             GemstoneMalignasaurBreathAreaServantEntity area =
                     new GemstoneMalignasaurBreathAreaServantEntity(level, caster);
             area.setSpellLevel(spellLevel);
+            if (key) area.enableRlyeh();
             area.setFocusModifiers(extraReach, extraRadius);
             area.setPos(caster.getX() + areaLook.x * 2.25D,
                     caster.getY() + caster.getBbHeight() * 0.25D + 2.0D / 16.0D,
@@ -82,11 +88,17 @@ public final class MalignasaurSpells {
      */
     public static void whirlpool(ServerLevel level, LivingEntity caster, LivingEntity target, int spellLevel,
             float extraRange, float extraRadius) {
+        whirlpool(level, caster, target, spellLevel, extraRange, extraRadius, false);
+    }
+
+    public static void whirlpool(ServerLevel level, LivingEntity caster, LivingEntity target, int spellLevel,
+            float extraRange, float extraRadius, boolean key) {
         castSound(caster, "magic_whirlpool", SoundEvents.GUARDIAN_ATTACK);
         int count = Math.max(1, spellLevel);
         for (int i = 0; i < count; ++i) {
             GemstoneMalignasaurWhirlpoolEntity whirlpool = new GemstoneMalignasaurWhirlpoolEntity(level, caster,
                     caster.getX(), caster.getY(0.7D), caster.getZ());
+            if (key) whirlpool.enableRlyeh();
             whirlpool.setSpellLevelDamage(spellLevel);
             whirlpool.setSpellLevelMoveDistance(spellLevel);
             whirlpool.setFocusModifiers(extraRange, extraRadius);
@@ -98,6 +110,10 @@ public final class MalignasaurSpells {
     }
 
     public static void asphyxiaControl(ServerLevel level, LivingEntity caster, LivingEntity target, int spellLevel) {
+        asphyxiaControl(level, caster, target, spellLevel, false);
+    }
+
+    public static void asphyxiaControl(ServerLevel level, LivingEntity caster, LivingEntity target, int spellLevel, boolean key) {
         castSound(caster, "magic_asphyxia_control", SoundEvents.GUARDIAN_ATTACK);
         double range = spellLevel * 8.0D;
         int duration = (6 + (spellLevel - 1) * 3) * 20;
@@ -114,6 +130,7 @@ public final class MalignasaurSpells {
             }
             victim.addEffect(new MobEffectInstance(GeneratedMod.MALIGNASAUR_ASPHYXIA.get(),
                     duration, amplifier, false, true));
+            if (key) RlyehCast.curse(victim);
             double resistance = victim.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE);
             double factor = Math.max(0.0D, 1.0D - resistance);
             if (caster.isInWater()) {
@@ -135,14 +152,19 @@ public final class MalignasaurSpells {
 
     public static void bomb(ServerLevel level, LivingEntity caster, LivingEntity target, int spellLevel,
             int radiusLevel) {
+        bomb(level, caster, target, spellLevel, radiusLevel, false);
+    }
+
+    public static void bomb(ServerLevel level, LivingEntity caster, LivingEntity target, int spellLevel,
+            int radiusLevel, boolean key) {
         castSound(caster, "magic_malignasaur_bomb", SoundEvents.FIREWORK_ROCKET_LAUNCH);
-        int count = 48 + caster.getRandom().nextInt(64 - 48 + 1);
+        int count = key ? 64 : 48 + caster.getRandom().nextInt(64 - 48 + 1);
         ParticleOptions bubble = jerotesParticle("gemstone_bubble", ParticleTypes.BUBBLE);
         for (int i = 0; i < count; ++i) {
             BlockPos summonPos = SerpenperthMeteorEntity.findSpawnPositionNear(level, caster.blockPosition(), 12);
             // 爆炸判定半径：基础 2.0 格 + 半径附魔每级 0.5 格（用户口径 2026-11-20）
             GemstoneMalignasaurBombEntity bomb = new GemstoneMalignasaurBombEntity(
-                    spellLevel, 2.0F + Math.max(0, radiusLevel) * 0.5F, level, caster, 0.0D, 0.0D, 0.0D);
+                    spellLevel, (2.0F + Math.max(0, radiusLevel) * 0.5F) * (key ? 1.5F : 1.0F), level, caster, 0.0D, 0.0D, 0.0D);
             bomb.setPos(summonPos.getCenter().subtract(0.0D, 4.0D, 0.0D));
             level.addFreshEntity(bomb);
             level.sendParticles(bubble, bomb.getRandomX(0.5D), bomb.getRandomY(), bomb.getRandomZ(0.5D),

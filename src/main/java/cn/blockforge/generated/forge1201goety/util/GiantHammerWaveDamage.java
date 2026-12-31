@@ -20,7 +20,7 @@ import cn.blockforge.generated.goetysupreme.util.GiantHammerWaveDamage;
 @Mod.EventBusSubscriber(modid = GeneratedMod.MOD_ID)
 public final class GiantHammerWaveDamage {
 
-    private static final ResourceKey<DamageType> PLAYER_SEISMIC_WAVE =
+    public static final ResourceKey<DamageType> PLAYER_SEISMIC_WAVE =
             ResourceKey.create(Registries.DAMAGE_TYPE,
                     ResourceLocation.fromNamespaceAndPath("mutantmonsters", "player_seismic_wave"));
 
