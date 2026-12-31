@@ -213,7 +213,7 @@ public class SedimentLordServant extends AbstractSedimentServant {
             .add(Attributes.MOVEMENT_SPEED, 0.2D)
             .add(Attributes.ATTACK_KNOCKBACK, 0.4D)
             .add(Attributes.KNOCKBACK_RESISTANCE, 0.5D)
-            .add(Attributes.FOLLOW_RANGE, 128.0D);
+            .add(Attributes.FOLLOW_RANGE, 64.0D);
     }
 
     @Override
@@ -473,6 +473,7 @@ public class SedimentLordServant extends AbstractSedimentServant {
     @Override
     public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(64.0D);
         attackTick = tag.getInt("LordAttackTick");
         specialAttackTick = tag.getInt("LordSpecialTick");
         specialAttackCooldown = tag.getInt("LordSpecialCooldown");

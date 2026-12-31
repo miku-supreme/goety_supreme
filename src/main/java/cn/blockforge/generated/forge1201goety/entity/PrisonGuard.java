@@ -94,7 +94,7 @@ public final class PrisonGuard extends AbstractIllagerServant {
     public static AttributeSupplier.Builder createAttributes(){
         return Mob.createMobAttributes().add(Attributes.MAX_HEALTH,60).add(Attributes.ARMOR,15)
                 .add(Attributes.ARMOR_TOUGHNESS,6).add(Attributes.KNOCKBACK_RESISTANCE,1)
-                .add(Attributes.ATTACK_DAMAGE,12).add(Attributes.MOVEMENT_SPEED,.33);
+                .add(Attributes.ATTACK_DAMAGE,12).add(Attributes.MOVEMENT_SPEED,.33).add(Attributes.FOLLOW_RANGE,28.0D);
     }
     @Override public void onAddedToWorld(){
         super.onAddedToWorld();
@@ -105,6 +105,7 @@ public final class PrisonGuard extends AbstractIllagerServant {
         getAttribute(Attributes.ARMOR_TOUGHNESS).setBaseValue(TOUGHNESS.get());
         getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(RESISTANCE.get());
         getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(DAMAGE.get());
+        getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(28.0D);
         getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(SPEED.get());
         setHealth(full?getMaxHealth():Math.min(getHealth(),getMaxHealth()));
     }
@@ -356,12 +357,12 @@ public final class PrisonGuard extends AbstractIllagerServant {
         }
         if(!(event.getSource().getEntity() instanceof PrisonGuard guard) || !(guard.level() instanceof ServerLevel level))return;
         LivingEntity victim=event.getEntity();
-        if(victim instanceof Player || victim.isRemoved() || victim==guard || guard.ally(victim) || guard.getTrueOwner()==null
+        if(victim instanceof Player || victim.isRemoved() || victim==guard || guard.ally(victim) || (guard.prison==null && guard.getTrueOwner()==null)
                 || victim.getMaxHealth()>=LIMIT.get() || RagingStarSupport.isBossLike(victim) || guard.random.nextInt(100)>=CHANCE.get())return;
         var ownerId=cn.blockforge.generated.goetysupreme.util.ServantFaction.ownerId(guard);
         var master=ownerId==null?null:level.getServer().getPlayerList().getPlayer(ownerId);
-        if(master==null)return;
-        Mob captured = PrisonCapture.convert(level, victim, master, LIFE.get().floatValue(), 0.0F, servant -> {
+        if(guard.prison==null && master==null)return;
+        Mob captured = PrisonCapture.convert(level, victim, guard.prison != null ? guard : master, LIFE.get().floatValue(), 0.0F, servant -> {
             if (guard.prison != null && guard.dimension.equals(level.dimension().location().toString()) && level.hasChunkAt(guard.prison)) {
                 var anchor = MobilePrisonBlockEntity.findAnchor(level, guard.prison);
                 if (anchor != null) servant.moveTo(MobilePrisonBlockEntity.interiorOf(anchor), victim.getYRot(), victim.getXRot());

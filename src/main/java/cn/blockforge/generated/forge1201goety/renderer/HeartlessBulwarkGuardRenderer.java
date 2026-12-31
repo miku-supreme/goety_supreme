@@ -7,7 +7,7 @@ import net.minecraft.resources.ResourceLocation;
 import cn.blockforge.generated.goetysupreme.entity.AbstractBulwarkGuard;
 import cn.blockforge.generated.goetysupreme.model.HeartlessBulwarkGuardModel;
 
-/** 无心盾卫渲染器：有盾 / 无盾两套贴图，另加头盔层。 */
+/** 无心盾卫渲染器：有盾 / 无盾两套贴图。 */
 public final class HeartlessBulwarkGuardRenderer<T extends AbstractBulwarkGuard>
         extends MobRenderer<T, HeartlessBulwarkGuardModel<T>> {
 
@@ -20,7 +20,15 @@ public final class HeartlessBulwarkGuardRenderer<T extends AbstractBulwarkGuard>
         super(context, new HeartlessBulwarkGuardModel<>(
                 context.bakeLayer(HeartlessBulwarkGuardModel.LAYER_LOCATION)), 0.7F);
         this.addLayer(new HeartlessBulwarkGuardGlowLayer<>(this));
-        this.addLayer(new HeartlessBulwarkGuardHelmetLayer<>(this, context));
+        this.addLayer(new SwingHistory.Layer<>(this));
+    }
+
+    @Override
+    public void render(T guard, float yaw, float partial, com.mojang.blaze3d.vertex.PoseStack pose,
+                       net.minecraft.client.renderer.MultiBufferSource buffers, int light) {
+        if (guard.spinAnimation.isStarted() || guard.spinStabAnimation.isStarted())
+            SwingHistory.begin(guard, pose, partial);
+        super.render(guard, yaw, partial, pose, buffers, light);
     }
 
     @Override

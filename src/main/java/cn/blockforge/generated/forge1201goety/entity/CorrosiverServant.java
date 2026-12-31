@@ -214,7 +214,7 @@ public class CorrosiverServant extends AbstractJerotesServant {
             .add(Attributes.ARMOR, 5.0D)
             .add(Attributes.MOVEMENT_SPEED, 0.32D)
             .add(Attributes.ATTACK_KNOCKBACK, 0.6D)
-            .add(Attributes.FOLLOW_RANGE, 128.0D);
+            .add(Attributes.FOLLOW_RANGE, 64.0D);
     }
 
     @Override
@@ -1668,6 +1668,7 @@ public class CorrosiverServant extends AbstractJerotesServant {
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(64.0D);
         if (tag.contains("SpellLevel")) {
             this.spellLevel = tag.getInt("SpellLevel");
         }

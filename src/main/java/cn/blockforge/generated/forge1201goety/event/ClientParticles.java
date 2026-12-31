@@ -186,6 +186,14 @@ public final class ClientParticles {
     public static void registerParticleProviders(
             net.minecraftforge.client.event.RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(GeneratedMod.FIELD_SHIELD_AURA.get(), FieldShieldAuraProvider::new);
+        event.registerSpriteSet(GeneratedMod.BOUND_GREEN_SOUL.get(), sprites -> {
+            var provider = new net.minecraft.client.particle.SoulParticle.Provider(sprites);
+            return (type, world, x, y, z, dx, dy, dz) -> {
+                var particle = provider.createParticle(type, world, x, y, z, dx, dy, dz);
+                if (particle != null) particle.setColor(302/689F, 1F, 167/689F);
+                return particle;
+            };
+        });
         event.registerSpriteSet(GeneratedMod.SOUL_SWEEP.get(),
                 cn.blockforge.generated.goetysupreme.client.particles.SoulSweepParticle.Provider::new);
         event.registerSpriteSet(GeneratedMod.WILD_TOTEM_EFFECT.get(),

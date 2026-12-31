@@ -32,6 +32,7 @@ public final class EndermanServantFocusConfig {
     public static ForgeConfigSpec.DoubleValue ENDERMAN_CLONE_ARMOR_TOUGHNESS;
     public static ForgeConfigSpec.DoubleValue ENDERMAN_CLONE_KNOCKBACK_RESISTANCE;
     public static ForgeConfigSpec.DoubleValue ENDERMAN_CLONE_FOLLOW_RANGE;
+    static ForgeConfigSpec.BooleanValue CLONE_RANGE_MIGRATED;
 
     public static void buildInto(ForgeConfigSpec.Builder builder) {
         builder.comment("Enderman Servant focus.")
@@ -85,8 +86,9 @@ public final class EndermanServantFocusConfig {
                 .defineInRange("enderman_clone_armor_toughness", 0.0D, 0.0D, Double.MAX_VALUE);
         ENDERMAN_CLONE_KNOCKBACK_RESISTANCE = builder
                 .defineInRange("enderman_clone_knockback_resistance", 0.0D, 0.0D, 1.0D);
+        CLONE_RANGE_MIGRATED = builder.define("clone_range_migrated", false);
         ENDERMAN_CLONE_FOLLOW_RANGE = builder
-                .defineInRange("enderman_clone_follow_range", 96.0D, 1.0D, 2048.0D);
+                .defineInRange("enderman_clone_follow_range", 64.0D, 1.0D, 2048.0D);
         builder.pop();
     }
 

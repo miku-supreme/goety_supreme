@@ -3,7 +3,8 @@ package cn.blockforge.generated.goetysupreme.mixin;
 import java.io.InputStream;
 import java.util.List;
 import java.util.Set;
-import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.*;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 import org.spongepowered.asm.service.MixinService;
@@ -217,5 +218,32 @@ public final class GoetySupremeMixinPlugin implements IMixinConfigPlugin {
     @Override
     public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName,
             IMixinInfo mixinInfo) {
+        // Mixin 0.8.5 的接口应用器没有普通回调注入阶段。只处理已知静态签名。
+        if (!mixinClassName.endsWith(".GoetyWandFocusReadMixin")
+                || !targetClass.name.equals("com/Polarice3/Goety/api/items/magic/IWand")) return;
+        String stack = "Lnet/minecraft/world/item/ItemStack;";
+        for (MethodNode method : targetClass.methods) {
+            if ((method.access & Opcodes.ACC_STATIC) == 0) continue;
+            if (!(method.name.equals("getFocus") && method.desc.equals("(" + stack + ")" + stack))
+                    && !(method.name.equals("resolveFocus") && method.desc.equals("(" + stack
+                            + "Lnet/minecraft/world/entity/LivingEntity;)" + stack))) continue;
+            InsnList hook = new InsnList();
+            LabelNode original = new LabelNode();
+            hook.add(new VarInsnNode(Opcodes.ALOAD, 0));
+            hook.add(new MethodInsnNode(Opcodes.INVOKESTATIC,
+                    "cn/blockforge/generated/goetysupreme/util/PlayerMobWandFocusContext", "resolve",
+                    "(" + stack + ")" + stack, false));
+            hook.add(new InsnNode(Opcodes.DUP));
+            hook.add(new JumpInsnNode(Opcodes.IFNULL, original));
+            hook.add(new InsnNode(Opcodes.ARETURN));
+            hook.add(original);
+            String item = "net/minecraft/world/item/ItemStack";
+            Object[] locals = method.name.equals("getFocus") ? new Object[]{item}
+                    : new Object[]{item, "net/minecraft/world/entity/LivingEntity"};
+            hook.add(new FrameNode(Opcodes.F_NEW, locals.length, locals, 1, new Object[]{item}));
+            hook.add(new InsnNode(Opcodes.POP));
+            method.instructions.insert(hook);
+            method.maxStack = Math.max(2, method.maxStack);
+        }
     }
 }

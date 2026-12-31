@@ -25,14 +25,14 @@ public abstract class ServerGamePacketListenerFellSpearMixin {
     private double goetySupreme$vehicleZ;
 
     @Unique
-    private boolean goetySupreme$vehicleCaptured;
+    private Entity goetySupreme$capturedMount;
 
     @Redirect(method = {"m_7185_", "handleMovePlayer"},
             at = @At(value = "INVOKE",
                     target = "Lnet/minecraft/server/level/ServerPlayer;m_289603_(ZLnet/minecraft/world/phys/Vec3;)V"),
             require = 0)
     private void goetySupreme$captureSpearMotion(ServerPlayer player, boolean onGround, Vec3 movement) {
-        if (player instanceof FellSpearKnownMovement known) {
+        if (!player.isPassenger() && player instanceof FellSpearKnownMovement known) {
             known.goetySupreme$setSpearMotion(movement);
         }
         player.setOnGroundWithKnownMovement(onGround, movement);
@@ -40,27 +40,31 @@ public abstract class ServerGamePacketListenerFellSpearMixin {
 
     @Inject(method = {"m_5659_", "handleMoveVehicle"}, at = @At("HEAD"), require = 0)
     private void goetySupreme$vehicleHead(ServerboundMoveVehiclePacket packet, CallbackInfo callback) {
-        this.goetySupreme$vehicleCaptured = false;
-        Entity vehicle = this.goetySupreme$player().getRootVehicle();
-        if (vehicle == this.goetySupreme$player()) {
+        ServerPlayer player = goetySupreme$player();
+        // 原版换到主线程后会再次进入此方法，网络线程不碰采样状态。
+        if (!player.serverLevel().getServer().isSameThread()) return;
+        this.goetySupreme$capturedMount = null;
+        Entity vehicle = player.getRootVehicle();
+        if (vehicle == player || vehicle.getControllingPassenger() != player) {
             return;
         }
         this.goetySupreme$vehicleX = vehicle.getX();
         this.goetySupreme$vehicleY = vehicle.getY();
         this.goetySupreme$vehicleZ = vehicle.getZ();
-        this.goetySupreme$vehicleCaptured = true;
+        this.goetySupreme$capturedMount = vehicle;
     }
 
     @Inject(method = {"m_5659_", "handleMoveVehicle"}, at = @At("TAIL"), require = 0)
     private void goetySupreme$vehicleTail(ServerboundMoveVehiclePacket packet, CallbackInfo callback) {
-        if (!this.goetySupreme$vehicleCaptured) {
-            return;
-        }
+        Entity mount = this.goetySupreme$capturedMount;
+        this.goetySupreme$capturedMount = null;
+        if (mount == null) return;
         ServerPlayer player = this.goetySupreme$player();
         if (!(player instanceof FellSpearKnownMovement known)) {
             return;
         }
         Entity vehicle = player.getRootVehicle();
+        if (vehicle != mount || vehicle.getControllingPassenger() != player) return;
         known.goetySupreme$setSpearMotion(new Vec3(vehicle.getX() - this.goetySupreme$vehicleX,
                 vehicle.getY() - this.goetySupreme$vehicleY, vehicle.getZ() - this.goetySupreme$vehicleZ));
     }

@@ -567,8 +567,33 @@ public class PrisonGolem extends AbstractGolemServant {
     }
 
     @Override
+    protected boolean isImmobile() {
+        return prisonAction() > 0 || super.isImmobile();
+    }
+
+    @Override
+    public void travel(Vec3 input) {
+        if (prisonAction() <= 0) {
+            super.travel(input);
+            return;
+        }
+        setDeltaMovement(0, getDeltaMovement().y, 0);
+        super.travel(Vec3.ZERO);
+        setDeltaMovement(0, getDeltaMovement().y, 0);
+    }
+
+    @Override
     public void tick() {
+        // 开始时在父类更新后进入部署，结束时仍要锁住最后一个动作刻。
+        boolean deploying = prisonAction() > 0;
+        float yaw = getYRot(), pitch = getXRot(), body = yBodyRot, head = yHeadRot;
         super.tick();
+        if (deploying) {
+            setYRot(yaw);
+            setXRot(pitch);
+            yBodyRot = body;
+            yHeadRot = head;
+        }
         if (!this.level().isClientSide) {
             migrateLegacyPrisonBind();
             if (isAlive() && level() instanceof net.minecraft.server.level.ServerLevel server) tickDeployment(server);

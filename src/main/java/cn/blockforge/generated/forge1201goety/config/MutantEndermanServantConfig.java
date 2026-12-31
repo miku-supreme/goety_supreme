@@ -111,7 +111,7 @@ public final class MutantEndermanServantConfig {
         ARMOR_TOUGHNESS = builder
                 .defineInRange("armor_toughness", 0.0D, 0.0D, Double.MAX_VALUE);
         FOLLOW_RANGE = builder
-                .defineInRange("follow_range", 96.0D, 1.0D, 2048.0D);
+                .defineInRange("follow_range", 64.0D, 1.0D, 2048.0D);
 
         CLAW_ENABLED = builder
                 .define("claw_enabled", true);
@@ -227,6 +227,29 @@ public final class MutantEndermanServantConfig {
     // 迁移逻辑寄居在这里，改动前先确认所有迁移段的默认值。
     @SubscribeEvent
     public static void migrateLegacyDefaults(ModConfigEvent.Loading event) {
+        if (event.getConfig().getSpec() == ServantLimitsConfigs.SPEC) {
+            if (!BulwarkGuardServantConfig.CHARGE_SPEED_MIGRATED.get()) {
+                migrateDefault(BulwarkGuardServantConfig.CHARGE_SPEED_MULTIPLIER, 1.5D, 1.6D);
+                BulwarkGuardServantConfig.CHARGE_SPEED_MIGRATED.set(true);
+            }
+            if (!BulwarkGuardServantConfig.BARE_HEAD_MIGRATED.get()) {
+                migrateDefault(BulwarkGuardServantConfig.CHARGE_SPEED_MULTIPLIER, 1.6D, 1.75D);
+                migrateDefault(BulwarkGuardServantConfig.ARMOR, 12.0D, 15.0D);
+                migrateDefault(BulwarkGuardServantConfig.ARMOR_TOUGHNESS, 5.0D, 8.0D);
+                migrateDefault(BulwarkGuardServantConfig.KNOCKBACK_RESISTANCE, 0.6D, 0.7D);
+                BulwarkGuardServantConfig.BARE_HEAD_MIGRATED.set(true);
+                event.getConfig().save();
+            }
+            return;
+        }
+        if (event.getConfig().getSpec() == SupremeFociConfig.SPEC) {
+            if (!EndermanServantFocusConfig.CLONE_RANGE_MIGRATED.get()) {
+                migrateDefault(EndermanServantFocusConfig.ENDERMAN_CLONE_FOLLOW_RANGE, 96.0D, 64.0D);
+                EndermanServantFocusConfig.CLONE_RANGE_MIGRATED.set(true);
+                event.getConfig().save();
+            }
+            return;
+        }
         if (event.getConfig().getSpec() != SupremeServantConfigs.SPEC) {
             return;
         }
@@ -321,6 +344,11 @@ public final class MutantEndermanServantConfig {
             migrateDefault(MutantSnowGolemServantConfig.SUMMON_COUNT_MAX, 3, 5);
             migrateDefault(MutantSnowGolemServantConfig.ALLY_CHILL_HIDE_RADIUS, 8.0D, 10.0D);
             RESTORED_SKILLS_REVISION.set(13);
+            event.getConfig().save();
+        }
+        if (RESTORED_SKILLS_REVISION.get() < 14) {
+            migrateDefault(FOLLOW_RANGE, 96.0D, 64.0D);
+            RESTORED_SKILLS_REVISION.set(14);
             event.getConfig().save();
         }
     }

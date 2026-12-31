@@ -48,6 +48,19 @@ final class SwingHistory {
             ps.pushPose();
             try {
                 if(getParentModel() instanceof HierarchicalModel<?> model){
+                    if (e instanceof AbstractBulwarkGuard guard) {
+                        var state = guard.spinAnimation.isStarted() ? guard.spinAnimation : guard.spinStabAnimation;
+                        long ms = state.getAccumulatedTime();
+                        if (!state.isStarted() || ms * 24 < 24000 || ms * 24 > 31000) return;
+                        var spear = model.root();
+                        spear.translateAndRotate(ps);
+                        for (String bone : new String[]{"凋零骷髅", "body", "right arm", "手部", "长矛"}) {
+                            spear = spear.getChild(bone);
+                            spear.translateAndRotate(ps);
+                        }
+                        sample(e, ps, 0, new Vector3f(0, 0, -8.1F/16), new Vector3f(0, 0, -28.1F/16));
+                        return;
+                    }
                     boolean active=e instanceof AbstractSoulReaper soul && soul.visualCast()==AbstractSoulReaper.CAST_ATTACK
                             || e instanceof AbstractReaperNecromancer necro && necro.getCastAnimation()==AbstractReaperNecromancer.CAST_ATTACK;
                     if(!active)return;
@@ -156,8 +169,8 @@ final class SwingHistory {
         for(var entry:frames.entrySet()){
             LivingEntity e=entry.getKey();if(e==null || e.isRemoved() || e.isInvisible() || e.level()!=Minecraft.getInstance().level)continue;
             boolean soldier=e instanceof PrismarineSoldier;
-            int body=soldier?0x6AB9AE:0x106E83;
-            int rim=soldier?0xB7FFF6:0xBBFFFF;
+            int body=e instanceof AbstractBulwarkGuard?0xC14238:soldier?0x6AB9AE:0x106E83;
+            int rim=e instanceof AbstractBulwarkGuard?0xC14238:soldier?0xB7FFF6:0xBBFFFF;
             double now=e.tickCount+(double)partial;
             for(Track track:entry.getValue().tracks){
                 while(!track.points.isEmpty() && now-track.points.getFirst().time>LIFE)track.points.removeFirst();

@@ -293,7 +293,10 @@ public abstract class AbstractGolemServant extends Summoned implements IServant,
     public abstract GolemServantConfig.Section configSection();
 
     public static AttributeSupplier.Builder baseAttributes(GolemServantConfig.Section section) {
-        return Mob.createMobAttributes()
+        var attributes = Mob.createMobAttributes();
+        Double range = followRange(section);
+        if (range != null) attributes.add(Attributes.FOLLOW_RANGE, range);
+        return attributes
                 .add(Attributes.MAX_HEALTH, section.MAX_HEALTH.get())
                 .add(Attributes.MOVEMENT_SPEED, section.MOVEMENT_SPEED.get())
                 .add(Attributes.KNOCKBACK_RESISTANCE, section.KNOCKBACK_RESISTANCE.get())
@@ -313,12 +316,22 @@ public abstract class AbstractGolemServant extends Summoned implements IServant,
     @Override
     public void setConfigurableAttributes() {
         GolemServantConfig.Section section = configSection();
+        Double range = followRange(section);
+        if (range != null) setBaseAttribute(Attributes.FOLLOW_RANGE, range);
         setBaseAttribute(Attributes.MAX_HEALTH, configuredMaxHealth());
         setBaseAttribute(Attributes.MOVEMENT_SPEED, section.MOVEMENT_SPEED.get());
         setBaseAttribute(Attributes.KNOCKBACK_RESISTANCE, section.KNOCKBACK_RESISTANCE.get());
         setBaseAttribute(Attributes.ATTACK_DAMAGE, configuredAttackDamage());
         setBaseAttribute(Attributes.ARMOR, section.ARMOR.get());
         setBaseAttribute(Attributes.ARMOR_TOUGHNESS, section.ARMOR_TOUGHNESS.get());
+    }
+
+    private static Double followRange(GolemServantConfig.Section section) {
+        if (section == GolemServantConfig.PRISMARINE)
+            return com.Polarice3.Goety.config.AttributesConfig.RedstoneMonstrosityFollowRange.get();
+        if (section == GolemServantConfig.PRISON || section == GolemServantConfig.FURNACE
+                || section == GolemServantConfig.IRON) return 32.0D;
+        return null;
     }
 
     public double configuredMaxHealth() {
@@ -948,7 +961,10 @@ public abstract class AbstractGolemServant extends Summoned implements IServant,
             if (isStaying()) getNavigation().stop();
             updateChargingFlag();
         }
-        ServantTeleportHelper.tick(this);
+        // 部署中目标死亡也不能把监狱傀儡传回主人身边，阵位留在原处。
+        if (!(this instanceof PrisonGolem prison && prison.prisonAction() > 0)) {
+            ServantTeleportHelper.tick(this);
+        }
     }
 
     private void updateChargingFlag() {

@@ -29,6 +29,7 @@ public final class BulwarkGuardServantConfig {
     public static ForgeConfigSpec.DoubleValue TARGET_SPEED_MULTIPLIER;
     /** 冲锋时的移速倍率（原 CHARGE_SPEED_MULTIPLIER）。 */
     public static ForgeConfigSpec.DoubleValue CHARGE_SPEED_MULTIPLIER;
+    static ForgeConfigSpec.BooleanValue CHARGE_SPEED_MIGRATED, BARE_HEAD_MIGRATED;
     /** 冲锋冷却（tick，原 CHARGE_COOLDOWN_TICKS）。 */
     public static ForgeConfigSpec.IntValue CHARGE_COOLDOWN_TICKS;
     /** 冲锋最长持续（tick，原 CHARGE_MAX_TICKS）。 */
@@ -52,11 +53,11 @@ public final class BulwarkGuardServantConfig {
         MOVEMENT_SPEED = builder
                 .defineInRange("movement_speed", 0.25D, 0.0D, Double.MAX_VALUE);
         ARMOR = builder
-                .defineInRange("armor", 12.0D, 0.0D, Double.MAX_VALUE);
+                .defineInRange("armor", 15.0D, 0.0D, Double.MAX_VALUE);
         ARMOR_TOUGHNESS = builder
-                .defineInRange("armor_toughness", 5.0D, 0.0D, Double.MAX_VALUE);
+                .defineInRange("armor_toughness", 8.0D, 0.0D, Double.MAX_VALUE);
         KNOCKBACK_RESISTANCE = builder
-                .defineInRange("knockback_resistance", 0.6D, 0.0D, 1.0D);
+                .defineInRange("knockback_resistance", 0.7D, 0.0D, 1.0D);
         FOLLOW_RANGE = builder
                 .defineInRange("follow_range", 32.0D, 1.0D, 2048.0D);
 
@@ -67,7 +68,9 @@ public final class BulwarkGuardServantConfig {
         TARGET_SPEED_MULTIPLIER = builder
                 .defineInRange("target_speed_multiplier", 1.25D, 0.0D, 16.0D);
         CHARGE_SPEED_MULTIPLIER = builder
-                .defineInRange("charge_speed_multiplier", 1.5D, 0.0D, 16.0D);
+                .defineInRange("charge_speed_multiplier", 1.75D, 0.0D, 16.0D);
+        BARE_HEAD_MIGRATED = builder.define("bare_head_migrated", false);
+        CHARGE_SPEED_MIGRATED = builder.define("charge_speed_migrated", false);
         CHARGE_COOLDOWN_TICKS = builder
                 .defineInRange("charge_cooldown_ticks", 200, 0, 100000);
         CHARGE_MAX_TICKS = builder

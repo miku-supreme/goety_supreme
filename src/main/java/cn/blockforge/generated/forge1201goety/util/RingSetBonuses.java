@@ -34,6 +34,7 @@ public final class RingSetBonuses {
     public static final String HEARTLESS = "heartless_bulwark_guard";
 
     public static final String HEARTLESS_SERVANT = "heartless_bulwark_guard_servant";
+    private static final ResourceLocation STORM_VANGUARD = ResourceLocation.fromNamespaceAndPath("goety_storm", "storm_vanguard");
 
     public static final String DROWNED = "drowned_servant";
 
@@ -212,8 +213,9 @@ public final class RingSetBonuses {
                 return 2.0F;
             }
         }
-        // 淬炼之戒：无心盾卫 +1 攻击力（用户 2026-12-08，照上面无名套给先锋 +1 的写法）。
-        if (anyPath(attacker, HEARTLESS, HEARTLESS_SERVANT)) {
+        // 风暴先锋复用盾卫的戒指加成，不直接依赖风暴附属。
+        if (anyPath(attacker, HEARTLESS, HEARTLESS_SERVANT)
+                || STORM_VANGUARD.equals(ForgeRegistries.ENTITY_TYPES.getKey(attacker.getType()))) {
             return 1.0F;
         }
         if (wearsGrandSet(owner)) {

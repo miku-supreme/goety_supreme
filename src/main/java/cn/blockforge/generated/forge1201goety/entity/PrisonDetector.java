@@ -18,7 +18,7 @@ import org.joml.Vector3f;
 
 /** 每只探测器只向自己的监狱傀儡报告。服务器只在发射刻结算一次射线伤害。 */
 public final class PrisonDetector extends SummonedFlying {
-    public static final int RANGE=32, AIM=20, INTERVAL=20;
+    public static final int RANGE=40, AIM=20, INTERVAL=20;
     private static final EntityDataAccessor<Boolean> PINK=SynchedEntityData.defineId(PrisonDetector.class,EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> LOCK=SynchedEntityData.defineId(PrisonDetector.class,EntityDataSerializers.INT);
     private static final EntityDataAccessor<Long> SHOT=SynchedEntityData.defineId(PrisonDetector.class,EntityDataSerializers.LONG);
@@ -27,6 +27,15 @@ public final class PrisonDetector extends SummonedFlying {
     private static final EntityDataAccessor<Vector3f> OFFSET=SynchedEntityData.defineId(PrisonDetector.class,EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<net.minecraft.core.BlockPos> BASE=SynchedEntityData.defineId(PrisonDetector.class,EntityDataSerializers.BLOCK_POS);
     private UUID parent;
+    public boolean independent(){return parent==null;}
+    private LivingEntity watched;
+    private void watch(LivingEntity next){
+        if(next==watched)return;
+        if(watched instanceof cn.blockforge.generated.goetysupreme.api.DetectorOutline old)old.goetySupreme$watch(false);
+        watched=next;
+        if(next instanceof cn.blockforge.generated.goetysupreme.api.DetectorOutline current)current.goetySupreme$watch(true);
+    }
+    @Override public void onRemovedFromWorld(){watch(null);super.onRemovedFromWorld();}
     private int aimTicks, rest;
     private boolean notified;
     // 只在客户端累加。每个实体独立保留相位，状态变化只影响角速度。
@@ -152,12 +161,12 @@ public final class PrisonDetector extends SummonedFlying {
     @Override public void tick() {
         super.tick();
         if (level().isClientSide) advanceRing();
-        if (!(level() instanceof ServerLevel server) || !isAlive())return;
+        if (!(level() instanceof ServerLevel server) || !isAlive()){watch(null);return;}
         if (rest>0)--rest;
         PrisonGolem golem=parent!=null && server.getEntity(parent) instanceof PrisonGolem owner?owner:null;
         // 指令直接驯服的探测器没有傀儡名册。曾经隶属傀儡的个体不能在宿主卸载时转为独立模式。
         if (golem==null && (parent!=null || !(getTrueOwner() instanceof net.minecraft.world.entity.player.Player))) {
-            unlock();if(getTarget()!=null)setTarget(null);
+            watch(null);unlock();if(getTarget()!=null)setTarget(null);
             if(parent!=null && DetectorLinks.get(server).take(getUUID()).contains(parent))retire();
             return;
         }
@@ -168,7 +177,8 @@ public final class PrisonDetector extends SummonedFlying {
             if(!valid(golem,target) || distanceToSqr(target)>RANGE*RANGE)target=null;
             if(getTarget()!=target)setTarget(target);
         }
-        if(target==null || !hasLineOfSight(target)){unlock();return;}
+        if(target==null || !hasLineOfSight(target)){watch(null);unlock();return;}
+        watch(target);
         if(golem!=null && (golem.getTarget()==null || !golem.getTarget().isAlive()))golem.setTarget(target);
         lookAt(EntityAnchorArgument.Anchor.EYES,target.getBoundingBox().getCenter());
         setYBodyRot(getYRot());setYHeadRot(getYRot());
@@ -189,15 +199,17 @@ public final class PrisonDetector extends SummonedFlying {
         entityData.set(SHOT,server.getGameTime());
         playSound(cn.blockforge.generated.goetysupreme.GeneratedMod.DETECTOR_LASER.get(),1F,1F);
         unlock();rest=INTERVAL;
+        float damage=(float)getAttributeValue(Attributes.ATTACK_DAMAGE);
         for(LivingEntity hit:server.getEntitiesOfClass(LivingEntity.class,new AABB(eye,end))) {
             if(!valid(golem,hit))continue;
             if(hit!=target && (golem==null || hit!=golem.getTarget()) && !MobUtil.isOwnedTargetable(this,hit))continue;
             AABB box=hit.getBoundingBox();
-            if(box.contains(eye) || box.clip(eye,end).isPresent())hit.hurt(damageSources().mobAttack(this),4F);
+            if(box.contains(eye) || box.clip(eye,end).isPresent())hit.hurt(damageSources().mobAttack(this),damage);
         }
     }
     void retire(){notified=true;discard();}
     @Override public void remove(RemovalReason reason){
+        watch(null);
         if(!notified && reason.shouldDestroy() && parent!=null && level() instanceof ServerLevel server){
             notified=true;
             if(server.getEntity(parent) instanceof PrisonGolem owner)owner.forgetDetector(getUUID());
@@ -212,6 +224,7 @@ public final class PrisonDetector extends SummonedFlying {
     }
     @Override public void readAdditionalSaveData(CompoundTag tag){
         super.readAdditionalSaveData(tag);
+        getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(RANGE);
         if(tag.hasUUID("DetectorGolem"))parent=tag.getUUID("DetectorGolem");
         entityData.set(PINK,tag.getBoolean("DetectorPink"));rest=tag.getInt("LaserRest");
     }

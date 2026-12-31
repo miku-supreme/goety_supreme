@@ -156,8 +156,11 @@ public final class GraveSoulBindingEvents {
             double x = golem.getX() + Math.cos(angle) * radius;
             double y = golem.getY(0.5D);
             double z = golem.getZ() + Math.sin(angle) * radius;
-            server.sendParticles(ParticleTypes.SOUL, x, y, z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
-            server.sendParticles(new DustParticleOptions(new Vector3f(0.65F, 0.9F, 1.0F), 1.0F),
+            boolean green = colossus(golem);
+            var soul = green ? cn.blockforge.generated.goetysupreme.GeneratedMod.BOUND_GREEN_SOUL.get() : ParticleTypes.SOUL;
+            server.sendParticles(soul, x, y, z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+            server.sendParticles(new DustParticleOptions(green ? new Vector3f(302/689F, 1F, 167/689F)
+                    : new Vector3f(0.65F, 0.9F, 1.0F), 1.0F),
                     x, y, z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
         }
     }

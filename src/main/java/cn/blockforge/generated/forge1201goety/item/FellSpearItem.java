@@ -378,7 +378,7 @@ public class FellSpearItem extends SwordItem {
 
     private static boolean chargeDamage(Level level, LivingEntity user, ItemStack stack, int ticks) {
         Vec3 look = user.getLookAngle();
-        double speed = kineticMovement(spearMotionSource(user)).dot(look);
+        double speed = kineticMovement(user).dot(look);
         double reachStretch = knownMovement(user).dot(look);
         boolean player = user instanceof Player;
         float factor = spearSpeedFactor(user);
@@ -532,6 +532,10 @@ public class FellSpearItem extends SwordItem {
     }
 
     private static Vec3 kineticMovement(Entity entity) {
+        if (!(entity instanceof Player) && entity.isPassenger()
+                && !(entity instanceof FellSpearPlayerLike like && like.goetySupreme$useSpearAsPlayer())) {
+            entity = entity.getRootVehicle();
+        }
         Vec3 velocity = knownMovement(entity).scale(TICKS_PER_SECOND);
         return entity.onGround() ? new Vec3(velocity.x, 0.0D, velocity.z) : velocity;
     }
@@ -540,19 +544,11 @@ public class FellSpearItem extends SwordItem {
         if (entity instanceof FellSpearKnownMovement provider) {
             return provider.goetySupreme$spearMotion();
         }
-        return entity.getDeltaMovement();
-    }
-
-    private static Entity spearMotionSource(LivingEntity user) {
-        boolean playerLike = user instanceof FellSpearPlayerLike like && like.goetySupreme$useSpearAsPlayer();
-        // 任意载具通用：只要在骑乘，速度一律取根载具的 getDeltaMovement()。
-        // 原来只对「非玩家」取坐骑，玩家走 MoveVehiclePacket 那条网络通道——
-        // 而很多载具（例如 Goety 的 AllyTrampler 把 isControlledByLocalInstance 写成 isEffectiveAi()）
-        // 在客户端不发这个包，矛的速度就永远是 0。
-        if (!playerLike && user.isPassenger()) {
-            return user.getRootVehicle();
+        if (entity.isAlive() && entity.getControllingPassenger() instanceof Player driver
+                && driver instanceof FellSpearKnownMovement known) {
+            return known.goetySupreme$spearMotion();
         }
-        return user;
+        return entity.getDeltaMovement();
     }
 
     private static float spearSpeedFactor(LivingEntity user) {

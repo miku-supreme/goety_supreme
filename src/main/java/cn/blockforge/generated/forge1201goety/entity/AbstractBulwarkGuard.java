@@ -5,6 +5,7 @@ import com.Polarice3.Goety.common.entities.ally.Summoned;
 import com.Polarice3.Goety.init.ModSounds;
 import com.Polarice3.Goety.utils.MobUtil;
 import cn.blockforge.generated.goetysupreme.util.MagicDamage;
+import cn.blockforge.generated.goetysupreme.util.ScorchbackCombatMath;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
@@ -99,7 +100,66 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
     public final AnimationState spinAnimation = new AnimationState();
     public final AnimationState spinStabAnimation = new AnimationState();
     private final java.util.Set<UUID> swept = new java.util.HashSet<>();
+    private boolean spinCharge;
+    private Vec3 breakthrough;
+    private double clearDistance;
+    private double glide;
+
+    private boolean shieldGuard() {
+        return this instanceof HeartlessBulwarkGuard || this instanceof HeartlessBulwarkGuardServant;
+    }
+
+    private Vec3 forwardXZ() {
+        double yaw = Math.toRadians(getYRot());
+        return new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
+    }
+
+    private void lockLine() {
+        breakthrough = forwardXZ();
+        entityData.set(DATA_CHARGE_YAW, getYRot());
+    }
+
+    // 地面摩擦在 travel 内已执行；收势按上一次主动推进速度衰减，避免重复乘摩擦。
+    private void coast() {
+        stopActionMovement();
+        if (horizontalCollision || isPassenger() || isStaying() || isCommanded()) glide = 0;
+        if (breakthrough != null && glide > 0) {
+            glide *= 0.86D;
+            move(net.minecraft.world.entity.MoverType.SELF, breakthrough.scale(glide));
+            if (horizontalCollision) glide = 0;
+        }
+    }
+
+    private void resetLine() {
+        breakthrough = null;
+        clearDistance = glide = 0;
+        swept.clear();
+    }
+
+    private void swingSpear() { playSound(ModSounds.VANGUARD_SPEAR.get()); }
+
+    private void closeVisor() {
+        if (shieldGuard()) playSound(SoundEvents.ARMOR_EQUIP_NETHERITE);
+    }
     private int spinTick = -1;
+
+    private double chargeSpeed() {
+        return getAttributeValue(Attributes.MOVEMENT_SPEED)
+                * cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.CHARGE_SPEED_MULTIPLIER.get();
+    }
+
+    // 第12帧起转，第24帧开始判伤。前摇期间沿地面接近，碰到障碍不瞬移。
+    private void approachDuringSpin() {
+        LivingEntity target = getTarget();
+        if (!canChain(target) || isPassenger() || !hasLineOfSight(target)) return;
+        Vec3 delta = new Vec3(target.getX() - getX(), 0, target.getZ() - getZ());
+        double dy = target.getY() - getY();
+        double range = meleeRange();
+        // 距离按 float 同步，收在判定线内一个浮点单位，避免斜向舍入导致挥空。
+        double stop = Math.nextDown((float)Math.sqrt(Math.max(0, range * range - dy * dy)));
+        double step = Math.min(chargeSpeed(), delta.length() - stop);
+        if (step > 0) move(net.minecraft.world.entity.MoverType.SELF, delta.normalize().scale(step));
+    }
     private AnimationState lastAnim;
 
     private static int frame(int index) {
@@ -125,8 +185,19 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
 
     private void elbow() {
         if (!isAlive() || hasShield() || isCommanded() || isStaying()) return;
+        // 平刺第35→36帧、破盾第39→40帧左腿前踏；服务端按碰撞后的落点判定肘击。
+        if (!isPassenger()) {
+            double yaw = Math.toRadians(getYRot());
+            move(net.minecraft.world.entity.MoverType.SELF, new Vec3(-Math.sin(yaw), 0.0D, Math.cos(yaw)));
+        }
         boolean hit = false;
-        for (LivingEntity target : attackTargets(meleeRange())) {
+        Vec3 forward = forwardXZ();
+        for (LivingEntity target : level().getEntitiesOfClass(LivingEntity.class,
+                getBoundingBox().inflate(2.0D, 0, 2.0D), this::canHarm)) {
+            Vec3 offset = new Vec3(target.getX() - getX(), 0, target.getZ() - getZ());
+            // 水平半径 2，夹角 ±60°；贴身重叠允许命中。
+            if (offset.lengthSqr() > 4.0D || forward.dot(offset) < offset.length() * 0.5D
+                    || !hasLineOfSight(target)) continue;
             double dy = target.getDeltaMovement().y;
             if (!target.hurt(getServantAttack(), (float)(getAttributeValue(Attributes.ATTACK_DAMAGE) * 0.5D))) continue;
             hit = true;
@@ -157,8 +228,25 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
         stopActionMovement();
         if (!isCommanded() && !isStaying() && !hasShield()) {
             ++spinTick;
-            if (spinTick == frame(24) && inReach(getTarget()) && random.nextBoolean()) setAction(SPIN_STAB);
+            if (spinTick < frame(24)) approachDuringSpin();
+            if (spinTick == frame(24)) {
+                lockLine();
+                if (inReach(getTarget()) && random.nextBoolean()) setAction(SPIN_STAB);
+                if (shieldGuard()) playSound(ModSounds.OBSIDIAN_CLAYMORE_SWING.get(), 2.0F, 1.0F);
+            }
+            if (spinTick > frame(31) && breakthrough != null) {
+                coast();
+                if (getAction() == SPIN_STAB && spinTick >= frame(36)) {
+                    resetLine();
+                    faceAttackTarget();
+                }
+            }
             if (spinTick >= frame(24) && spinTick <= frame(31)) {
+                if (breakthrough != null && !isPassenger()) {
+                    glide = chargeSpeed();
+                    move(net.minecraft.world.entity.MoverType.SELF, breakthrough.scale(glide));
+                    if (horizontalCollision) glide = 0;
+                }
                 boolean hit = false;
                 for (LivingEntity victim : sweepTargets()) {
                     if (swept.add(victim.getUUID()) && victim.hurt(getServantAttack(), (float)getAttributeValue(Attributes.ATTACK_DAMAGE))) {
@@ -168,10 +256,11 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
                 }
                 if (hit) playSound(ModSounds.PIKER_PIKE.get(), 1.0F, 0.9F);
             }
+            if (getAction() == SPIN_STAB && spinTick == frame(44)) swingSpear();
             if (getAction() == SPIN_STAB && spinTick == frame(47) && inReach(getTarget())) performStab();
             if (spinTick < frame(getAction() == SPIN_STAB ? 60 : 48)) return;
         }
-        swept.clear();
+        resetLine();
         spinTick = -1;
         setAction(ACTION_NONE);
     }
@@ -255,7 +344,7 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
         }
         if (repaired && !this.level().isClientSide) {
             spinTick = -1;
-            swept.clear();
+            resetLine();
             this.attackTick = -1;
             this.breakTick = -1;
             this.chargeTick = -1;
@@ -317,6 +406,14 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
         tag.putByte("BulwarkAction", getAction());
         tag.putInt("BreakTick", this.breakTick);
         tag.putInt("ChargeTick", this.chargeTick);
+        if (isCharging()) tag.putBoolean("BulwarkSpinCharge", spinCharge);
+        if (isCharging() && breakthrough != null) {
+            tag.putFloat("GuardLineYaw", entityData.get(DATA_CHARGE_YAW));
+            tag.putDouble("GuardLineLeft", clearDistance);
+            var hits = new net.minecraft.nbt.ListTag();
+            for (UUID id : swept) hits.add(net.minecraft.nbt.NbtUtils.createUUID(id));
+            tag.put("GuardLineHits", hits);
+        }
         tag.putInt("ChargeEndTick", this.chargeEndTick);
     }
 
@@ -324,11 +421,29 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         this.readShieldedData(tag);
+        spinCharge = tag.getBoolean("BulwarkSpinCharge");
+        ItemStack oldHead = getItemBySlot(EquipmentSlot.HEAD);
+        if (!oldHead.isEmpty()) {
+            if (!oldHead.is(Items.NETHERITE_HELMET) || oldHead.hasTag()) returnedHead = oldHead;
+            super.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+        }
+        if (getAttribute(Attributes.ARMOR).getBaseValue() == 12.0D)
+            getAttribute(Attributes.ARMOR).setBaseValue(cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.ARMOR.get());
+        if (getAttribute(Attributes.ARMOR_TOUGHNESS).getBaseValue() == 5.0D)
+            getAttribute(Attributes.ARMOR_TOUGHNESS).setBaseValue(cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.ARMOR_TOUGHNESS.get());
         this.attackTick = tag.contains("AttackTick") ? tag.getInt("AttackTick") : -1;
         this.breakTick = tag.contains("BreakTick") ? tag.getInt("BreakTick") : -1;
         this.chargeTick = tag.contains("ChargeTick") ? tag.getInt("ChargeTick") : -1;
         this.chargeEndTick = tag.contains("ChargeEndTick") ? tag.getInt("ChargeEndTick") : -1;
         this.setCharging(!this.hasShield() && this.chargeTick >= 0);
+        resetLine();
+        if (isCharging() && !spinCharge && tag.contains("GuardLineYaw")) {
+            setYRot(tag.getFloat("GuardLineYaw"));
+            lockLine();
+            clearDistance = tag.getDouble("GuardLineLeft");
+            for (var id : tag.getList("GuardLineHits", net.minecraft.nbt.Tag.TAG_INT_ARRAY))
+                swept.add(net.minecraft.nbt.NbtUtils.loadUUID(id));
+        }
         this.setAction(this.isStunned() ? ACTION_BREAK : this.isCharging() ? ACTION_CHARGE
                 : this.chargeEndTick >= 0 ? ACTION_CHARGE_END : this.attackTick >= 0 ? ACTION_ATTACK : ACTION_NONE);
         byte savedAction = tag.getByte("BulwarkAction");
@@ -403,7 +518,8 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
     private void updateKnockbackResistance() {
         AttributeInstance resistance = this.getAttribute(Attributes.KNOCKBACK_RESISTANCE);
         if (resistance != null) {
-            resistance.setBaseValue(this.hasShield() || this.isCharging() ? 1.0D : 0.6D);
+            resistance.setBaseValue(this.hasShield() || this.isCharging() ? 1.0D
+                    : cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.KNOCKBACK_RESISTANCE.get());
         }
     }
 
@@ -484,24 +600,28 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
             ++this.breakTick;
             if (getAction() == ACTION_BREAK && breakTick <= frame(18) && inReach(target)) setAction(BREAK_ELBOW);
             boolean combo = getAction() == BREAK_ELBOW;
+            if (combo && breakTick == frame(28)) closeVisor();
             if (combo && breakTick == frame(40)) elbow();
             if (breakTick >= (combo ? frame(52) : SHIELD_BREAK_TICKS)) {
                 this.breakTick = -1;
                 chainCharge();
             }
         } else if (this.chargeEndTick >= 0) {
-            this.stopActionMovement();
+            coast();
             if (++this.chargeEndTick >= CHARGE_END_ANIMATION_TICKS) {
+                resetLine();
                 this.chargeEndTick = -1;
                 this.setAction(ACTION_NONE);
             }
         } else if (this.attackTick >= 0) {
             this.stopActionMovement();
             ++this.attackTick;
+            if (attackTick == 1) swingSpear();
             if (this.attackTick == ATTACK_HIT_TICK) {
                 this.performStab();
             }
             boolean combo = getAction() == ATTACK_ELBOW;
+            if (combo && attackTick == frame(11)) closeVisor();
             if (combo && attackTick == frame(36)) elbow();
             int length = combo ? frame(48) : this.hasShield() ? ATTACK_ANIMATION_TICKS : ATTACK_BROKEN_ANIMATION_TICKS;
             if (this.attackTick >= length || (combo && (isStaying() || isCommanded()))) {
@@ -519,6 +639,10 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
     }
 
     private void faceAttackTarget() {
+        if (breakthrough != null) {
+            setYRot(entityData.get(DATA_CHARGE_YAW));
+            return;
+        }
         LivingEntity target = this.getTarget();
         if (target != null && target.isAlive()) {
             MobUtil.instaLook(this, target);
@@ -616,6 +740,8 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
         this.chargePursuitTicks = 0;
         this.chargePursuitTarget = null;
         this.chargeAfterShieldBreak = false;
+        resetLine();
+        spinCharge = random.nextBoolean();
         this.chargeTick = 0;
         this.getNavigation().stop();
         this.setCharging(true);
@@ -628,49 +754,67 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
             return;
         }
         LivingEntity target = this.getTarget();
-        if (!this.isAlive() || this.isStaying() || this.isCommanded()
-                || target == null || !this.canHarm(target)) {
-            this.endCharge();
+        if (!isAlive() || isStaying() || isCommanded() || isPassenger()
+                || (chargeTick > 0 && horizontalCollision)
+                || (breakthrough == null && (target == null || !canHarm(target)))) {
+            glide = 0;
+            endCharge();
             return;
         }
-        if (this.chargeTick >= cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.CHARGE_MAX_TICKS.get()) {
-            this.endCharge();
+        if (chargeTick >= cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.CHARGE_MAX_TICKS.get()) {
+            endCharge();
             return;
         }
-        if (inReach(target) && sweepTargets().size() >= 2) {
+        double speed = chargeSpeed();
+        if (spinCharge && hasLineOfSight(target)
+                && distanceTo(target) <= meleeRange() + speed * (frame(24) - frame(12))) {
             beginSpin();
             return;
         }
-        ++this.chargeTick;
-        this.faceAttackTarget();
-        Vec3 direction = new Vec3(target.getX() - this.getX(), 0.0D, target.getZ() - this.getZ());
-        if (direction.lengthSqr() > 1.0E-6D) {
-            direction = direction.normalize();
-            double speed = this.getAttributeValue(Attributes.MOVEMENT_SPEED)
-                    * cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.CHARGE_SPEED_MULTIPLIER.get();
-            this.setDeltaMovement(direction.x * speed, this.getDeltaMovement().y, direction.z * speed);
-        }
-        List<LivingEntity> targets = this.attackTargets(
-                cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.CHARGE_ATTACK_RANGE.get());
-        if (!targets.isEmpty()) {
+        ++chargeTick;
+        faceAttackTarget();
+        Vec3 direction = breakthrough == null ? forwardXZ() : breakthrough;
+        double reach = cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.CHARGE_ATTACK_RANGE.get();
+        if (!spinCharge && chargeTick == 1) swingSpear();
+        if (!spinCharge) {
+            // 以队列中最后一个新目标的实际位置为界，离开阵列才收势，不追赶已被撞飞的目标。
             boolean hit = false;
-            for (LivingEntity living : targets) {
+            for (LivingEntity living : level().getEntitiesOfClass(LivingEntity.class,
+                    getBoundingBox().expandTowards(direction.scale(reach)), this::canHarm)) {
+                Vec3 offset = living.position().subtract(position());
+                double along = offset.dot(direction);
+                double side = Math.abs(offset.x * direction.z - offset.z * direction.x);
+                double halfWidth = (living.getBbWidth() + getBbWidth()) / 2.0D;
+                // 斜向冲阵时剔除轴对齐包围盒的两个多余侧角。
+                if (along < 0 || along > reach + halfWidth || side > halfWidth
+                        || swept.contains(living.getUUID()) || !hasLineOfSight(living)) continue;
+                swept.add(living.getUUID());
+                if (breakthrough == null) lockLine();
+                clearDistance = Math.max(clearDistance, along + halfWidth);
                 if (living.hurt(this.getServantAttack(),
                         (float) (this.getAttributeValue(Attributes.ATTACK_DAMAGE)
                                 * cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.CHARGE_DAMAGE_MULTIPLIER.get()))) {
                     hit = true;
                     onBulwarkHit(living);
-                    MobUtil.forcefulKnockBack(living,
-                            this.getAttributeValue(Attributes.ATTACK_KNOCKBACK) * 0.5D,
-                            Mth.sin(this.getYRot() * Mth.DEG_TO_RAD),
-                            -Mth.cos(this.getYRot() * Mth.DEG_TO_RAD), 0.5D);
+                    Vec3 push = position().subtract(direction.scale(ScorchbackCombatMath.CHARGE_KNOCKBACK_ORIGIN))
+                            .subtract(living.position());
+                    MobUtil.forcefulKnockBack(living, getAttributeValue(Attributes.ATTACK_KNOCKBACK) * 0.5D,
+                            push.x, push.z, 0.5D);
                 }
             }
             if (hit) {
                 this.playSound(ModSounds.PIKER_PIKE.get(), 1.0F, 0.9F);
             }
-            this.endCharge();
+            if (breakthrough != null) {
+                if (clearDistance <= 0) {
+                    endCharge();
+                    return;
+                }
+                clearDistance -= speed;
+                glide = speed;
+            }
         }
+        setDeltaMovement(direction.x * speed, getDeltaMovement().y, direction.z * speed);
     }
 
     public void endCharge() {
@@ -871,8 +1015,7 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
     public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty,
             MobSpawnType spawnType, SpawnGroupData spawnGroupData, CompoundTag tag) {
         SpawnGroupData data = super.finalizeSpawn(level, difficulty, spawnType, spawnGroupData, tag);
-        this.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.NETHERITE_HELMET));
-        this.setDropChance(EquipmentSlot.HEAD, 0.0F);
+        super.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
         this.setShield(true);
         this.setShieldHealth(
                 cn.blockforge.generated.goetysupreme.config.BulwarkGuardServantConfig.SHIELD_HEALTH.get());
@@ -880,10 +1023,30 @@ public abstract class AbstractBulwarkGuard extends Summoned implements IShielded
         return data;
     }
 
+    private ItemStack returnedHead = ItemStack.EMPTY;
+
     @Override
-    protected void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
-        super.dropCustomDeathLoot(source, looting, recentlyHit);
-        this.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+    public void onAddedToWorld() {
+        super.onAddedToWorld();
+        if (!level().isClientSide && !returnedHead.isEmpty()) {
+            spawnAtLocation(returnedHead);
+            returnedHead = ItemStack.EMPTY;
+        }
+    }
+
+    @Override
+    public boolean canHoldItem(ItemStack stack) {
+        return net.minecraft.world.entity.Mob.getEquipmentSlotForItem(stack) != EquipmentSlot.HEAD && super.canHoldItem(stack);
+    }
+
+    @Override
+    public boolean canTakeItem(ItemStack stack) {
+        return net.minecraft.world.entity.Mob.getEquipmentSlotForItem(stack) != EquipmentSlot.HEAD && super.canTakeItem(stack);
+    }
+
+    @Override
+    public void setItemSlot(EquipmentSlot slot, ItemStack stack) {
+        if (slot != EquipmentSlot.HEAD || stack.isEmpty()) super.setItemSlot(slot, stack);
     }
 
     static final class BulwarkMeleeGoal extends Goal {

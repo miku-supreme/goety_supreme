@@ -284,6 +284,8 @@ public final class GeneratedMod {
     /** 渡魂之镰挥砍的灵魂青刀光：照原版 sweep_attack 的 8 帧贴图，只换色（见 SoulSweepParticle）。 */
     public static final RegistryObject<net.minecraft.core.particles.SimpleParticleType> SOUL_SWEEP =
             registerSimpleParticle("soul_sweep");
+    public static final RegistryObject<net.minecraft.core.particles.SimpleParticleType> BOUND_GREEN_SOUL =
+            registerSimpleParticle("bound_green_soul");
 
     public static final RegistryObject<net.minecraft.core.particles.SimpleParticleType> WILD_TOTEM_EFFECT =
             registerSimpleParticle("wild_totem_effect");
@@ -1210,6 +1212,10 @@ public final class GeneratedMod {
 
     public static final RegistryObject<Item> BLAZING_SPIRIT_FOCUS = JEROTES_ITEMS.register(
             "blazing_spirit_focus", () -> new BlazingSpiritFocus());
+
+    public static final RegistryObject<Item> SENTRY_FOCUS = ITEMS.register("sentry_focus",
+            () -> new com.Polarice3.Goety.common.items.magic.MagicFocus(
+                    new cn.blockforge.generated.goetysupreme.spell.SentrySpell()));
 
     // ===================== 无心盾卫（heartless bulwark guard）=====================
 

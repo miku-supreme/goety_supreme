@@ -634,6 +634,7 @@ public class MutantEndermanServant extends AbstractMutantServant implements ISer
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(MutantEndermanServantConfig.FOLLOW_RANGE.get());
         entityData.set(VOID_UPGRADES, (byte) (tag.getByte("VoidUpgrades") & 7));
         nextVoidEchoHitTick = level().getGameTime() + Mth.clamp(tag.getInt("VoidEchoProtectionTicks"), 0, MutantEndermanServantConfig.VOID_ECHO_PROTECTION_TICKS.get());
         refreshVoidHealth();

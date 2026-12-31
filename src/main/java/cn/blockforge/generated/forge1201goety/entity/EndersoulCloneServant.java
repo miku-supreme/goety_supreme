@@ -54,6 +54,7 @@ public final class EndersoulCloneServant extends Summoned {
 
     public void bindTo(MutantEndermanServant servant) {
         cloner = servant;
+        getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(EndermanServantFocusConfig.ENDERMAN_CLONE_FOLLOW_RANGE.get());
         if (servant.getTrueOwner() != null) {
             setTrueOwner(servant.getTrueOwner());
         } else {
@@ -80,7 +81,8 @@ public final class EndersoulCloneServant extends Summoned {
 
     @Override
     public void setTarget(LivingEntity target) {
-        super.setTarget(target != null && canAttack(target) ? target : null);
+        double range = getAttributeValue(Attributes.FOLLOW_RANGE);
+        super.setTarget(target != null && distanceToSqr(target) <= range * range && canAttack(target) ? target : null);
     }
 
     @Override

@@ -150,6 +150,11 @@ public class HeartlessBulwarkGuardModel<T extends Entity> extends HierarchicalMo
 					cn.blockforge.generated.goetysupreme.animation.HeartlessBulwarkGuardAnimations.STAY_BROKEN, ageInTicks);
 			// 复用工程交接器：跨动作取最短转角，回旋动作内部仍保留整圈旋转。
             handoff.finish(guard, root(), System.identityHashCode(guard.currentAnimState()), ageInTicks, 3);
+            // 独立视线只叠加一次，不写回动画交接缓存。
+            if (guard.getAction() == cn.blockforge.generated.goetysupreme.entity.AbstractBulwarkGuard.ACTION_NONE) {
+                head.yRot += netHeadYaw * net.minecraft.util.Mth.DEG_TO_RAD;
+                head.xRot += headPitch * net.minecraft.util.Mth.DEG_TO_RAD;
+            }
         }
     }
 
