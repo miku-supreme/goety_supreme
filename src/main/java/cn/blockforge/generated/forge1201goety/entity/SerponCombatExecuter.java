@@ -73,6 +73,8 @@ import cn.blockforge.generated.goetysupreme.config.JerotesVillageServantConfig;
 import cn.blockforge.generated.goetysupreme.entity.AbstractSerpon;
 import cn.blockforge.generated.goetysupreme.entity.FlungBlockEntity;
 import cn.blockforge.generated.goetysupreme.GeneratedMod;
+import cn.blockforge.generated.goetysupreme.util.OwnerBoundLoot;
+import com.Polarice3.Goety.common.items.revive.ReviveServantItem;
 import cn.blockforge.generated.goetysupreme.renderer.GoetySummonFx;
 import cn.blockforge.generated.goetysupreme.compat.JerotesMagicDamage;
 import cn.blockforge.generated.goetysupreme.util.ModEntityTypes;
@@ -564,6 +566,14 @@ public class SerponCombatExecuter extends AbstractSerpon {
         }
         ++deathTime;
         if (deathTime >= 40 && !level().isClientSide() && !isRemoved()) {
+            // 在原背包掉落结算后、遁走移除前封存契约，避免召回时复制掉落物。
+            if (getOwnerId() != null && GeneratedMod.SERPON_RECALL_MEDAL.isPresent()
+                    && !cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(this)) {
+                ItemStack medal = new ItemStack(GeneratedMod.SERPON_RECALL_MEDAL.get());
+                ReviveServantItem.setOwnerName(getTrueOwner(), medal);
+                ReviveServantItem.setSummon(this, medal);
+                OwnerBoundLoot.deliver(this, medal);
+            }
             if (level() instanceof ServerLevel serverLevel) {
                 serverLevel.sendParticles(serponPortalParticle(), getX(), getY(0.5D), getZ(), 1,
                         0.0D, 0.0D, 0.0D, 0.0D);

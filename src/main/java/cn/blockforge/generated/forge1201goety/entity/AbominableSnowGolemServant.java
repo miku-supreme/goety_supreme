@@ -138,9 +138,6 @@ public class AbominableSnowGolemServant extends AbstractFrostGolemServant {
     @Override
     public void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
         super.dropCustomDeathLoot(source, looting, recentlyHit);
-        if (getTrueOwner() == null) {
-            return;
-        }
         spawnAtLocation(new ItemStack(Blocks.SNOW_BLOCK, 4), 0.3F);
         dropGoetyBlock("snow_bricks", 2);
         Block lamp = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("goety", "freezing_lamp"));

@@ -1323,9 +1323,6 @@ public abstract class AbstractWitherServantBase extends Summoned
     @Override
     public void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
         super.dropCustomDeathLoot(source, looting, recentlyHit);
-        if (getTrueOwner() == null) {
-            return;
-        }
         if (getPersistentData().getBoolean("goety_storm:no_boon")) {
             return;
         }

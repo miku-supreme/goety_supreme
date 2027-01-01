@@ -756,15 +756,15 @@ public class CoalGolem extends RaiderGolemServant {
     }
 
     /**
-     * 有主人的煤炭傀儡掉落固定材料（照 {@code PrisonGolem#dropCustomDeathLoot} 的写法）。
+     * 煤炭傀儡掉落固定材料；敌对变体由独立战利品表发放，避免重复掉落。
      *
      * <p>{@code spawnAtLocation(new ItemStack(...))} 这条路径不接收 looting 参数，
-     * 所以天然不受抢夺影响；{@code getTrueOwner() == null} 就是「有主人」的判据。
+     * 所以天然不受抢夺影响。
      */
     @Override
     public void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
         super.dropCustomDeathLoot(source, looting, recentlyHit);
-        if (this.getTrueOwner() == null) {
+        if (this instanceof HostileCoalGolem) {
             return;
         }
         this.spawnAtLocation(new ItemStack(net.minecraft.world.item.Items.COBBLESTONE,

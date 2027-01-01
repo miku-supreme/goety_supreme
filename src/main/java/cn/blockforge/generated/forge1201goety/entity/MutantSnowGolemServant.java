@@ -512,9 +512,6 @@ public class MutantSnowGolemServant extends AbstractMutantServant implements ISe
     @Override
     public void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
         super.dropCustomDeathLoot(source, looting, recentlyHit);
-        if (getTrueOwner() == null) {
-            return;
-        }
         spawnAtLocation(new ItemStack(Blocks.SNOW_BLOCK), 0.3F);
         spawnAtLocation(new ItemStack(Blocks.SNOW_BLOCK), 0.3F);
         spawnAtLocation(new ItemStack(Blocks.SNOW_BLOCK), 0.3F);

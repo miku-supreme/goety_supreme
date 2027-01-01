@@ -501,9 +501,6 @@ public class FrostYetiServant extends AbstractJerotesServant {
     @Override
     public void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
         super.dropCustomDeathLoot(source, looting, recentlyHit);
-        if (!(getTrueOwner() instanceof Player)) {
-            return;
-        }
         ItemStack hair = jerotesItem("frost_yeti_hair");
         if (!hair.isEmpty()) {
             net.minecraft.world.entity.item.ItemEntity dropped = this.spawnAtLocation(hair);

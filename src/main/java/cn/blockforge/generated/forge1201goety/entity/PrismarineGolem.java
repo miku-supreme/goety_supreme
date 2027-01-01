@@ -121,12 +121,12 @@ public class PrismarineGolem extends AbstractGolemServant {
         @Override public void tick() { PrismarineGolem.this.getNavigation().stop(); }
     }
 
-    /** 有主巨像材料掉落；范围来自用户口径，不叠加抢夺。 */
+    /** 巨像材料掉落；范围来自用户口径，不叠加抢夺。 */
     @Override
     public void dropCustomDeathLoot(net.minecraft.world.damagesource.DamageSource source,
                                     int looting, boolean recentlyHit) {
         super.dropCustomDeathLoot(source, looting, recentlyHit);
-        if (!this.level().isClientSide() && this.getOwnerId() != null) {
+        if (!this.level().isClientSide()) {
             this.spawnAtLocation(new ItemStack(Items.PRISMARINE, 8 + this.random.nextInt(9)), 0.3F);
             this.spawnAtLocation(new ItemStack(Items.PRISMARINE_BRICKS, 4 + this.random.nextInt(5)), 0.3F);
             this.spawnAtLocation(new ItemStack(GeneratedMod.PRISMARINE_CORE.get()), 0.3F);

@@ -23,6 +23,11 @@
     {
       "type": "patchouli:text",
       "text": "你可以与蛇龙执战者进行交易，获取独特的战利品与凭证，作为你和蛇龙友好的象征。"
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "goety_supreme:serpon_recall_medal",
+      "text": "蛇龙执战者遁走时留下的双焰勋章，对着蛇龙连接处使用可再次召回蛇龙执战者。"
     }
   ],
   "flag": "mod:jerotesvillage",

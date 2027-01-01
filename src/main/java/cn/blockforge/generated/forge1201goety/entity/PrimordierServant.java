@@ -707,9 +707,6 @@ public class PrimordierServant extends AbstractJerotesServant {
     @Override
     public void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
         super.dropCustomDeathLoot(source, looting, recentlyHit);
-        if (!(getTrueOwner() instanceof Player)) {
-            return;
-        }
         ItemStack torch = jerotesItem("torch_of_firm_ice");
         if (!torch.isEmpty()) {
             spawnAtLocation(torch);

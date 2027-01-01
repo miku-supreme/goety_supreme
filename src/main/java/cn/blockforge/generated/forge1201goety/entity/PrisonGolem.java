@@ -942,9 +942,6 @@ public class PrisonGolem extends AbstractGolemServant {
     @Override
     public void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
         super.dropCustomDeathLoot(source, looting, recentlyHit);
-        if (getTrueOwner() == null) {
-            return;
-        }
         spawnAtLocation(new ItemStack(Blocks.REDSTONE_BLOCK, 3 + random.nextInt(2)), 0.3F);
         spawnAtLocation(new ItemStack(AstralSetDropin.PRISON_STEEL_BLOCK_ITEM.get(), 2 + random.nextInt(3)), 0.3F);
     }

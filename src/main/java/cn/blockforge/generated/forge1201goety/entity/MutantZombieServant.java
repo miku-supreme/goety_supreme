@@ -782,9 +782,6 @@ public class MutantZombieServant extends AbstractMutantServant implements IServa
     @Override
     public void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
         super.dropCustomDeathLoot(source, looting, recentlyHit);
-        if (getTrueOwner() == null) {
-            return;
-        }
         net.minecraft.world.item.Item hammer =
                 BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("mutantmonsters", "hulk_hammer"));
         if (hammer == null || hammer == net.minecraft.world.item.Items.AIR) {

@@ -794,9 +794,6 @@ public class MagmaGolem extends AbstractGolemServant {
     @Override
     public void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
         super.dropCustomDeathLoot(source, looting, recentlyHit);
-        if (getTrueOwner() == null) {
-            return;
-        }
         int iron = random.nextInt(2);
         int redstone = 2 + random.nextInt(2);
         int magma = 4 + random.nextInt(2);

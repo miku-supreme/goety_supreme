@@ -1030,9 +1030,6 @@ public class FurnaceGolem extends AbstractGolemServant {
     @Override
     public void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
         super.dropCustomDeathLoot(source, looting, recentlyHit);
-        if (getTrueOwner() == null) {
-            return;
-        }
         spawnAtLocation(new ItemStack(Items.IRON_INGOT, 1 + random.nextInt(2)), 0.3F);
         OwnerBoundLoot.deliver(this, new ItemStack(GeneratedMod.REINFORCED_BLAST_FURNACE.get()));
     }

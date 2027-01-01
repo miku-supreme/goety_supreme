@@ -19,6 +19,11 @@
     {
       "type": "patchouli:text",
       "text": "The mighty Combat Executer comes to your side by pact - but remember, it is an ally, not a servant to be spent freely; think twice before doing anything wild.$(br)You can right-click your Serpon Combat Executer with $(item)Blaze Powder$() or a $(item)Blaze Rod$() to heal it."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "goety_supreme:serpon_recall_medal",
+      "text": "The Serpon Combat Executer left this medal behind upon retreating. Use it on a Serpon Connection Point to call the Executer back."
     }
   ],
   "flag": "mod:jerotesvillage",

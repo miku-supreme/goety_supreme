@@ -643,6 +643,8 @@ public final class GeneratedMod {
             "serpon_horn",
             () -> new cn.blockforge.generated.goetysupreme.item.SerponHornItem(
                     new Item.Properties().stacksTo(1).durability(16)));
+    public static final RegistryObject<Item> SERPON_RECALL_MEDAL = JEROTES_ITEMS.register(
+            "serpon_recall_medal", cn.blockforge.generated.goetysupreme.item.SerponRecallMedalItem::new);
     public static final RegistryObject<Block> REINFORCED_BLAST_FURNACE_BLOCK = BLOCKS.register(
             "reinforced_blast_furnace", ReinforcedBlastFurnaceBlock::new);
     public static final RegistryObject<Item> REINFORCED_BLAST_FURNACE = ITEMS.register(
