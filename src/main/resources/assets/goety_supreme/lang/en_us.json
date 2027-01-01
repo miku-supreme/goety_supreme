@@ -1,4 +1,6 @@
 {
+  "jade.goety_supreme.remaining_lives": "Resurrections %s/%s",
+  "config.jade.plugin_goety_supreme.mutant_lives": "Mutant Zombie Resurrections",
   "message.goety_supreme.serpon_faction": "Serpon Civilization",
   "message.goety_supreme.serpon_trust": "%s trusts you and prepares for battle.",
   "squad.goety_supreme.flag": "⚑",

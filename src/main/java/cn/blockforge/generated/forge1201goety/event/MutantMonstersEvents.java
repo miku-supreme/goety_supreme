@@ -77,7 +77,7 @@ public final class MutantMonstersEvents {
 
     @SubscribeEvent
     public static void onSummonedZombieJoin(EntityJoinLevelEvent event) {
-        if (!MutantMonstersCompat.isLoaded()) {
+        if (!MutantMonstersCompat.isLoaded() || !cn.blockforge.generated.goetysupreme.config.MutantZombieServantConfig.WILD_ROAR_SUMMON_SERVANTS.get()) {
             return;
         }
         if (event.getLevel().isClientSide() || !(event.getEntity() instanceof Zombie zombie)
@@ -107,12 +107,9 @@ public final class MutantMonstersEvents {
         servant.setTarget(null);
         servant.setLastHurtByMob(null);
         servant.setLastHurtMob(null);
-        servant.setNatural(false);
-        servant.setHostile(false);
+        cn.blockforge.generated.goetysupreme.util.WildRoarZombie.prepare(servant,summoner);
         servant.setWandering(false);
         servant.setStaying(false);
-        servant.setLimitedLife(ServantLimits.SUMMONED_LIFESPAN_TICKS);
-        servant.setPersistenceRequired();
 
         if (!level.addFreshEntity(servant)) {
             return;

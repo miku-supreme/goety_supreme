@@ -61,7 +61,7 @@ import cn.blockforge.generated.goetysupreme.util.RingServantGear;
 import cn.blockforge.generated.goetysupreme.util.GoetyStaffGuard;
 import cn.blockforge.generated.goetysupreme.util.ServantFeedHeal;
 
-public class FlamoarServant extends AbstractJerotesServant {
+public class FlamoarServant extends AbstractJvillageInventoryServant {
 
     public final AnimationState idleAnimationState = new AnimationState();
     public final AnimationState attack1AnimationState = new AnimationState();
@@ -171,13 +171,19 @@ public class FlamoarServant extends AbstractJerotesServant {
 
     private static final String SCIMITAR_PATH = "flamoar_scimitar";
 
+    @Override public boolean wantsToPickUp(ItemStack stack){return false;}
+    @Override public boolean canWearArmor(){return false;}
+    @Override public boolean canHaveWeapon(){return false;}
+
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         ItemStack held = player.getItemInHand(hand);
         LivingEntity owner = getTrueOwner();
-        if (owner != null && owner != player) {
+        if(cn.blockforge.generated.goetysupreme.util.ProjectionGuard.is(this))return InteractionResult.CONSUME;
+        if (owner != player || player.isSpectator() || !isAlive()) {
             return super.mobInteract(player, hand);
         }
+        if(openServantInventory(player,hand))return InteractionResult.sidedSuccess(level().isClientSide());
         if (owner == player && ServantFeedHeal.tryBlazeFeed(this, player, held)) {
             return InteractionResult.sidedSuccess(level().isClientSide());
         }
@@ -188,6 +194,7 @@ public class FlamoarServant extends AbstractJerotesServant {
             return super.mobInteract(player, hand);
         }
         EquipmentSlot slot = player.isShiftKeyDown() ? EquipmentSlot.OFFHAND : EquipmentSlot.MAINHAND;
+        if(cn.blockforge.generated.goetysupreme.util.FocusIssued.locked(getItemBySlot(slot)))return InteractionResult.FAIL;
         if (GoetyStaffGuard.blocksHandGift(slot, player.getOffhandItem())) {
             return super.mobInteract(player, hand);
         }

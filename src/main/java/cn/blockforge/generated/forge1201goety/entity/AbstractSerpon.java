@@ -1065,6 +1065,7 @@ public abstract class AbstractSerpon extends AbstractJvillageInventoryServant im
         }
         boolean mainHandWeapon = slot == EquipmentSlot.MAINHAND && isGiveableWeapon(held);
         boolean anyArmor = slot != null && slot.getType() == EquipmentSlot.Type.ARMOR;
+        if(anyArmor && this instanceof SerponRioter)return InteractionResult.FAIL;
         boolean offhandAccepted = slot == EquipmentSlot.OFFHAND && acceptsEquipment(held);
         if (slot == null || !(mainHandWeapon || anyArmor || offhandAccepted)) {
             return super.mobInteract(player, hand);

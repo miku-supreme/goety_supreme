@@ -1,0 +1,20 @@
+{
+  "name": "Sentry Focus",
+  "icon": "goety_supreme:sentry_focus",
+  "category": "goety:supreme/items",
+  "advancement": "goety_supreme:read_interdimensional_scroll",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "What could be more annoying than a vex?$(br)A flying security camera with a laser!"
+    },
+    {
+      "type": "goety:ritual",
+      "recipe": "goety_supreme:ritual_sentry_focus"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Casting while sneaking destroys all Prison Detectors summoned by this focus. Those built with an Animation Core are unaffected."
+    }
+  ]
+}

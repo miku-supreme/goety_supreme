@@ -29,11 +29,15 @@ public enum BerserkJadeClientProvider implements IEntityComponentProvider {
     @Override
     public void appendTooltip(ITooltip tooltip, EntityAccessor accessor, IPluginConfig config) {
         Entity entity = accessor.getEntity();
-        boolean berserk = entity instanceof MutantZombieServant zombie && zombie.isBerserk()
+        boolean berserk = MutantMonstersCompat.isLoaded() && MutantHooks.berserk(entity)
                 || sedimentLordBerserk(entity);
         if (berserk) {
             tooltip.add(Component.literal("狂暴：on"));
         }
+    }
+
+    private static final class MutantHooks {
+        static boolean berserk(Entity entity){return entity instanceof MutantZombieServant zombie && zombie.isBerserk();}
     }
 
     private static boolean sedimentLordBerserk(Entity entity) {

@@ -20,6 +20,10 @@
     {
       "type": "patchouli:text",
       "text": "你可以仪式召唤这位火焰法师，也可以通过$(l:supreme/items/serpon_flame_focus)蛇焰聚晶$()短暂的寻求这位法师的帮助。$(br)你可以右键给予蛇龙火焰巫师$(item)烈焰粉$()或$(item)烈焰棒$()来为它回血。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "你可以与蛇龙火焰巫师进行交易，可通过金锭获取对应的蛇龙合金锭，也可获得大量蛇龙相关的物资装备等，但是更高级的装备则需要另寻他处。"
     }
   ],
   "flag": "mod:jerotesvillage",

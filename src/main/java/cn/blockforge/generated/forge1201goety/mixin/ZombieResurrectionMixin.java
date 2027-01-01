@@ -61,21 +61,17 @@ public abstract class ZombieResurrectionMixin extends BlockPos {
             return;
         }
         Mob reinforcement = ZombieServantVariants.createFor(serverLevel, above);
-        if (reinforcement == null) {
+        if (reinforcement == null || level.getDifficulty()==net.minecraft.world.Difficulty.PEACEFUL) {
             return;
         }
         reinforcement.moveTo(above.getX() + 0.5D, above.getY(), above.getZ() + 0.5D, summoner.getYRot(), 0.0F);
+        cn.blockforge.generated.goetysupreme.util.WildRoarZombie.prepare(reinforcement,summoner);
         if (reinforcement instanceof ICustomAttributes configurable) {
             configurable.setConfigurableAttributes();
         }
         reinforcement.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(above),
                 MobSpawnType.MOB_SUMMONED, null, null);
         reinforcement.setHealth(reinforcement.getMaxHealth());
-        if (reinforcement instanceof IOwned owned) {
-            owned.setNatural(true);
-            owned.setTrueOwner(summoner);
-            owned.setHostile(true);
-        }
         reinforcement.playAmbientSound();
         serverLevel.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, level.getBlockState(ground)),
                 above.getX() + 0.5D, above.getY() + 0.5D, above.getZ() + 0.5D, 12, 0.1D, 0.05D, 0.1D, 0.1D);
@@ -85,7 +81,7 @@ public abstract class ZombieResurrectionMixin extends BlockPos {
         if (summonTarget != null && summonTarget.isAlive()) {
             reinforcement.setTarget(summonTarget);
         }
-        serverLevel.addFreshEntity(reinforcement);
+        if(!serverLevel.addFreshEntity(reinforcement))return;
         GoetySummonFx.play(serverLevel, reinforcement);
         Team team = summoner.getTeam();
         if (team != null) {

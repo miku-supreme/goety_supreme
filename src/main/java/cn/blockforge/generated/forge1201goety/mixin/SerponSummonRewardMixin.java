@@ -16,8 +16,10 @@ abstract class SerponSummonRewardMixin {
     private void supreme$serponSummon(Player player,Entity mob,Level world,CallbackInfo ci){
         if(player==null || world.isClientSide || !mob.isAddedToWorld() || mob.isRemoved())return;
         var id=ForgeRegistries.ENTITY_TYPES.getKey(mob.getType());
-        if(id==null || !id.getNamespace().equals("goety_supreme") || SerponRules.summon(id.getPath())==0)return;
+        if(id==null || !id.getNamespace().equals("goety_supreme"))return;
         var recipe=((SummonRitual)(Object)this).getRecipe();
+        if(recipe!=null)cn.blockforge.generated.goetysupreme.util.RitualGear.record(mob,recipe.getId());
+        if(SerponRules.summon(id.getPath())==0)return;
         if(recipe!=null && recipe.getId().toString().equals("goety_supreme:ritual_summon_"+id.getPath()))
             SerponRelations.add(player,SerponRules.summon(id.getPath()));
     }

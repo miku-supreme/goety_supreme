@@ -24,14 +24,15 @@ import net.minecraft.world.item.enchantment.Enchantment;
 /** 沿用恼鬼的施法配置，不借用其召唤物、限时寿命或清场逻辑。 */
 public final class SentrySpell extends VexSpell {
     @Override public SpellType getSpellType() { return SpellType.GEOMANCY; }
-    @Override public int summonLimit() { return 12; }
+    public static final int LIMIT=12;
+    @Override public int summonLimit() { return LIMIT; }
     @Override public Predicate<LivingEntity> summonPredicate() {
         return e -> e instanceof PrisonDetector d && d.independent();
     }
     @Override public List<Enchantment> acceptedEnchantments() {
         return new ArrayList<>(List.of(ModEnchantments.POTENCY.get()));
     }
-    private List<PrisonDetector> owned(ServerLevel level, LivingEntity caster) {
+    public static List<PrisonDetector> owned(ServerLevel level, LivingEntity caster) {
         List<PrisonDetector> list = new ArrayList<>();
         for (var e : level.getAllEntities()) {
             if (e instanceof PrisonDetector d && d.independent() && d.isAlive()
@@ -41,7 +42,7 @@ public final class SentrySpell extends VexSpell {
     }
     @Override public void commonResult(ServerLevel level, LivingEntity caster) {
         if (!isShifting(caster)) return;
-        for (var d : owned(level,caster)) d.kill();
+        for (var d : owned(level,caster)) if(!d.built())d.kill();
         for (int i=0; i<level.random.nextInt(35)+10; i++)
             level.sendParticles(ParticleTypes.POOF,caster.getX(),caster.getEyeY(),caster.getZ(),1,0,0,0,0);
         playSound(level,caster,SoundEvents.EVOKER_CAST_SPELL);

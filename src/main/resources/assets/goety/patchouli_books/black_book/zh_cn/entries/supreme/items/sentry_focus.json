@@ -1,0 +1,9 @@
+{
+  "name":"哨戒聚晶", "icon":"goety_supreme:sentry_focus", "category":"goety:supreme/items",
+  "advancement":"goety_supreme:read_interdimensional_scroll",
+  "pages":[
+    {"type":"patchouli:text","text":"恼鬼已经足够烦人了，那么还有什么比恼鬼更加烦人的呢？$(br)一个会飞的激光摄像头！"},
+    {"type":"goety:ritual","recipe":"goety_supreme:ritual_sentry_focus"},
+    {"type":"patchouli:text","text":"潜行施法可一次性摧毁所有通过哨戒聚晶召唤的监狱探测器。通过活力核心制造的监狱探测器不受影响。"}
+  ]
+}

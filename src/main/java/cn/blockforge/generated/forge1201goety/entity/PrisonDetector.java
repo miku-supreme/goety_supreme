@@ -27,6 +27,26 @@ public final class PrisonDetector extends SummonedFlying {
     private static final EntityDataAccessor<Vector3f> OFFSET=SynchedEntityData.defineId(PrisonDetector.class,EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<net.minecraft.core.BlockPos> BASE=SynchedEntityData.defineId(PrisonDetector.class,EntityDataSerializers.BLOCK_POS);
     private UUID parent;
+    private boolean built;
+    public boolean built(){return built;}
+    public void markBuilt(){built=true;setPlaySummonParticles(false);}
+    @Override public net.minecraft.world.InteractionResult mobInteract(net.minecraft.world.entity.player.Player player,net.minecraft.world.InteractionHand hand){
+        var stack=player.getItemInHand(hand);
+        boolean ingot=stack.is(net.minecraft.world.item.Items.IRON_INGOT);
+        if(isAlive() && (ingot||stack.is(net.minecraft.world.item.Items.IRON_NUGGET))
+                && (player.getUUID().equals(getOwnerId()) || getTrueOwner() instanceof PrisonGolem golem && player.getUUID().equals(golem.getOwnerId()))){
+            if(getHealth()>=getMaxHealth())return net.minecraft.world.InteractionResult.PASS;
+            if(!level().isClientSide){
+                float before=getHealth();heal(ingot?getMaxHealth():2F);
+                if(getHealth()>before){
+                    if(!player.getAbilities().instabuild)stack.shrink(1);
+                    playSound(net.minecraft.sounds.SoundEvents.IRON_GOLEM_REPAIR,1F,1F);
+                }
+            }
+            return net.minecraft.world.InteractionResult.sidedSuccess(level().isClientSide);
+        }
+        return super.mobInteract(player,hand);
+    }
     public boolean independent(){return parent==null;}
     private LivingEntity watched;
     private void watch(LivingEntity next){
@@ -132,7 +152,7 @@ public final class PrisonDetector extends SummonedFlying {
             var dust=new net.minecraft.core.particles.DustParticleOptions(Vec3.fromRGB24(d.energyColor()).toVector3f(),1F);
             double spread=d.getBbWidth()*1.5D;
             world.sendParticles(dust,d.getX(),d.getY(0.5),d.getZ(),10+world.getRandom().nextInt(10),
-                    spread,d.getBbHeight()*0.5,spread,0);
+                     spread,d.getBbHeight()*0.5,spread,0);
             return d;
     }
     @Override public net.minecraft.sounds.SoundEvent getDeathSound(){return cn.blockforge.generated.goetysupreme.GeneratedMod.DETECTOR_DEATH.get();}
@@ -259,12 +279,14 @@ public final class PrisonDetector extends SummonedFlying {
     @Override public void addAdditionalSaveData(CompoundTag tag){
         super.addAdditionalSaveData(tag);
         if(parent!=null)tag.putUUID("DetectorGolem",parent);
+        tag.putBoolean("DetectorBuilt",built);
         tag.putBoolean("DetectorPink",pink());tag.putInt("LaserRest",rest);
     }
     @Override public void readAdditionalSaveData(CompoundTag tag){
         super.readAdditionalSaveData(tag);
         getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(RANGE);
         if(tag.hasUUID("DetectorGolem"))parent=tag.getUUID("DetectorGolem");
+        built=tag.getBoolean("DetectorBuilt");
         entityData.set(PINK,tag.getBoolean("DetectorPink"));rest=tag.getInt("LaserRest");
     }
     private static final class DetectorFlight extends MoveControl {

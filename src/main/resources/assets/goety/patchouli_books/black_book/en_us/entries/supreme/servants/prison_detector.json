@@ -1,0 +1,24 @@
+{
+  "name": "Prison Detector",
+  "icon": "goety_supreme:prison_steel_block",
+  "category": "goety:supreme/servants",
+  "advancement": "goety_supreme:read_interdimensional_scroll",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "These little flying sentries watch for escapees throughout the prison. They highlight enemies and fire deadly laser beams."
+    },
+    {
+      "type": "patchouli:entity",
+      "entity": "goety_supreme:prison_detector"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Detectors summoned by a Prison Golem immediately seek nearby enemies. They prefer separate targets. If they kill a target the golem is attacking, it can still be converted."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Use an Animation Core on a block of prison steel or cast a $(l:supreme/items/sentry_focus)Sentry Focus$() to summon them. Repair them with iron nuggets or ingots."
+    }
+  ]
+}

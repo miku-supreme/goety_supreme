@@ -1,0 +1,10 @@
+{
+  "name":"监狱探测器", "icon":"goety_supreme:prison_steel_block", "category":"goety:supreme/servants",
+  "advancement":"goety_supreme:read_interdimensional_scroll",
+  "pages":[
+    {"type":"patchouli:text","text":"这种会飞的小家伙们在监狱里无处不在，担任着哨戒与监督是否有逃犯的职责。$(br)他们会将敌人高光标记出来，并用它们的镭射向敌人射出致命的激光。"},
+    {"type":"patchouli:entity","entity":"goety_supreme:prison_detector"},
+    {"type":"patchouli:text","text":"在被监狱傀儡召唤出来之后，这些小家伙便会立刻开始寻找附近的敌人进行攻击。$(br)作为监控，它们会优先选取不同的单位作为目标，并且如果他们击杀的目标正在被监狱傀儡攻击，那么仍然保留转化的概率。"},
+    {"type":"patchouli:text","text":"你可以手持活力核心对监狱钢块使用或者通过$(l:supreme/items/sentry_focus)哨戒聚晶$()来召唤它。$(br)你可以为其使用铁粒或者铁锭来回血。"}
+  ]
+}

@@ -26,6 +26,10 @@
     {
       "type": "patchouli:text",
       "text": "你可以右键给予蛇龙火焰使徒$(item)烈焰粉$()或$(item)烈焰棒$()来为它回血。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "你可以与蛇龙火焰使徒进行交易，获取独属于火焰使徒的装备，但是价格较为昂贵，请谨慎购入。"
     }
   ],
   "flag": "mod:jerotesvillage",

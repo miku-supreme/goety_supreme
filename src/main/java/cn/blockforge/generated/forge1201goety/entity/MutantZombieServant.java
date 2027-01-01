@@ -144,6 +144,10 @@ public class MutantZombieServant extends AbstractMutantServant implements IServa
     private int berserkTicks;
 
     private boolean berserkBoon;
+    // 总次数只作显示，消耗复活次数及点燃时不跟着减少。
+    private static final EntityDataAccessor<Integer> TOTAL_LIVES =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(MutantZombieServant.class, EntityDataSerializers.INT);
+    public int totalLives() { return Math.max(getLives(),entityData.get(TOTAL_LIVES)); }
     LivingEntity animationTarget;
 
     private static final String HOWLING_SOUL_TAG = "HowlingSoulUpgrade";
@@ -316,6 +320,7 @@ public class MutantZombieServant extends AbstractMutantServant implements IServa
         this.entityData.define(ANIMATION_TICK, 0);
         this.entityData.define(THROW_ATTACK_STATE, (byte) 0);
         this.entityData.define(LIVES, Math.max(0, MutantZombieServantConfig.RESURRECTION_LIVES.get()));
+        this.entityData.define(TOTAL_LIVES, getLives());
         this.entityData.define(BERSERK_ACTIVE, false);
     }
 
@@ -351,6 +356,7 @@ public class MutantZombieServant extends AbstractMutantServant implements IServa
         tag.putInt("MutantAnimation", animationIndex(getAnimation()));
         tag.putInt("MutantAnimationTick", getAnimationTick());
         tag.putInt("Lives", getLives());
+        tag.putInt("SupremeTotalLives", totalLives());
         tag.putShort("VanishTime", (short) vanishTime);
         tag.putBoolean("wandering", isWandering());
         tag.putBoolean("staying", isStaying());
@@ -416,6 +422,10 @@ public class MutantZombieServant extends AbstractMutantServant implements IServa
         soulJarUpgrade = tag.getBoolean(SOUL_JAR_TAG);
         berserkTicks = Math.max(0, Math.min((MutantZombieServantConfig.BERSERK_DURATION_SECONDS.get() * 20), tag.getInt(BERSERK_TICKS_TAG)));
         berserkBoon = tag.getBoolean(BERSERK_BOON_TAG);
+        long baseline = (long)MutantZombieServantConfig.RESURRECTION_LIVES.get()
+                + (berserkBoon ? MutantZombieServantConfig.BERSERK_EXTRA_LIVES.get() : 0);
+        entityData.set(TOTAL_LIVES, Math.max(getLives(), tag.contains("SupremeTotalLives")
+                ? tag.getInt("SupremeTotalLives") : (int)Math.min(Integer.MAX_VALUE,baseline)));
         syncBerserkState();
         refreshUpgradeAttributes();
         setHealth(Math.min(getHealth(), getMaxHealth()));
@@ -1017,6 +1027,7 @@ public class MutantZombieServant extends AbstractMutantServant implements IServa
             setHealth(Math.min(getMaxHealth(), oldHealth + (wasBerserk ? 0.0F : MutantZombieServantConfig.BERSERK_HEALTH.get().floatValue())));
             refreshBerserkEffects();
             consumeUpgradeItem(player, stack);
+            entityData.set(TOTAL_LIVES,(int)Math.min(Integer.MAX_VALUE,(long)totalLives()+MutantZombieServantConfig.BERSERK_EXTRA_LIVES.get()));
             setLives((int) Math.min(Integer.MAX_VALUE, (long) getLives() + MutantZombieServantConfig.BERSERK_EXTRA_LIVES.get()));
             if (MutantZombieServantConfig.BERSERK_IMMEDIATE_ROAR.get()) startImmediateRoar();
             playSound(SoundEvents.RAVAGER_ROAR, 1.0F, 0.7F);

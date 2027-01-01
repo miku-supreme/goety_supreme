@@ -558,6 +558,17 @@ public abstract class AbstractJerotesServant extends Summoned implements IServan
 
     public abstract void equipDefaultGear(RandomSource random);
 
+    @Override public void setItemSlot(EquipmentSlot slot,ItemStack stack){
+        if(!level().isClientSide && getItemBySlot(slot)!=stack)
+            cn.blockforge.generated.goetysupreme.util.RitualGear.replaced(this,slot);
+        super.setItemSlot(slot,stack);
+    }
+
+    @Override protected void dropCustomDeathLoot(net.minecraft.world.damagesource.DamageSource source,int looting,boolean hit){
+        cn.blockforge.generated.goetysupreme.util.RitualGear.settle(this,source);
+        super.dropCustomDeathLoot(source,looting,hit);
+    }
+
     @Override
     public void convertNewEquipment(Entity original) {
         setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);

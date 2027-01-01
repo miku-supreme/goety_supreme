@@ -1,4 +1,6 @@
 {
+  "jade.goety_supreme.remaining_lives": "复活次数 %s/%s",
+  "config.jade.plugin_goety_supreme.mutant_lives": "僵尸突变体复活次数",
   "squad.goety_supreme.flag": "旗",
   "squad.goety_supreme.duplicate": "这名仆从仍在世界中，请稍后再试。",
   "squad.goety_supreme.join": "%1$s 已编入 %2$s 的小队",

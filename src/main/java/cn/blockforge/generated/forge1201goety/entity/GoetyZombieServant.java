@@ -529,11 +529,12 @@ public class GoetyZombieServant extends ZombieServant implements RagingStarServa
 
     @Override
     public void setHostile(boolean hostile) {
+        if(cn.blockforge.generated.goetysupreme.util.WildRoarZombie.marked(this) && hostile && !super.isHostile())super.setHostile(true);
     }
 
     @Override
     public boolean isHostile() {
-        return false;
+        return super.isHostile();
     }
 
     public static Class<? extends Summoned> servantBaseClass() {

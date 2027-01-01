@@ -18,6 +18,7 @@ public abstract class MaxNecromancerRitualMixin {
         if((Object)this instanceof cn.blockforge.generated.goetysupreme.entity.NamelessWitherRitual ritual
                 && result instanceof cn.blockforge.generated.goetysupreme.entity.NamelessWither wither)ritual.recordConversion(wither);
         var recipe=((ConvertRitual)(Object)this).getRecipe();
+        if(recipe!=null)cn.blockforge.generated.goetysupreme.util.RitualGear.record(result,recipe.getId());
         if(!SupremeRituals.MAX_NECROMANCER.getId().equals(recipe.getRitualType())
                 || result.getType()!=recipe.getEntityToConvertInto())return result;
         if(result instanceof AbstractReaperNecromancer reaper){
