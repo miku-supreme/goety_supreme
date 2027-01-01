@@ -157,6 +157,40 @@ public final class PrisonDetector extends SummonedFlying {
         Vec3 end=start.add(center.subtract(start).normalize().scale(RANGE));
         return level().clip(new ClipContext(start,end,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,this));
     }
+    private LivingEntity scoutOwner() {
+        LivingEntity owner = getTrueOwner();
+        if (owner instanceof PrisonGolem golem && golem.getTrueOwner() != null) return golem.getTrueOwner();
+        return owner;
+    }
+
+    // 只在锁定前及射击休整时分流。先扣除自己，平局保留原目标，避免来回抢占。
+    private LivingEntity distribute(ServerLevel server, PrisonGolem golem, LivingEntity current) {
+        LivingEntity owner = scoutOwner();
+        if (owner == null) return current;
+        var counts = new java.util.IdentityHashMap<LivingEntity,Integer>();
+        for (var peer : server.getEntitiesOfClass(PrisonDetector.class, getBoundingBox().inflate(RANGE * 2))) {
+            if (peer != this && peer.isAlive() && peer.watched != null && peer.scoutOwner() == owner)
+                counts.merge(peer.watched, 1, Integer::sum);
+        }
+        if (counts.isEmpty()) return current;
+        boolean visible = current != null && hasLineOfSight(current);
+        int load = visible ? counts.getOrDefault(current, 0) : Integer.MAX_VALUE;
+        if (load == 0) return current;
+        LivingEntity best = current;
+        double nearest = Double.MAX_VALUE;
+        var conditions = net.minecraft.world.entity.ai.targeting.TargetingConditions.forCombat()
+                .range(RANGE).selector(candidate -> MobUtil.isOwnedTargetable(this, candidate));
+        for (var candidate : server.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(RANGE))) {
+            int taken = counts.getOrDefault(candidate, 0);
+            double distance = distanceToSqr(candidate);
+            if (taken > load || (taken == load && (best == current || distance >= nearest))
+                    || distance > RANGE * RANGE || !valid(golem, candidate) || !conditions.test(this, candidate)) continue;
+            best = candidate;
+            nearest = distance;
+            load = taken;
+        }
+        return best;
+    }
     private void unlock(){aimTicks=0;if(lock()!=-1)entityData.set(LOCK,-1);}
     @Override public void tick() {
         super.tick();
@@ -176,6 +210,11 @@ public final class PrisonDetector extends SummonedFlying {
             target=golem==null?null:golem.getTarget();
             if(!valid(golem,target) || distanceToSqr(target)>RANGE*RANGE)target=null;
             if(getTarget()!=target)setTarget(target);
+        }
+        if ((target != null && lock() < 0 && rest == 0 && hasLineOfSight(target)) || rest == INTERVAL - 1
+                || (lock() < 0 && Math.floorMod(tickCount + getId(), INTERVAL) == 0)) {
+            LivingEntity next = distribute(server,golem,target);
+            if (next != target) { setTarget(next); target = getTarget(); }
         }
         if(target==null || !hasLineOfSight(target)){watch(null);unlock();return;}
         watch(target);
