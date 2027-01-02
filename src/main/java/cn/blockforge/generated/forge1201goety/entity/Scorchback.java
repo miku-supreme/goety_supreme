@@ -1015,6 +1015,17 @@ public class Scorchback extends Summoned implements SupremeChargeAuraHolder {
         return target;
     }
 
+    /** 与海晶石傀儡一致：首次警告，确认窗口内再次处决才交给诡厄。 */
+    @Override
+    public void tryKill(Player player) {
+        if (this.level().isClientSide()) return;
+        if (this.getKillChance() <= 0) {
+            this.warnKill(player);
+            return;
+        }
+        super.tryKill(player);
+    }
+
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);

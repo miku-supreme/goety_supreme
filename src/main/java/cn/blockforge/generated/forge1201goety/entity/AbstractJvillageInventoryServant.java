@@ -174,9 +174,11 @@ public abstract class AbstractJvillageInventoryServant extends AbstractJerotesSe
             return false;
         }
         if (!level().isClientSide() && player instanceof ServerPlayer serverPlayer) {
-            boolean hands=!(this instanceof FlamoarServant);
-            boolean armor=hands && !(this instanceof SerponRioter);
-            Main.openMobInventoryGui(serverPlayer,this,false,true,hands,hands,armor,armor,armor,armor);
+            // 仅这两种锁槽仆从允许创造编辑；J 村还会独立检查原装备能否取下。
+            boolean creativeEdit=serverPlayer.isCreative() && (this instanceof FlamoarServant || this instanceof SerponRioter);
+            boolean hands=creativeEdit || !(this instanceof FlamoarServant);
+            boolean armor=creativeEdit || (hands && !(this instanceof SerponRioter));
+            Main.openMobInventoryGui(serverPlayer,this,creativeEdit,true,hands,hands,armor,armor,armor,armor);
         }
         return true;
     }
