@@ -165,9 +165,15 @@ public final class PrisonDetector extends SummonedFlying {
                 && golem.hasDetector(getUUID()) && golem.getTarget()==victim && !victim.isRemoved()
                 && golem.tryCapture(victim,0,true);
     }
+    // 独立敌对机须从未绑定宿主，不能在傀儡或玩家卸载时临时叛变。
+    private boolean independentEnemy() {
+        return parent == null && isHostile() && getOwnerId() == null && getTrueOwner() == null;
+    }
     private boolean valid(PrisonGolem golem, LivingEntity victim) {
         if(victim==null || victim==this || victim==golem || victim==getTrueOwner() || !victim.isAlive()
                 || victim.isSpectator() || isAlliedTo(victim) || !canAttack(victim))return false;
+        if(golem==null && independentEnemy()) return !(victim instanceof net.minecraft.world.entity.monster.Enemy)
+                && MobUtil.isOwnedTargetable(this,victim);
         if(golem==null)return parent==null && getTrueOwner() instanceof net.minecraft.world.entity.player.Player owner
                 && !MobUtil.areAllies(owner,victim) && !MobUtil.areAllies(this,victim);
         return victim!=golem.getTrueOwner() && !golem.isAlliedTo(victim)
@@ -219,7 +225,7 @@ public final class PrisonDetector extends SummonedFlying {
         if (rest>0)--rest;
         PrisonGolem golem=parent!=null && server.getEntity(parent) instanceof PrisonGolem owner?owner:null;
         // 指令直接驯服的探测器没有傀儡名册。曾经隶属傀儡的个体不能在宿主卸载时转为独立模式。
-        if (golem==null && (parent!=null || !(getTrueOwner() instanceof net.minecraft.world.entity.player.Player))) {
+        if (golem==null && !independentEnemy() && (parent!=null || !(getTrueOwner() instanceof net.minecraft.world.entity.player.Player))) {
             watch(null);unlock();if(getTarget()!=null)setTarget(null);
             if(parent!=null && DetectorLinks.get(server).take(getUUID()).contains(parent))retire();
             return;
