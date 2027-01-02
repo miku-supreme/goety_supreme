@@ -94,6 +94,19 @@ import cn.blockforge.generated.goetysupreme.entity.WitherWarlordServant;
 import cn.blockforge.generated.goetysupreme.mixin.GoetyWarlordHellfirePillarMixin;
 
 final class WarlordEliteSummon {
+    private static final String ELITE_ARCHER = "GoetySupremeWarlordEliteArcher";
+
+    // 诡厄 2.5.60.0 仅在存档已有 arrowPower 键时写出箭力。只补回丢失的加成。
+    @net.minecraftforge.fml.common.Mod.EventBusSubscriber(modid = "goety_supreme")
+    public static final class ArcherLoad {
+        @net.minecraftforge.eventbus.api.SubscribeEvent
+        public static void restore(net.minecraftforge.event.entity.EntityJoinLevelEvent event) {
+            if (event.getLevel() instanceof ServerLevel && event.getEntity() instanceof WitherSkeletonServant skeleton
+                    && skeleton.getPersistentData().getBoolean(ELITE_ARCHER) && skeleton.getArrowPower() == 0.0D) {
+                skeleton.setArrowPower(1);
+            }
+        }
+    }
 
     static final int ELITE_LIFESPAN_TICKS = 5 * 60 * 20;
 
@@ -187,6 +200,8 @@ final class WarlordEliteSummon {
             ItemStack mainHand;
             if (archer) {
                 mainHand = new ItemStack(Items.BOW);
+                skeleton.getPersistentData().putBoolean(ELITE_ARCHER, true);
+                skeleton.setArrowPower(1);
             } else {
                 boolean spearSlot = meleeIndex++ % 2 == 0;
                 mainHand = spearSlot
