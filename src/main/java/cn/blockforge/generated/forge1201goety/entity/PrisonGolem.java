@@ -149,6 +149,31 @@ public class PrisonGolem extends AbstractGolemServant {
 
     private Entity pendingCaptureTarget;
 
+    // 仅监狱傀儡接受显式敌对状态；普通玩家召唤仍默认友好。
+    private boolean prisonHostile;
+
+    @Override
+    public void setHostile(boolean hostile) {
+        prisonHostile = hostile;
+    }
+
+    @Override
+    public boolean isHostile() {
+        return prisonHostile;
+    }
+
+    @Override
+    public void checkHostility() {
+        if (level().isClientSide) return;
+        var owner = getTrueOwner();
+        if (owner instanceof net.minecraft.world.entity.monster.Enemy
+                || (owner instanceof com.Polarice3.Goety.api.entities.IOwned owned && owned.isHostile())) {
+            setHostile(true);
+        } else if (owner instanceof net.minecraft.world.entity.player.Player) {
+            setHostile(false);
+        }
+    }
+
     private static final EntityDataAccessor<Integer> DATA_VARIANT =
             SynchedEntityData.defineId(PrisonGolem.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_SUMMON_TICK =
@@ -609,6 +634,7 @@ public class PrisonGolem extends AbstractGolemServant {
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
+        tag.putBoolean("isHostile", isHostile());
         tag.putInt("Variant", this.entityData.get(DATA_VARIANT));
         tag.putInt("SweepStreak", this.sweepStreak);
         tag.putInt("DeployCooldown", deployCooldown);
@@ -640,6 +666,8 @@ public class PrisonGolem extends AbstractGolemServant {
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        if (tag.contains("isHostile")) setHostile(tag.getBoolean("isHostile"));
+        checkHostility();
         this.entityData.set(DATA_VARIANT, tag.getInt("Variant"));
         this.sweepStreak = tag.getInt("SweepStreak");
         deployCooldown = tag.getInt("DeployCooldown");
